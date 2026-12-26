@@ -24,6 +24,7 @@ import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
 import { type CourseLitPermission, parsePermissions } from "./permissions.js";
 import {
+  emailTimeZone,
   type NotificationEmailContent,
   queueSchoolEmail,
   renderSchoolEmail,
@@ -54,6 +55,8 @@ type Purchase = {
   schoolName: string;
   /** The school's learner language, for the receipt. */
   schoolLocale: string;
+  /** The zone the dates in its emails are in. */
+  schoolTimeZone: string;
   /** Null once the buyer has been erased; there is no receipt to send then. */
   schoolAccountId: string | null;
   orderId: string;
@@ -231,6 +234,7 @@ async function claimProductPayment(
     schoolId: row.school.id,
     schoolName: row.school.name,
     schoolLocale: row.school.locale,
+    schoolTimeZone: emailTimeZone(row.school.timeZone),
     schoolAccountId: row.attempt.schoolAccountId,
     orderId: row.attempt.publicId,
     paymentPublicId: payment.publicId,
@@ -311,6 +315,7 @@ async function claimCommunityPayment(
     schoolId: row.school.id,
     schoolName: row.school.name,
     schoolLocale: row.school.locale,
+    schoolTimeZone: emailTimeZone(row.school.timeZone),
     schoolAccountId: row.attempt.schoolAccountId,
     orderId: row.attempt.publicId,
     paymentPublicId: payment.publicId,
@@ -397,7 +402,10 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
         : []),
     t("emails.receipt.amount", { amount }),
     t("emails.receipt.date", {
-      date: format.dateTime(purchase.occurredAt, { dateStyle: "long", timeZone: "UTC" }),
+      date: format.dateTime(purchase.occurredAt, {
+        dateStyle: "long",
+        timeZone: purchase.schoolTimeZone,
+      }),
     }),
     t("emails.receipt.orderNumber", { order: purchase.orderId }),
   ];
@@ -1109,6 +1117,8 @@ type TrialCheckout = {
   schoolId: string;
   schoolName: string;
   schoolLocale: string;
+  /** The zone the dates in its emails are in. */
+  schoolTimeZone: string;
   schoolAccountId: string | null;
   attemptId: string;
   attemptStatus: string;
@@ -1174,6 +1184,7 @@ async function loadTrialCheckout(
       schoolId: row.school.id,
       schoolName: row.school.name,
       schoolLocale: row.school.locale,
+      schoolTimeZone: emailTimeZone(row.school.timeZone),
       schoolAccountId: row.attempt.schoolAccountId,
       attemptId: row.attempt.id,
       attemptStatus: row.attempt.status,
@@ -1223,6 +1234,7 @@ async function loadTrialCheckout(
     schoolId: row.school.id,
     schoolName: row.school.name,
     schoolLocale: row.school.locale,
+    schoolTimeZone: emailTimeZone(row.school.timeZone),
     schoolAccountId: row.attempt.schoolAccountId,
     attemptId: row.attempt.id,
     attemptStatus: row.attempt.status,
@@ -1308,7 +1320,10 @@ async function queueTrialStartedEmail(
   if (!origin) return;
   const { locale, t, format } = createLearnerTranslator(trial.schoolLocale);
   const item = trial.title;
-  const date = format.dateTime(endsAt, { dateStyle: "long", timeZone: "UTC" });
+  const date = format.dateTime(endsAt, {
+    dateStyle: "long",
+    timeZone: trial.schoolTimeZone,
+  });
   const amount = formatMoney(trial.amountMinor, trial.currency, { locale });
   const paragraphs = [
     t("emails.trialStarted.body", {
@@ -1423,7 +1438,10 @@ export async function notifyTrialStarted(
             { ...trial, trialDays: trial.trialDays },
             await buyerName(tx, purchase),
             formatAmount(trial.amountMinor, trial.currency),
-            endsAt.toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" }),
+            endsAt.toLocaleDateString("en-US", {
+              dateStyle: "long",
+              timeZone: trial.schoolTimeZone,
+            }),
           ),
         },
         clock,
@@ -1479,7 +1497,10 @@ export async function queueTrialEndedEmail(
     paragraphs: [
       t("emails.trialEnded.body", {
         item,
-        date: format.dateTime(endedAt, { dateStyle: "long", timeZone: "UTC" }),
+        date: format.dateTime(endedAt, {
+          dateStyle: "long",
+          timeZone: trial.schoolTimeZone,
+        }),
       }),
       t("emails.trialEnded.subscribeHint"),
     ],
@@ -1535,7 +1556,7 @@ export async function queueTrialReminderEmail(
   const item = trial.title;
   const date = format.dateTime(subscription.trialEndsAt, {
     dateStyle: "long",
-    timeZone: "UTC",
+    timeZone: trial.schoolTimeZone,
   });
   const amount = formatMoney(trial.amountMinor, trial.currency, { locale });
   const rendered = renderSchoolEmail({

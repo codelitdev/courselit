@@ -409,6 +409,23 @@ describe.serial("commerce: receipts", () => {
     await setup.runtime.close();
   });
 
+  it("dates the receipt in the school's time zone (#1373)", async () => {
+    const setup = await setUp();
+    // Midnight UTC on April 1 is still March 31 in New York.
+    for (const [timeZone, date] of [
+      ["America/New_York", "March 31, 2026"],
+      [null, "April 1, 2026"],
+    ] as const) {
+      await setup.runtime.db.update(schema.schools).set({ timeZone });
+      const email = `zone-${timeZone ? "set" : "unset"}@example.com`;
+      const learner = await signUp(setup.runtime, setup.world, email);
+      await buy(setup, learner, `pay_${timeZone ? "set" : "unset"}`);
+      const [receipt] = await receiptsTo(setup.runtime, email);
+      expect(receipt!.payload.text).toContain(date);
+    }
+    await setup.runtime.close();
+  });
+
   it("sends receipts through the platform even when the school has a mailing team", async () => {
     // The school's team carries marketing only, so no school quota can ever
     // block a receipt (docs/wip/plan-limits.md, section 6).
