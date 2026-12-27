@@ -46,6 +46,8 @@ The editor shows the **Blog title** and a short description above the body, then
 
 A post can hold about 128 KB of text and formatting. Images don't count. If a very long post stops saving, split it into two.
 
+If someone else, or an AI assistant, changes the post while you have it open, the editor stops saving and asks you to **Reload**, so nobody's work is overwritten. Copy anything you want to keep first, because your latest edits weren't saved.
+
 The short description you type under the title is the post's excerpt. It also shows in **Document settings**.
 
 ## Document settings

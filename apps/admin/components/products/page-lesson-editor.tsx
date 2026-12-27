@@ -1,11 +1,12 @@
 "use client";
 
 import { emptyLessonDocument } from "@courselit/lesson-content";
-import { RotateCw, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
+import { ConflictBar } from "@/components/content/conflict-bar";
 import { WritingEditorDocumentHeader } from "@/components/content/writing-editor-document-header";
 import { WritingEditorShell } from "@/components/content/writing-editor-shell";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
@@ -764,22 +765,7 @@ export function PageLessonEditor({
         }
       >
         <div className="flex h-full min-h-0 flex-col">
-          {conflict ? (
-            <div
-              role="alert"
-              className="flex shrink-0 flex-wrap items-center gap-3 border-b border-destructive/30 bg-destructive/10 px-6 py-2 text-sm"
-            >
-              <p className="min-w-0 flex-[1_1_240px]">{LESSON_CONFLICT_MESSAGE}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => window.location.reload()}
-              >
-                <RotateCw className="size-4" /> Reload
-              </Button>
-            </div>
-          ) : null}
+          {conflict ? <ConflictBar message={LESSON_CONFLICT_MESSAGE} /> : null}
           {error && !conflict ? (
             <p
               role="alert"

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { DraftConflictError } from "./draft-saves";
 import { websiteErrorMessage, websiteRequest } from "./website-content";
 
 const realFetch = globalThis.fetch;
@@ -46,6 +47,28 @@ describe("websiteRequest errors", () => {
     });
     await expect(websiteRequest("sch_1", "/x")).rejects.toThrow(
       "Couldn't reach the server.",
+    );
+  });
+
+  it("tells a draft changed elsewhere from other conflicts", async () => {
+    answer(() =>
+      Response.json(
+        {
+          code: "conflict",
+          message: "Conflict",
+          details: { reason: "content_version_mismatch", contentVersion: 4 },
+        },
+        { status: 409 },
+      ),
+    );
+    await expect(websiteRequest("sch_1", "/x")).rejects.toBeInstanceOf(
+      DraftConflictError,
+    );
+    answer(() =>
+      Response.json({ message: "Taken", details: { reason: "slug_taken" } }, { status: 409 }),
+    );
+    await expect(websiteRequest("sch_1", "/x")).rejects.not.toBeInstanceOf(
+      DraftConflictError,
     );
   });
 

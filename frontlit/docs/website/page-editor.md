@@ -45,6 +45,8 @@ Every change you make is saved to your draft straight away. You don't need to cl
 
 A page can hold about 128 KB of text and settings, which is far more than most pages need. Images and videos don't count, because the page only links to them. If a very long page stops saving, split it into two.
 
+If someone else, or an AI assistant, changes the page while you have it open, the editor stops saving and asks you to **Reload**, so nobody's work is overwritten. This also happens when the header or footer is changed on another page, because every page shares them. Your latest edits before the message weren't saved, so make them again after you reload.
+
 ## Publish your changes
 
 When the page looks right, click **Publish changes**. The message **Page published.** appears and visitors see the new version within about a minute. See [How quickly changes appear](/docs/website#how-quickly-changes-appear). The button stays disabled when there is nothing new to publish.

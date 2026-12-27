@@ -1,16 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createDraftSaves, DRAFT_SAVED, type DraftSavesState } from "./draft-saves";
+import {
+  createDraftSaves,
+  DRAFT_SAVED,
+  type DraftSaves,
+  type DraftSavesState,
+} from "./draft-saves";
+
+type Send = Parameters<typeof createDraftSaves>[0]["send"];
 
 /** `createDraftSaves` for a component; also retries when the connection is back. */
-export function useDraftSaves(send: (part: string, value: unknown) => Promise<void>) {
+export function useDraftSaves(
+  send: Send,
+): { saves: DraftSaves } & DraftSavesState {
   const sendRef = useRef(send);
   sendRef.current = send;
   const [state, setState] = useState<DraftSavesState>(DRAFT_SAVED);
   const [saves] = useState(() =>
     createDraftSaves({
-      send: (part, value) => sendRef.current(part, value),
+      send: (...args) => sendRef.current(...args),
       onState: setState,
     }),
   );

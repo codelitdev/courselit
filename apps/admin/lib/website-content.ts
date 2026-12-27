@@ -1,6 +1,7 @@
 import type { MediaRef } from "@courselit/api-contract";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import type { TextEditorContent } from "@frontlit/text-editor";
+import { DraftConflictError } from "./draft-saves";
 import { PRIVATE_IMAGE_MESSAGE } from "./private-image";
 
 export type WebsiteContentStatus = "draft" | "published" | "published_with_changes";
@@ -31,6 +32,8 @@ export type WebsiteSettings = {
 
 export type WebsitePage = {
   pageId: string;
+  /** Sent back as `expectedContentVersion` with changes to the draft. */
+  contentVersion: number;
   name: string;
   slug: string;
   deletable: boolean;
@@ -60,6 +63,8 @@ export type WebsitePage = {
 
 export type WebsiteBlog = {
   blogId: string;
+  /** Sent back as `expectedContentVersion` with changes to the draft. */
+  contentVersion: number;
   slug: string;
   status: WebsiteContentStatus;
   featuredImage?: MediaRef | null;
@@ -76,6 +81,21 @@ const REASONS: Record<string, string> = {
   private_media_not_allowed: PRIVATE_IMAGE_MESSAGE,
   blog_content_required: "This post is empty. Write something before you publish it.",
 };
+
+const DRAFT_CONFLICT_MESSAGE =
+  "This was changed elsewhere since you opened it. Reload to see the latest version.";
+
+export const PAGE_CONFLICT_MESSAGE =
+  "This page, or the header or footer your pages share, was changed elsewhere (by someone else or an agent) since you opened it. Reload to see the latest version. Your recent edits here were not saved.";
+
+export const BLOG_CONFLICT_MESSAGE =
+  "This post was changed elsewhere (by someone else or an agent) since you opened it. Reload to see the latest version. Your recent edits here were not saved.";
+
+/** The draft changed since it was read, unlike other 409s (a taken URL). */
+function isDraftConflict(status: number, body: unknown): boolean {
+  const { details } = (body ?? {}) as { details?: { reason?: string } | null };
+  return status === 409 && details?.reason === "content_version_mismatch";
+}
 
 /** What to show when the API refuses a change to a page or post. */
 export function websiteErrorMessage(body: unknown): string {
@@ -105,7 +125,11 @@ export async function websiteRequest<T>(
     throw new Error("Couldn't reach the server.");
   });
   if (!response.ok) {
-    throw new Error(websiteErrorMessage(await response.json().catch(() => null)));
+    const body: unknown = await response.json().catch(() => null);
+    if (isDraftConflict(response.status, body)) {
+      throw new DraftConflictError(DRAFT_CONFLICT_MESSAGE);
+    }
+    throw new Error(websiteErrorMessage(body));
   }
   return (await response.json()) as T;
 }

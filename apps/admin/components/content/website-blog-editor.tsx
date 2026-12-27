@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
 import { BlogFeaturedImage } from "@/components/content/blog-featured-image";
+import { ConflictBar } from "@/components/content/conflict-bar";
 import { SaveErrorBar } from "@/components/content/save-error-bar";
 import { WritingEditorDocumentHeader } from "@/components/content/writing-editor-document-header";
 import { WritingEditorShell } from "@/components/content/writing-editor-shell";
@@ -29,6 +30,7 @@ import { loadSelectedSchool } from "@/lib/school-api";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { useDraftSaves } from "@/lib/use-draft-saves";
 import {
+  BLOG_CONFLICT_MESSAGE,
   contentStatusLabel,
   resolveEditorRedirect,
   type WebsiteBlog,
@@ -90,15 +92,17 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     saves,
     saving,
     unsaved,
+    conflict,
     errors: saveErrors,
-  } = useDraftSaves(async (part, value) => {
+  } = useDraftSaves(async (part, value, expectedContentVersion) => {
     const updated = await websiteRequest<WebsiteBlog>(
       schoolId(),
       `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}`,
-      { method: "PATCH", body: JSON.stringify({ [part]: value }) },
+      { method: "PATCH", body: JSON.stringify({ [part]: value, expectedContentVersion }) },
     );
     setBlog(updated);
     metaRef.current = updated.draftMeta;
+    return updated;
   });
   const [publishing, setPublishing] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
@@ -125,7 +129,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
 
   useEffect(() => {
     let active = true;
-    saves.clear();
+    saves.reset();
     setLoading(true);
     void loadSelectedSchool<School>()
       .then(async (selectedSchool) => ({
@@ -146,6 +150,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
         metaRef.current = loaded.draftMeta;
         draftRef.current = nextDraft;
         setDraft(nextDraft);
+        saves.reset(loaded.contentVersion);
         setBlog(loaded);
         setSchool(selectedSchool);
         setError(null);
@@ -173,7 +178,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
 
   // Edits save in the background; ask only about those that couldn't be saved.
   useUnsavedChangesWarning(
-    excerptTooLong || Object.keys(saveErrors).length > 0,
+    (excerptTooLong && !conflict) || Object.keys(saveErrors).length > 0,
     async () => {
       flushTyping();
       return (await saves.flush()) && !excerptTooLong;
@@ -242,13 +247,15 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     setError(null);
     try {
       flushTyping();
-      // The save error says why; publishing now would leave these edits out.
-      if (!(await saves.flush())) return;
-      const published = await websiteRequest<WebsiteBlog>(
-        schoolId(),
-        `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/publish`,
-        { method: "POST" },
+      const published = await saves.publish((expectedContentVersion) =>
+        websiteRequest<WebsiteBlog>(
+          schoolId(),
+          `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/publish`,
+          { method: "POST", body: JSON.stringify({ expectedContentVersion }) },
+        ),
       );
+      // The save error says why; publishing now would leave these edits out.
+      if (!published) return;
       setBlog(published);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : "Unable to publish blog.");
@@ -283,12 +290,14 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     try {
       // Let pending saves land first, so they can't recreate the draft.
       flushTyping();
-      await saves.flush();
-      const reverted = await websiteRequest<WebsiteBlog>(
-        schoolId(),
-        `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/discard-draft`,
-        { method: "POST" },
+      const reverted = await saves.discard((expectedContentVersion) =>
+        websiteRequest<WebsiteBlog>(
+          schoolId(),
+          `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/discard-draft`,
+          { method: "POST", body: JSON.stringify({ expectedContentVersion }) },
+        ),
       );
+      if (!reverted) return;
       const nextDraft = {
         title: reverted.draftTitle,
         slug: reverted.slug,
@@ -299,7 +308,6 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
       draftRef.current = nextDraft;
       setDraft(nextDraft);
       setBlog(reverted);
-      saves.clear();
       setResetKey((key) => key + 1);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : "Unable to discard changes.");
@@ -320,9 +328,11 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
           saveStatus={
             saving
               ? { kind: "saving" }
-              : unsaved
-                ? { kind: "error", message: "Not saved" }
-                : { kind: "saved", at: blog.updatedAt ?? null }
+              : conflict
+                ? { kind: "error", message: "Changed elsewhere" }
+                : unsaved
+                  ? { kind: "error", message: "Not saved" }
+                  : { kind: "saved", at: blog.updatedAt ?? null }
           }
           preview={{
             label: "View live blog post",
@@ -336,7 +346,9 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                 variant="ghost"
                 size="sm"
                 onClick={() => void handleDiscard()}
-                disabled={publishing || saving || blog.status === "published"}
+                disabled={
+                  publishing || saving || conflict || blog.status === "published"
+                }
                 className="hidden sm:inline-flex"
               >
                 Discard draft
@@ -346,7 +358,10 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                 size="sm"
                 onClick={() => void handlePublish()}
                 disabled={
-                  publishing || saving || (blog.status === "published" && !unsaved)
+                  publishing ||
+                  saving ||
+                  conflict ||
+                  (blog.status === "published" && !unsaved)
                 }
               >
                 {publishing ? "Publishing…" : "Publish changes"}
@@ -435,7 +450,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                 <BlogFeaturedImage
                   school={school}
                   value={blog.draftFeaturedImage}
-                  disabled={saving || publishing}
+                  disabled={saving || publishing || conflict}
                   onChange={(value) => saves.save("featuredImage", value)}
                 />
               ) : null}
@@ -455,7 +470,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={saving || publishing}
+                      disabled={saving || publishing || conflict}
                       onClick={() => setUnpublishOpen(true)}
                     >
                       Unpublish
@@ -504,6 +519,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                 {error}
               </p>
             ) : null}
+            {conflict ? <ConflictBar message={BLOG_CONFLICT_MESSAGE} /> : null}
             <SaveErrorBar
               errors={saveErrors}
               saving={saving}
@@ -518,6 +534,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                   school={school}
                   purpose="blog_artwork"
                   initialContent={blog.draftContent}
+                  editable={!conflict}
                   onChange={handleContentChange}
                   onFlushChangeReady={onFlushChangeReady}
                   placeholder="Start writing…"
