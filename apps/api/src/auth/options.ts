@@ -21,7 +21,6 @@ import { assertStaffCodeAllowed, staffCodeAction } from "./staff-code-limits.js"
 import { CLIENT_IP_HEADER } from "./api-key-throttle.js";
 import { isShadowUser } from "../shadow-users.js";
 import { platformGoogleAvailable } from "../sign-in-policy.js";
-import { hostedSignInFailedUrl } from "../hosted-sign-in-failed.js";
 import { ProductEvent, signUpMethod, trackProductEvent } from "../product-events.js";
 import { assertStaffSignUpAllowed, STAFF_SIGN_UP_ENDPOINTS } from "../signup-guard.js";
 
@@ -189,20 +188,6 @@ export function buildBetterAuthOptions(input: {
           // Better Auth itself refuses the request without a session.
           const session = image ? await getSessionFromCtx(context) : null;
           if (session) await assertUserPictureAllowed(input.db, session.user, image);
-        }
-        // The hosted sign-in page doesn't say where a failed Google sign-in
-        // goes, and Better Auth's own error page is a bare API address.
-        const oauthQuery = (context.body as { oauth_query?: unknown } | undefined)
-          ?.oauth_query;
-        if (context.path === "/sign-in/social" && typeof oauthQuery === "string") {
-          return {
-            context: {
-              body: {
-                ...context.body,
-                errorCallbackURL: hostedSignInFailedUrl(urls.publicApiUrl, oauthQuery),
-              },
-            },
-          };
         }
         const email = (context.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== "string") return;

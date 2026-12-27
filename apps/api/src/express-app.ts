@@ -7,6 +7,7 @@ import {
   toPublicHttpError,
 } from "@codelitdev/platform";
 import { contract } from "@courselit/api-contract";
+import { googleSignInErrorMessage } from "@courselit/api-contract/google-sign-in";
 import { createExpressEndpoints, initServer } from "@ts-rest/express";
 import { toNodeHandler } from "better-auth/node";
 import express, { type Express, type RequestHandler } from "express";
@@ -23,7 +24,6 @@ import { isDashboardGoogleRequest } from "./auth/better-auth.js";
 import type { DispatchDeps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { attachmentDisposition, serveLearnerDownload } from "./downloads.js";
-import { registerHostedSignInFailedRoute } from "./hosted-sign-in-failed.js";
 import { registerLearnerGoogleRoutes } from "./learner-google-routes.js";
 import { registerLearnerSsoRoutes } from "./learner-sso-routes.js";
 import {
@@ -152,7 +152,6 @@ export function createExpressApp(deps: DispatchDeps): Express {
   });
   registerLearnerGoogleRoutes(app, deps);
   registerLearnerSsoRoutes(app, deps);
-  registerHostedSignInFailedRoute(app);
   const captcha = captchaSettings();
   app.use(
     createOAuthPagesRouter({
@@ -175,6 +174,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
             ]
           : []),
       ],
+      signInErrorMessage: googleSignInErrorMessage,
       ...(captcha
         ? { captcha: { provider: "cloudflare-turnstile", siteKey: captcha.siteKey } }
         : {}),

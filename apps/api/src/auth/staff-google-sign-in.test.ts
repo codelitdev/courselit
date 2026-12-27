@@ -388,31 +388,23 @@ describe.serial("Google on the hosted sign-in page", () => {
     });
   });
 
-  it("explains a cancelled sign-in and lets the person try again", async () => {
+  it("explains a cancelled sign-in on the same page", async () => {
     await withApi(async (api) => {
       const query = await authorize(api);
       const started = await start(api, undefined, {
         provider: "google",
         oauth_query: query,
+        errorCallbackURL: `${API}/oauth/login?${query}`,
       });
       const cancelled = await api.request(
         `${CALLBACK}?error=access_denied&state=${started.state}`,
         { cookie: started.cookie },
       );
-      const failed = new URL(cancelled.headers.get("location")!);
-      expect(failed.origin + failed.pathname).toBe(`${API}/oauth/login/failed`);
-      const page = await (await api.request(failed.pathname + failed.search)).text();
+      const location = cancelled.headers.get("location")!;
+      expect(location).toBe(`${API}/oauth/login?${query}&error=access_denied`);
+      const page = await (await api.request(location.slice(API.length))).text();
       expect(page).toContain("Google sign-in was cancelled.");
-      const href = page.match(/href="([^"]+)"/)![1]!.replaceAll("&amp;", "&");
-      expect(href).toBe(`/oauth/login?${query}`);
-
-      const hostile = await (
-        await api.request(
-          `/oauth/login/failed?error=x&error_description=pwned&request=${encodeURIComponent('"><script>alert(1)</script>')}`,
-        )
-      ).text();
-      expect(hostile).not.toContain("<script>");
-      expect(hostile).not.toContain("pwned");
+      expect(page).toContain("Continue with Google");
     });
   });
 
