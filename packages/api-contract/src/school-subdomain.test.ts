@@ -4,7 +4,7 @@ import { isReservedSubdomain } from "./school-subdomain.js";
 
 describe("reserved subdomains (S19)", () => {
   it("covers CourseLit's own names, whatever the case", () => {
-    for (const name of ["www", "app", "api", "admin", "mail", "login", "billing", "support", "status", "docs", "LOGIN "]) {
+    for (const name of ["www", "app", "api", "admin", "mail", "login", "billing", "support", "status", "docs", "queue", "LOGIN "]) {
       expect(isReservedSubdomain(name)).toBe(true);
     }
     expect(isReservedSubdomain("maya-studio")).toBe(false);
