@@ -16,13 +16,23 @@ import type { McpToolModule } from "./context.js";
 export const productTools: McpToolModule = (deps) => [
   {
     name: "list_products",
-    description: "List products for the selected school",
+    description:
+      "List products for the selected school, most recently updated first. Each call returns up to limit products; when nextCursor is not null there are more, so call again with it as cursor.",
     risk: "read",
-    inputSchema: z.object({}),
-    async handler({ context }) {
-      const result = await listProducts(deps.db, context, context.publicSchoolId);
+    inputSchema: z.object({
+      cursor: z.string().max(500).optional(),
+      limit: z.number().int().min(1).max(50).default(25),
+      kind: z.enum(["course", "download"]).optional(),
+    }),
+    async handler({ context, args }) {
+      const result = await listProducts(
+        deps.db,
+        context,
+        context.publicSchoolId,
+        args as { cursor?: string; limit: number; kind?: "course" | "download" },
+      );
       if (!result.ok) return { error: result.error };
-      return { items: result.value };
+      return { items: result.value, nextCursor: result.nextCursor };
     },
   },
   {

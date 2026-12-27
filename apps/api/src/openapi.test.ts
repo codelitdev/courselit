@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { contract } from "@courselit/api-contract";
+import {
+  contract,
+  staffNotificationPreferenceTypeSchema,
+} from "@courselit/api-contract";
 import { OPERATION_DESCRIPTIONS } from "./mcp-tools/operation-descriptions.js";
+import { STAFF_NOTIFICATION_TYPES } from "./notifications.js";
 import { createOpenApiDocument } from "./openapi.js";
 import { operationTitle, REFERENCE_DESCRIPTIONS } from "./openapi-descriptions/index.js";
 
@@ -179,5 +183,40 @@ describe("CourseLit OpenAPI operation ids", () => {
     expect(operationTitle("listEventRsvps")).toBe("List event RSVPs");
     expect(operationTitle("processScormPackage")).toBe("Process SCORM package");
     expect(operationTitle("learnerMe")).toBe("Get the signed-in learner");
+  });
+});
+
+describe("documented responses", () => {
+  it("lists every notification type staff preferences can return", () => {
+    expect([...staffNotificationPreferenceTypeSchema.options].sort()).toEqual(
+      [...STAFF_NOTIFICATION_TYPES].sort(),
+    );
+    const items = STAFF_NOTIFICATION_TYPES.map((type) => ({
+      type,
+      appEnabled: true,
+      emailEnabled: false,
+    }));
+    const { responses } = contract.listStaffNotificationPreferences;
+    expect(responses[200].safeParse({ items }).success).toBe(true);
+    expect(
+      contract.updateStaffNotificationPreference.responses[200].safeParse(items.at(-1))
+        .success,
+    ).toBe(true);
+  });
+
+  it("does not promise a total for email templates", () => {
+    for (const operation of [
+      contract.listMailTemplates,
+      contract.listSystemMailTemplates,
+    ]) {
+      expect(operation.responses[200].safeParse({ items: [] }).success).toBe(true);
+    }
+  });
+
+  it("documents the conflict for a product address already in use", () => {
+    const document = createOpenApiDocument("https://api.example.test");
+    expect(document.paths["/v1/products/{productId}"]?.patch?.responses).toHaveProperty(
+      "409",
+    );
   });
 });

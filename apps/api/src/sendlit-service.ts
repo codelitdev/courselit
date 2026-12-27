@@ -1454,7 +1454,17 @@ export async function deleteTemplate(
     db,
     schoolId,
     clock,
-    (auth, cfg) => deleteSendLitTemplate(auth.teamApiKey, templateId, { config: cfg }),
+    async (auth, cfg) => {
+      // SendLit deletes a template that doesn't exist without an error. It
+      // answers 422 for one whose content is no longer valid, which can still
+      // be deleted.
+      try {
+        await getSendLitTemplate(auth.teamApiKey, templateId, { config: cfg });
+      } catch (error) {
+        if (!(error instanceof SendLitApiError && error.status === 422)) throw error;
+      }
+      await deleteSendLitTemplate(auth.teamApiKey, templateId, { config: cfg });
+    },
     config,
   );
 }

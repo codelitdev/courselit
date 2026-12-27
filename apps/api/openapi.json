@@ -71167,6 +71167,62 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         },
         "operationId": "updateProduct",
@@ -131942,18 +131998,19 @@
                             "type": "string",
                             "enum": [
                               "community_post_created",
-                              "community_post_liked",
                               "community_comment",
-                              "community_comment_liked",
                               "community_reply",
-                              "community_reply_liked",
-                              "community_thread_activity",
                               "community_mention",
                               "community_direct_message",
-                              "community_membership_granted",
-                              "community_membership_rejected",
-                              "community_challenge_completed",
-                              "course_section_unlocked"
+                              "community_content_reported",
+                              "community_membership_requested",
+                              "community_joined",
+                              "new_sale",
+                              "new_enrolment",
+                              "community_member_left",
+                              "checkout_refused",
+                              "plan_change_cancel_failed",
+                              "account_deletion_requested"
                             ]
                           },
                           "appEnabled": {
@@ -132146,18 +132203,19 @@
                       "type": "string",
                       "enum": [
                         "community_post_created",
-                        "community_post_liked",
                         "community_comment",
-                        "community_comment_liked",
                         "community_reply",
-                        "community_reply_liked",
-                        "community_thread_activity",
                         "community_mention",
                         "community_direct_message",
-                        "community_membership_granted",
-                        "community_membership_rejected",
-                        "community_challenge_completed",
-                        "course_section_unlocked"
+                        "community_content_reported",
+                        "community_membership_requested",
+                        "community_joined",
+                        "new_sale",
+                        "new_enrolment",
+                        "community_member_left",
+                        "checkout_refused",
+                        "plan_change_cancel_failed",
+                        "account_deletion_requested"
                       ]
                     },
                     "appEnabled": {
@@ -137389,15 +137447,10 @@
                         "properties": {},
                         "additionalProperties": true
                       }
-                    },
-                    "total": {
-                      "type": "integer",
-                      "minimum": 0
                     }
                   },
                   "required": [
-                    "items",
-                    "total"
+                    "items"
                   ]
                 }
               }
@@ -137567,15 +137620,10 @@
                         "properties": {},
                         "additionalProperties": true
                       }
-                    },
-                    "total": {
-                      "type": "integer",
-                      "minimum": 0
                     }
                   },
                   "required": [
-                    "items",
-                    "total"
+                    "items"
                   ]
                 }
               }

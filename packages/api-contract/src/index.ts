@@ -3369,6 +3369,28 @@ export const notificationPreferenceSchema = z.object({
   appEnabled: z.boolean(),
   emailEnabled: z.boolean(),
 });
+/** What staff can be notified about. */
+export const staffNotificationPreferenceTypeSchema = z.enum([
+  "community_post_created",
+  "community_comment",
+  "community_reply",
+  "community_mention",
+  "community_direct_message",
+  "community_content_reported",
+  "community_membership_requested",
+  "community_joined",
+  "new_sale",
+  "new_enrolment",
+  "community_member_left",
+  "checkout_refused",
+  "plan_change_cancel_failed",
+  "account_deletion_requested",
+]);
+export const staffNotificationPreferenceSchema = z.object({
+  type: staffNotificationPreferenceTypeSchema,
+  appEnabled: z.boolean(),
+  emailEnabled: z.boolean(),
+});
 export const updateNotificationPreferenceBodySchema = z.object({
   appEnabled: z.boolean(),
   emailEnabled: z.boolean(),
@@ -4897,6 +4919,9 @@ const mailServiceObjectSchema = z.object({}).passthrough();
 const mailServiceListSchema = z.object({
   items: z.array(mailServiceObjectSchema),
   total: z.number().int().nonnegative(),
+});
+const mailTemplateListSchema = z.object({
+  items: z.array(mailServiceObjectSchema),
 });
 /** Who sends the school's email. Without a working mailing team, school
  * email (receipts, notifications, access emails) goes out through the
@@ -7425,6 +7450,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   getProductCertificateTemplate: {
@@ -9665,7 +9691,7 @@ export const contract = c.router({
     path: "/v1/notification-preferences",
     summary: "List the signed-in team member's notification preferences",
     responses: {
-      200: z.object({ items: z.array(notificationPreferenceSchema) }),
+      200: z.object({ items: z.array(staffNotificationPreferenceSchema) }),
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
@@ -9677,7 +9703,7 @@ export const contract = c.router({
     pathParams: z.object({ type: z.string() }),
     body: updateNotificationPreferenceBodySchema,
     responses: {
-      200: notificationPreferenceSchema,
+      200: staffNotificationPreferenceSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -9920,7 +9946,7 @@ export const contract = c.router({
     path: "/v1/school/mails/system-templates",
     summary: "List the built-in email templates",
     responses: {
-      200: mailServiceListSchema,
+      200: mailTemplateListSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
@@ -9931,7 +9957,7 @@ export const contract = c.router({
     summary: "List the school's email templates",
     query: mailTemplateListQuerySchema,
     responses: {
-      200: mailServiceListSchema,
+      200: mailTemplateListSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
