@@ -126,5 +126,7 @@
     "unavailable": "Razorpay no está disponible."
   },
   "upgradeNotice": "Ya eres miembro. Elige el plan al que quieres mejorar: tu plan actual se mantiene hasta que se complete el pago.",
+  "upgradeEndsProducts": "Tu plan actual incluye {items}, pero {plan} no. Perderás ese acceso al cambiar, a menos que también lo hayas obtenido por separado.",
+  "upgradeEndsAllProducts": "Tu plan actual incluye todos los productos, pero {plan} no. Al cambiar, perderás el acceso a los que no incluye, a menos que también los hayas obtenido por separado.",
   "upgradeNoticeRecurring": "Ya eres miembro. Elige el plan al que quieres mejorar: tu plan actual se mantiene hasta que se complete el pago. Después, tu suscripción o tus plazos actuales se detienen, sin reembolso por el tiempo ya pagado."
 }

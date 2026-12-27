@@ -79,6 +79,7 @@ describe.serial("learner purchases: free trials", () => {
     const items = await listLearnerPurchases(setup.runtime.db, {
       schoolId: setup.world.schoolA.id,
       schoolAccountId: learner.schoolAccountId,
+      now: setup.clock.now(),
     });
     expect(items).toHaveLength(2);
     for (const item of items) {
@@ -95,6 +96,7 @@ describe.serial("learner purchases: free trials", () => {
     const later = await listLearnerPurchases(setup.runtime.db, {
       schoolId: setup.world.schoolA.id,
       schoolAccountId: learner.schoolAccountId,
+      now: setup.clock.now(),
     });
     expect(
       later.find((item) => item.orderId === product.attemptPublicId)?.trialEndedAt,
@@ -112,6 +114,7 @@ describe.serial("learner purchases: free trials", () => {
     const items = await listLearnerPurchases(setup.runtime.db, {
       schoolId: setup.world.schoolA.id,
       schoolAccountId: learner.schoolAccountId,
+      now: setup.clock.now(),
     });
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({

@@ -1,3 +1,4 @@
+import { BUILTIN_SYSTEM_TEMPLATES } from "./system-email-templates";
 import { describe, expect, it } from "bun:test";
 import { isEmailNotReadyError, isMailingAddressRequiredError } from "./mail-errors";
 import {
@@ -121,5 +122,36 @@ describe("isEmailNotReadyError", () => {
     expect(
       isEmailNotReadyError("Add your mailing address in Marketing → Settings before sending email."),
     ).toBe(false);
+  });
+});
+
+describe("starter template text and links", () => {
+  const link = (url: unknown) => ({ blockType: "link", settings: { text: "Claim your spot", url } });
+
+  it("refuses an email that still has a template's instructions, even next to real words", () => {
+    expect(
+      emailBodyProblem(
+        body(text("# We launched"), text("## Why this template works\n\n- Fast visual hierarchy."), footer),
+      ),
+    ).toBe("template_text");
+  });
+
+  it("refuses a button that goes nowhere", () => {
+    for (const url of ["#", "", "  ", undefined]) {
+      expect(emailBodyProblem(body(text("We launched"), link(url), footer))).toBe("button_link_missing");
+    }
+    expect(emailBodyProblem(body(text("We launched"), link("https://example.com"), footer))).toBeNull();
+  });
+
+  it("allows starter lines that are real copy", () => {
+    expect(emailBodyProblem(body(text("# Welcome aboard"), footer))).toBeNull();
+  });
+
+  it("refuses every untouched built-in template", () => {
+    for (const template of BUILTIN_SYSTEM_TEMPLATES) {
+      expect(emailBodyProblem(template.content)).toBe(
+        template.templateId === "system:blank" ? "body_placeholder" : "template_text",
+      );
+    }
   });
 });

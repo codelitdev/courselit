@@ -43,7 +43,9 @@ Paid plans can only be created and sold when your school has a payment provider 
 ## Emails and notifications
 
 - The learner gets a receipt email for each payment, with the item, amount, date and order number. Free plans get a confirmation email instead. Renewals of subscriptions get a "Payment received" email.
-- You and team members who manage the product or community get a **New sale** notification in the admin.
+- When a payment is refunded in full, the learner gets an email with the amount and what they can no longer open.
+- When a subscription or free trial to a product is cancelled, by the learner or by you, the learner gets an email that says when their access ends. Members who leave a paid community get one too.
+- You and team members who manage the product or community get a notification in the admin for a new sale, a full refund, and a subscription or trial the learner cancelled.
 
 ## Purchases page
 
@@ -54,7 +56,8 @@ Learners open **Purchases** from the menu at the bottom of the dashboard sidebar
 - The amount, and how much was refunded for partly refunded orders.
 - A status: **Paid**, **Refunded**, **Disputed**, **Failed**, **Partly refunded** or **Free trial**.
 - A button to **Open course**, **Open download** or **Go to the community**, shown for paid purchases.
-- **Manage subscription** or **Manage membership** for paid subscriptions.
+- **Manage subscription** or **Manage membership** for paid subscriptions that still renew.
+- For a cancelled subscription or trial, "Cancelled, access until" and the date. Once it's over, the card says "Subscription ended".
 
 The order number is the reference your learners can quote when they contact you. A learner with no purchases sees "No purchases yet" and a **Browse products** button.
 

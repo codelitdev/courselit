@@ -305,6 +305,18 @@ export const learnerPurchaseSchema = z.object({
    * access, and for payments.
    */
   trialEndedAt: z.string().nullable(),
+  /**
+   * For a subscription or its free trial, whether it still renews: `active`;
+   * `cancelling` when it was cancelled and access lasts until `accessUntil`
+   * (null when the payment provider didn't say); or `ended`. Every payment of
+   * the subscription carries the same value. Null for other purchases.
+   */
+  subscription: z
+    .object({
+      status: z.enum(["active", "cancelling", "ended"]),
+      accessUntil: z.string().nullable(),
+    })
+    .nullable(),
 });
 
 export const listProductsQuerySchema = z.object({
@@ -1363,6 +1375,8 @@ export const websiteWidgetSchema = z.object({
 });
 export const websitePageSchema = websiteContentSummarySchema.extend({
   pageId: z.string(),
+  /** Increases with every change to the draft, shared header and footer included; send it back as `expectedContentVersion`. */
+  contentVersion: z.number().int().positive(),
   deletable: z.boolean(),
   publishedAt: z.string().nullable().optional(),
   layout: z.array(websiteWidgetSchema),
@@ -1419,6 +1433,8 @@ export const updateSchoolWebsiteThemeBodySchema = z
   .strict();
 export const websiteBlogSchema = websiteContentSummarySchema.extend({
   blogId: z.string(),
+  /** Increases with every change to the draft; send it back as `expectedContentVersion`. */
+  contentVersion: z.number().int().positive(),
   publishedAt: z.string().nullable().optional(),
   title: z.string().nullable().optional(),
   content: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -1777,6 +1793,8 @@ export const updateSchoolWebsitePageBodySchema = z
     description: z.string().optional(),
     socialImage: z.record(z.string(), z.unknown()).nullable().optional(),
     robotsAllowed: z.boolean().optional(),
+    /** The `contentVersion` the change is based on; a mismatch fails with `conflict`. */
+    expectedContentVersion: z.number().int().positive().optional(),
   })
   .strict();
 export const updateSchoolWebsiteBlogBodySchema = z
@@ -1787,8 +1805,15 @@ export const updateSchoolWebsiteBlogBodySchema = z
     excerpt: z.string().max(200).optional(),
     featuredImage: mediaRefSchema.nullable().optional(),
     meta: z.record(z.string(), z.unknown()).optional(),
+    /** The `contentVersion` the change is based on; a mismatch fails with `conflict`. */
+    expectedContentVersion: z.number().int().positive().optional(),
   })
   .strict();
+/** Publishing or discarding the draft of a website page or blog post. */
+export const websiteDraftActionBodySchema = z.object({
+  /** The `contentVersion` the editor last saw; a mismatch fails with `conflict`. */
+  expectedContentVersion: z.number().int().positive().optional(),
+});
 export const createSchoolWebsitePageBodySchema = z
   .object({ name: z.string().trim().min(1).max(200) })
   .strict();
@@ -9033,9 +9058,12 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/pages/:pageId/publish",
     pathParams: z.object({ pageId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
-      200: websiteContentSummarySchema,
+      200: websiteContentSummarySchema.extend({
+        contentVersion: z.number().int().positive(),
+      }),
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9047,9 +9075,10 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/pages/:pageId/discard-draft",
     pathParams: z.object({ pageId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
       200: websitePageSchema,
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9062,9 +9091,12 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/blogs/:blogId/publish",
     pathParams: z.object({ blogId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
-      200: websiteContentSummarySchema,
+      200: websiteContentSummarySchema.extend({
+        contentVersion: z.number().int().positive(),
+      }),
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9141,9 +9173,10 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/blogs/:blogId/discard-draft",
     pathParams: z.object({ blogId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
       200: websiteBlogSchema,
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

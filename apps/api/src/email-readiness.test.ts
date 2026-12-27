@@ -99,3 +99,26 @@ describe("emailReadinessProblem", () => {
     expect(emailReadinessProblem({ subject: "Hi", content: good })).toBeNull();
   });
 });
+
+describe("starter template text and links", () => {
+  const link = (url: unknown) => ({ blockType: "link", settings: { text: "Claim your spot", url } });
+
+  it("refuses an email that still has a template's instructions, even next to real words", () => {
+    expect(
+      emailBodyProblem(
+        body(text("# We launched"), text("## Why this template works\n\n- Fast visual hierarchy."), footer),
+      ),
+    ).toBe("template_text");
+  });
+
+  it("refuses a button that goes nowhere", () => {
+    for (const url of ["#", "", "  ", undefined]) {
+      expect(emailBodyProblem(body(text("We launched"), link(url), footer))).toBe("button_link_missing");
+    }
+    expect(emailBodyProblem(body(text("We launched"), link("https://example.com"), footer))).toBeNull();
+  });
+
+  it("allows starter lines that are real copy", () => {
+    expect(emailBodyProblem(body(text("# Welcome aboard"), footer))).toBeNull();
+  });
+});

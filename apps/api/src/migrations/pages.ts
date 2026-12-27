@@ -945,7 +945,7 @@ export async function importLegacyPages(
       };
       let pageRow: typeof schema.websitePages.$inferSelect;
       if (target) {
-        [pageRow] = await db.update(schema.websitePages).set(content).where(eq(schema.websitePages.id, target.id)).returning() as [typeof schema.websitePages.$inferSelect];
+        [pageRow] = await db.update(schema.websitePages).set({ ...content, contentVersion: target.contentVersion + 1 }).where(eq(schema.websitePages.id, target.id)).returning() as [typeof schema.websitePages.$inferSelect];
         if (kind === "product" || kind === "community") counts.salesPages += 1;
         else counts.pages += 1;
       } else {

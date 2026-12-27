@@ -82,6 +82,10 @@ import {
   trialEndsAt,
 } from "./learner-trials.js";
 import {
+  notifyPaymentRefunded,
+  openCheckoutItems,
+} from "./purchase-ending-notifications.js";
+import {
   notifyCheckoutRefused,
   notifyPaymentSucceeded,
   notifyTrialEnded,
@@ -2945,6 +2949,11 @@ async function processPaymentEvent(
     // Providers report one refund through several events (e.g. Stripe
     // `charge.refunded` and `charge.refund.updated`); handle it once.
     if (payment.status === nextPaymentStatus) return "processed";
+    const checkoutItems = {
+      resourceType: "product" as const,
+      checkoutId: payment.checkoutId,
+    };
+    const openBefore = await openCheckoutItems(db, checkoutItems);
     const now = clock.now();
     await db.transaction(async (tx) => {
       const current = (
@@ -3022,6 +3031,18 @@ async function processPaymentEvent(
         clock,
       );
     });
+    if (nextPaymentStatus === "refunded") {
+      const openAfter = await openCheckoutItems(db, checkoutItems);
+      await notifyPaymentRefunded(
+        db,
+        {
+          ...checkoutItems,
+          payment,
+          endedItems: openBefore.filter((title) => !openAfter.includes(title)),
+        },
+        clock,
+      );
+    }
     return "processed";
   }
   if (eventType.startsWith("subscription.")) {

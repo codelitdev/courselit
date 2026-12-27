@@ -42,7 +42,7 @@ The table has a row for each kind of activity, with an **In app** switch and an 
 | Reported posts, comments and replies | A member reports a post, comment or reply. A report in the community goes to the owner and to team members with `communities:moderate`, and links to the community's **Reports** tab. A report in a course discussion goes to the owner and to team members with `products:write`, and links to the course's discussion settings. The member who reported it isn't notified. See [Moderate reported content](/docs/communities/moderation). |
 | Community membership requests | Someone asks to join a community that needs approval. |
 | New community members | Someone joins a community. |
-| New sales | A learner buys something from your school. |
+| New sales, refunds and cancelled subscriptions | A learner buys something from your school, a payment is refunded in full, or a learner cancels their subscription or free trial to a product. |
 | New free enrollments | A learner takes a free product. Access you grant yourself does not count. |
 | Paying members leaving the community | A member on a paid plan leaves the community or cancels their subscription to it. |
 | Checkouts your payment provider refused | Your payment provider refused to start a learner's checkout. This notice goes to the owner and to team members with `commerce:manage`, at most once an hour, and points you to your payment settings. |

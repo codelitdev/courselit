@@ -126,5 +126,7 @@
     "unavailable": "O Razorpay não está disponível."
   },
   "upgradeNotice": "Você já é membro. Escolha o plano para o upgrade: seu plano atual continua valendo até o pagamento ser confirmado.",
+  "upgradeEndsProducts": "Seu plano atual inclui {items}, mas {plan} não. Você perderá esse acesso ao mudar, a menos que também o tenha obtido separadamente.",
+  "upgradeEndsAllProducts": "Seu plano atual inclui todos os produtos, mas {plan} não. Ao mudar, você perderá o acesso aos que ele não inclui, a menos que também os tenha obtido separadamente.",
   "upgradeNoticeRecurring": "Você já é membro. Escolha o plano para o upgrade: seu plano atual continua valendo até o pagamento ser confirmado. Depois, sua assinatura ou suas parcelas atuais param, sem reembolso pelo tempo já pago."
 }

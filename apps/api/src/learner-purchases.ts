@@ -1,9 +1,10 @@
 import { serializeDate } from "@codelitdev/platform";
 import type { learnerPurchaseSchema } from "@courselit/api-contract";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { checkoutItemLinesFor } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
+import { isTrialing } from "./learner-trials.js";
 import type { AppDb } from "./types.js";
 
 export type LearnerPurchaseDto = z.infer<typeof learnerPurchaseSchema>;
@@ -14,6 +15,83 @@ function purchaseStatus(
   status: "succeeded" | "failed" | "refunded" | "disputed",
 ): LearnerPurchaseDto["status"] {
   return status === "succeeded" ? "paid" : status;
+}
+
+type PurchaseSubscription = NonNullable<LearnerPurchaseDto["subscription"]>;
+
+/**
+ * Whether a subscription still renews, for the learner's purchases. A trial
+ * the learner cancelled keeps its access until it ends, even when the provider
+ * (Razorpay) has already cancelled it.
+ */
+export function purchaseSubscription(
+  row: {
+    status: "active" | "past_due" | "cancelled" | "expired";
+    /** Set once the renewal was stopped, or when it ended. */
+    cancelAt: Date | null;
+    currentPeriodEnd: Date | null;
+    cancelScheduled: boolean;
+    /** Billing a move to another community plan replaced. */
+    replaced: boolean;
+    trialEndsAt: Date | null;
+    trialConvertedAt: Date | null;
+  },
+  now: Date,
+): PurchaseSubscription {
+  const ended = row.status === "cancelled" || row.status === "expired";
+  const runsOut =
+    !row.replaced &&
+    (ended
+      ? isTrialing(row, now) &&
+        row.cancelAt !== null &&
+        row.cancelAt.getTime() > now.getTime()
+      : row.cancelScheduled);
+  if (runsOut) {
+    const until = row.cancelAt ?? row.currentPeriodEnd;
+    return { status: "cancelling", accessUntil: until ? serializeDate(until) : null };
+  }
+  return { status: ended || row.replaced ? "ended" : "active", accessUntil: null };
+}
+
+/** The latest subscription of each checkout, keyed by checkout id. */
+async function subscriptionsOfCheckouts(
+  db: AppDb,
+  resourceType: "product" | "community",
+  checkoutIds: string[],
+  now: Date,
+): Promise<Map<string, PurchaseSubscription>> {
+  const result = new Map<string, PurchaseSubscription>();
+  if (checkoutIds.length === 0) return result;
+  const rows =
+    resourceType === "product"
+      ? (
+          await db
+            .select()
+            .from(schema.storefrontSubscriptions)
+            .where(inArray(schema.storefrontSubscriptions.checkoutId, checkoutIds))
+            .orderBy(desc(schema.storefrontSubscriptions.createdAt))
+        ).map((row) => ({
+          ...row,
+          cancelScheduled: row.cancelAtPeriodEnd,
+          replaced: false,
+        }))
+      : (
+          await db
+            .select()
+            .from(schema.communitySubscriptions)
+            .where(inArray(schema.communitySubscriptions.checkoutId, checkoutIds))
+            .orderBy(desc(schema.communitySubscriptions.createdAt))
+        ).map((row) => ({
+          ...row,
+          cancelScheduled: row.cancelAt !== null,
+          replaced: row.supersededByCheckoutId !== null,
+        }));
+  for (const row of rows) {
+    if (!result.has(row.checkoutId)) {
+      result.set(row.checkoutId, purchaseSubscription(row, now));
+    }
+  }
+  return result;
 }
 
 type TrialMembership = {
@@ -79,7 +157,7 @@ function trialPurchase(
  * payments). Only their own purchases at this school are ever read. */
 export async function listLearnerPurchases(
   db: AppDb,
-  input: { schoolId: string; schoolAccountId: string },
+  input: { schoolId: string; schoolAccountId: string; now: Date },
 ): Promise<LearnerPurchaseDto[]> {
   const products = await db
     .select({
@@ -229,6 +307,29 @@ export async function listLearnerPurchases(
     .orderBy(desc(schema.communitySubscriptions.createdAt))
     .limit(MAX_PURCHASES);
 
+  // Installment plans can't be cancelled, so only subscriptions say whether
+  // they still renew.
+  const subscriptionCheckouts = (
+    rows: Array<{ attempt: { id: string }; plan: { kind: string } }>,
+  ) => [
+    ...new Set(
+      rows.filter((row) => row.plan.kind === "subscription").map((row) => row.attempt.id),
+    ),
+  ];
+  const [productSubscriptions, communitySubscriptions] = await Promise.all([
+    subscriptionsOfCheckouts(
+      db,
+      "product",
+      subscriptionCheckouts([...products, ...productTrials]),
+      input.now,
+    ),
+    subscriptionsOfCheckouts(
+      db,
+      "community",
+      subscriptionCheckouts([...communities, ...communityTrials]),
+      input.now,
+    ),
+  ]);
   const [productLines, communityLines] = await Promise.all([
     checkoutItemLinesFor(db, "storefront", [
       ...new Set([...products, ...productTrials].map((row) => row.attempt.id)),
@@ -248,6 +349,7 @@ export async function listLearnerPurchases(
       productKind: row.product.kind,
       productSlug: row.product.slug,
       items: productLines.get(row.attempt.id) ?? [],
+      subscription: productSubscriptions.get(row.attempt.id) ?? null,
       planName: row.plan.name,
       planKind: row.plan.kind,
       amountMinor: row.payment.amountMinor,
@@ -271,6 +373,7 @@ export async function listLearnerPurchases(
       productKind: null,
       productSlug: null,
       items: communityLines.get(row.attempt.id) ?? [],
+      subscription: communitySubscriptions.get(row.attempt.id) ?? null,
       planName: row.plan.name,
       planKind: row.plan.kind,
       amountMinor: row.payment.amountMinor,
@@ -292,6 +395,7 @@ export async function listLearnerPurchases(
       productKind: row.product.kind,
       productSlug: row.product.slug,
       items: productLines.get(row.attempt.id) ?? [],
+      subscription: productSubscriptions.get(row.attempt.id) ?? null,
     })),
     ...communityTrials.map((row) => ({
       ...trialPurchase(row.subscription, row.attempt, row.plan, row.membership),
@@ -301,6 +405,7 @@ export async function listLearnerPurchases(
       productKind: null,
       productSlug: null,
       items: communityLines.get(row.attempt.id) ?? [],
+      subscription: communitySubscriptions.get(row.attempt.id) ?? null,
     })),
   ];
   return items

@@ -507,6 +507,15 @@ describe("admin and learner surfaces", () => {
     expect(pageEditor).toContain("Publish changes");
     expect(pageEditor).toContain('"/api/v1/school/website/branding"');
     expect(pageEditor).toContain("const pagePatch:");
+    // Every save, publish and discard names the version it is based on, and a
+    // draft changed elsewhere stops the editor.
+    for (const editor of [pageEditor, blogEditor]) {
+      expect(editor).toContain("expectedContentVersion }");
+      expect(editor).toContain("saves.publish((expectedContentVersion)");
+      expect(editor).toContain("saves.discard((expectedContentVersion)");
+      expect(editor).toContain("saves.reset(loaded.contentVersion)");
+      expect(editor).toContain("<ConflictBar");
+    }
     expect(pageEditor).toContain("state.seo.socialImage !== undefined");
     expect(pageEditor).not.toContain("socialImage: state.seo.socialImage ?? null");
     expect(shell).toContain("isFullScreenPageEditor");

@@ -62,6 +62,7 @@
     "item": "Item: {item} ({plan})",
     "itemWithAmount": "Item: {item} ({plan}), {amount}",
     "included": "Incluído no seu plano: {items}",
+    "noLongerIncluded": "Não faz mais parte do seu plano: {items}",
     "amount": "Valor: {amount}",
     "installment": "Pagamento {number} de {count}",
     "date": "Data: {date}",
@@ -93,6 +94,19 @@
     "firstCharge": "Se você não cancelar, seu primeiro pagamento de {amount} será cobrado em {date}.",
     "cancel": "Não quer continuar? Cancele antes de {date} pela sua conta, sem nenhuma cobrança.",
     "noCard": "Para manter seu acesso depois de {date}, adicione uma forma de pagamento antes do fim do teste. Se não fizer isso, seu acesso termina nessa data, sem nenhuma cobrança."
+  },
+  "refunded": {
+    "subject": "Seu pagamento de {item} foi reembolsado",
+    "body": "Seu pagamento de {amount} por {item} foi reembolsado integralmente.",
+    "accessEnded": "Você não tem mais acesso a {items}."
+  },
+  "subscriptionCancelled": {
+    "subject": "Sua assinatura de {item} foi cancelada",
+    "body": "Sua assinatura de {item} foi cancelada e nenhuma nova cobrança será feita.",
+    "trialSubject": "Seu teste grátis de {item} foi cancelado",
+    "trialBody": "Seu teste grátis de {item} foi cancelado e nenhuma cobrança será feita.",
+    "accessUntil": "Você mantém o acesso a {item} até {date}.",
+    "accessUntilPeriodEnd": "Você mantém o acesso a {item} até o fim do período de cobrança atual."
   },
   "communityLeft": {
     "subjectCancelled": "Sua assinatura de {community} foi cancelada",

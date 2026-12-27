@@ -20,6 +20,7 @@ import {
 } from "@courselit/lesson-content";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { issueCertificatesAfterLessonRemoval } from "./certificates.js";
+import { contentVersionConflict } from "./content-version.js";
 import * as schema from "./db/schema/index.js";
 import {
   checkLessonMedia,
@@ -477,18 +478,6 @@ export function sameJson(left: unknown, right: unknown): boolean {
 }
 
 type Failure = { ok: false; error: PlatformError };
-
-function contentVersionConflict(currentVersion: number | null): Failure {
-  return {
-    ok: false,
-    error: createPlatformError("conflict", {
-      safeDetails: {
-        reason: "content_version_mismatch",
-        ...(currentVersion === null ? {} : { contentVersion: currentVersion }),
-      },
-    }),
-  };
-}
 
 /** Thrown inside a transaction to roll back its writes and return `result`. */
 class RollbackWith extends Error {

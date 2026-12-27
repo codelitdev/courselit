@@ -138,6 +138,9 @@
     "trialEnds": "Free trial, ends {date}",
     "trialEnded": "Free trial, ended {date}",
     "trialEndedBadge": "Trial ended",
+    "cancelledUntil": "Cancelled, access until {date}",
+    "cancelledPeriodEnd": "Cancelled, access until the end of the billing period",
+    "subscriptionEnded": "Subscription ended",
     "itemsLabel": "Items in this order",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (add-on): {amount}"

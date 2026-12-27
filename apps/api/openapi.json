@@ -103229,7 +103229,7 @@
     },
     "/v1/learner/purchases": {
       "get": {
-        "description": "Lists the signed-in learner's payments for products and communities at this school, newest first, with the plan, items, discount, refunded amount and status. Free trials that haven't been charged yet are included, without a `paymentId`. Returns at most the latest 200.",
+        "description": "Lists the signed-in learner's payments for products and communities at this school, newest first, with the plan, items, discount, refunded amount and status. Free trials that haven't been charged yet are included, without a `paymentId`. For a subscription, `subscription` says whether it still renews and, once cancelled, when access ends. Returns at most the latest 200.",
         "summary": "List the signed-in learner's purchases and receipts at this school",
         "tags": [
           "Learners"
@@ -103370,6 +103370,28 @@
                           "trialEndedAt": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "subscription": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "active",
+                                  "cancelling",
+                                  "ended"
+                                ]
+                              },
+                              "accessUntil": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "status",
+                              "accessUntil"
+                            ],
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -103392,7 +103414,8 @@
                           "status",
                           "purchasedAt",
                           "trialEndsAt",
-                          "trialEndedAt"
+                          "trialEndedAt",
+                          "subscription"
                         ]
                       }
                     }
@@ -111588,7 +111611,7 @@
     },
     "/v1/school/website/pages/{pageId}": {
       "get": {
-        "description": "Reads one website page, including its draft and published content.",
+        "description": "Reads one website page, including its draft and published content, plus contentVersion for the next update.",
         "summary": "Get school website page",
         "tags": [
           "School Website"
@@ -111704,6 +111727,11 @@
                     },
                     "pageId": {
                       "type": "string"
+                    },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
                     },
                     "publishedAt": {
                       "type": "string",
@@ -111850,6 +111878,7 @@
                     "status",
                     "deletable",
                     "pageId",
+                    "contentVersion",
                     "layout",
                     "draftLayout"
                   ]
@@ -112149,7 +112178,7 @@
         ]
       },
       "patch": {
-        "description": "Changes a website page's draft: title, slug, SEO or layout. A layout replaces the whole page, so read the page first and send its header and footer back. Text, lists and links a block leaves out stay empty, and a block name that doesn't exist is refused. Nothing goes live until `POST /v1/school/website/pages/{pageId}/publish`.",
+        "description": "Changes a website page's draft: title, slug, SEO or layout. A layout replaces the whole page, so read the page first and send its header and footer back. Text, lists and links a block leaves out stay empty, and a block name that doesn't exist is refused. Pass expectedContentVersion, the contentVersion you last read: if someone changed the page since, the call fails with a conflict, so read it again and reapply the change. Without it the last write wins. Nothing goes live until `POST /v1/school/website/pages/{pageId}/publish`.",
         "summary": "Update school website page",
         "tags": [
           "School Website"
@@ -112233,6 +112262,11 @@
                   },
                   "robotsAllowed": {
                     "type": "boolean"
+                  },
+                  "expectedContentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0
                   }
                 },
                 "additionalProperties": false
@@ -112340,6 +112374,11 @@
                     },
                     "pageId": {
                       "type": "string"
+                    },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
                     },
                     "publishedAt": {
                       "type": "string",
@@ -112486,6 +112525,7 @@
                     "status",
                     "deletable",
                     "pageId",
+                    "contentVersion",
                     "layout",
                     "draftLayout"
                   ]
@@ -115036,7 +115076,7 @@
     },
     "/v1/school/website/pages/{pageId}/publish": {
       "post": {
-        "description": "Publishes a page's draft so visitors see it.",
+        "description": "Publishes a page's draft so visitors see it. Pass expectedContentVersion to publish only the version you read.",
         "summary": "Publish school website page",
         "tags": [
           "School Website"
@@ -115052,6 +115092,23 @@
             }
           }
         ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedContentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "200",
@@ -115149,6 +115206,11 @@
                     "updatedAt": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
                     }
                   },
                   "required": [
@@ -115157,7 +115219,64 @@
                     "kind",
                     "slug",
                     "status",
-                    "deletable"
+                    "deletable",
+                    "contentVersion"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
                   ]
                 }
               }
@@ -115457,7 +115576,7 @@
     },
     "/v1/school/website/pages/{pageId}/discard-draft": {
       "post": {
-        "description": "Throws away a page's unpublished draft and goes back to the published version.",
+        "description": "Throws away a page's unpublished draft and goes back to the published version. Pass expectedContentVersion to discard only the version you read.",
         "summary": "Discard school website page",
         "tags": [
           "School Website"
@@ -115473,6 +115592,23 @@
             }
           }
         ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedContentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "200",
@@ -115573,6 +115709,11 @@
                     },
                     "pageId": {
                       "type": "string"
+                    },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
                     },
                     "publishedAt": {
                       "type": "string",
@@ -115719,8 +115860,65 @@
                     "status",
                     "deletable",
                     "pageId",
+                    "contentVersion",
                     "layout",
                     "draftLayout"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
                   ]
                 }
               }
@@ -116020,7 +116218,7 @@
     },
     "/v1/school/website/blogs/{blogId}/publish": {
       "post": {
-        "description": "Publishes a blog post's draft so visitors see it.",
+        "description": "Publishes a blog post's draft so visitors see it. Pass expectedContentVersion to publish only the version you read.",
         "summary": "Publish school website blog",
         "tags": [
           "School Website"
@@ -116036,6 +116234,23 @@
             }
           }
         ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedContentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "200",
@@ -116133,6 +116348,11 @@
                     "updatedAt": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
                     }
                   },
                   "required": [
@@ -116141,7 +116361,64 @@
                     "kind",
                     "slug",
                     "status",
-                    "deletable"
+                    "deletable",
+                    "contentVersion"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
                   ]
                 }
               }
@@ -117237,7 +117514,7 @@
     },
     "/v1/school/website/blogs/{blogId}": {
       "get": {
-        "description": "Reads one blog post, including its draft and published content.",
+        "description": "Reads one blog post, including its draft and published content, plus contentVersion for the next update.",
         "summary": "Get school website blog",
         "tags": [
           "School Website"
@@ -117354,6 +117631,11 @@
                     "blogId": {
                       "type": "string"
                     },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
+                    },
                     "publishedAt": {
                       "type": "string",
                       "nullable": true
@@ -117459,6 +117741,7 @@
                     "status",
                     "deletable",
                     "blogId",
+                    "contentVersion",
                     "meta",
                     "draftTitle",
                     "draftContent",
@@ -117760,7 +118043,7 @@
         ]
       },
       "patch": {
-        "description": "Changes a blog post's draft: title, slug, body or SEO. Nothing goes live until `POST /v1/school/website/blogs/{blogId}/publish`.",
+        "description": "Changes a blog post's draft: title, slug, body or SEO. Pass expectedContentVersion, the contentVersion you last read: if someone changed the post since, the call fails with a conflict, so read it again and reapply the change. Without it the last write wins. Nothing goes live until `POST /v1/school/website/blogs/{blogId}/publish`.",
         "summary": "Update school website blog",
         "tags": [
           "School Website"
@@ -117858,6 +118141,11 @@
                     "additionalProperties": {
                       "nullable": true
                     }
+                  },
+                  "expectedContentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0
                   }
                 },
                 "additionalProperties": false
@@ -117966,6 +118254,11 @@
                     "blogId": {
                       "type": "string"
                     },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
+                    },
                     "publishedAt": {
                       "type": "string",
                       "nullable": true
@@ -118071,6 +118364,7 @@
                     "status",
                     "deletable",
                     "blogId",
+                    "contentVersion",
                     "meta",
                     "draftTitle",
                     "draftContent",
@@ -118864,6 +119158,11 @@
                     "blogId": {
                       "type": "string"
                     },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
+                    },
                     "publishedAt": {
                       "type": "string",
                       "nullable": true
@@ -118969,6 +119268,7 @@
                     "status",
                     "deletable",
                     "blogId",
+                    "contentVersion",
                     "meta",
                     "draftTitle",
                     "draftContent",
@@ -119216,7 +119516,7 @@
     },
     "/v1/school/website/blogs/{blogId}/discard-draft": {
       "post": {
-        "description": "Throws away a blog post's unpublished draft and goes back to the published version.",
+        "description": "Throws away a blog post's unpublished draft and goes back to the published version. Pass expectedContentVersion to discard only the version you read.",
         "summary": "Discard school website blog",
         "tags": [
           "School Website"
@@ -119232,6 +119532,23 @@
             }
           }
         ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedContentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "200",
@@ -119332,6 +119649,11 @@
                     },
                     "blogId": {
                       "type": "string"
+                    },
+                    "contentVersion": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0
                     },
                     "publishedAt": {
                       "type": "string",
@@ -119438,10 +119760,67 @@
                     "status",
                     "deletable",
                     "blogId",
+                    "contentVersion",
                     "meta",
                     "draftTitle",
                     "draftContent",
                     "draftMeta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
                   ]
                 }
               }
