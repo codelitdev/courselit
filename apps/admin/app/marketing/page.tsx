@@ -26,6 +26,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
@@ -1354,6 +1355,7 @@ export default function MailsPage() {
           )
         ) : null}
 
+        <DocsResources area={selectedTab} />
         {/* New Broadcast Dialog */}
         <Dialog open={newBroadcastOpen} onOpenChange={setNewBroadcastOpen}>
           <DialogContent className="w-[95vw] sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl max-h-[92vh] flex flex-col p-0 overflow-hidden">

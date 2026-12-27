@@ -1,6 +1,7 @@
 "use client";
 
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { EventList } from "@/components/events/event-list";
 import { useEventsSchool } from "@/components/events/use-events-school";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
@@ -31,6 +32,7 @@ export default function EventsPage() {
         ) : (
           <EventList schoolId={school.id} canWrite={canWrite} />
         )}
+        <DocsResources area="events" />
       </main>
     </AuthGate>
   );

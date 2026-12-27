@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { EmptyState } from "@/components/empty-state";
 import { FeaturedCard } from "@/components/featured-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -342,6 +343,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
             ))}
           </section>
         ) : null}
+        <DocsResources area={onlyBlogs ? "blogs" : "pages"} />
       </main>
       <Dialog
         open={pageToDelete !== null}

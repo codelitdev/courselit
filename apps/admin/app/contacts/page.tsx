@@ -10,10 +10,11 @@ import {
 import { ChevronRight, Contact as ContactIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { RestrictedPage } from "@/components/permission-message";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { AuthGate } from "../../components/auth-gate";
 import { ImportContactsDialog } from "@/components/import-contacts-dialog";
@@ -307,7 +308,7 @@ export default function ContactsPage() {
         {/* Contacts List */}
         <div className="space-y-4">
           {loadingContacts && contacts.length === 0 ? (
-            <CourseLitLoading label="Loading contacts…" className="py-12" />
+            <CourseLitInlineLoading label="Loading contacts…" className="py-12" />
           ) : contacts.length === 0 && filter.filters.length === 0 && page === 1 ? (
             <EmptyState
               icon={ContactIcon}
@@ -430,6 +431,7 @@ export default function ContactsPage() {
             </>
           )}
         </div>
+        <DocsResources area="contacts" />
       </main>
     </AuthGate>
   );

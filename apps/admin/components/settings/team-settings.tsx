@@ -107,6 +107,9 @@ export function TeamSettings({ schoolId }: { schoolId: string | null }) {
     ? { "x-school-id": schoolId }
     : {};
 
+  /** Reloads after a change keep the list on screen. */
+  const firstLoading = loading && members.length === 0 && invitations.length === 0;
+
   const loadTeam = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true);
@@ -436,7 +439,7 @@ export function TeamSettings({ schoolId }: { schoolId: string | null }) {
             Invite member
           </Button>
         </CardHeader>
-        {!loading && viewer && !canInvite ? (
+        {!firstLoading && viewer && !canInvite ? (
           <CardContent className="pt-0">
             <p className="text-sm text-muted-foreground">
               You can view the team, but you do not have permission to invite members.
@@ -444,7 +447,7 @@ export function TeamSettings({ schoolId }: { schoolId: string | null }) {
           </CardContent>
         ) : null}
         <CardContent>
-          {loading ? (
+          {firstLoading ? (
             <SettingsCardLoading label="Loading team…" />
           ) : null}
           {!loading && members.length === 0 && invitations.length === 0 ? (
@@ -452,7 +455,7 @@ export function TeamSettings({ schoolId }: { schoolId: string | null }) {
               No team members or pending invitations.
             </div>
           ) : null}
-          {!loading && (members.length > 0 || invitations.length > 0) ? (
+          {members.length > 0 || invitations.length > 0 ? (
             <div className="divide-y">
               {members.map((member) => (
                 <div

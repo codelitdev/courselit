@@ -3,6 +3,7 @@
 import { Building2, Check, ExternalLink, Globe, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { CourseLitLoading } from "@/components/loading";
 import Link from "next/link";
 import { Button } from "@/components/ui/codelit/button";
@@ -196,6 +197,7 @@ export default function SchoolsPage() {
             })}
           </div>
         )}
+        <DocsResources area="schools" />
       </div>
     </AuthGate>
   );

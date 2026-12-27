@@ -13,7 +13,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
-import { CourseLitInlineLoading, CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/codelit/button";
@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/codelit/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/communities/community-shared";
+import { DocsResources } from "@/components/docs-resources";
 import {
   customersQuery,
   type TrialRowFields,
@@ -399,7 +400,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
 
         {loading ? (
-          <CourseLitLoading label="Loading customers…" className="rounded-xl border bg-card p-12" />
+          <CourseLitInlineLoading label="Loading customers…" className="rounded-xl border bg-card p-12" />
         ) : customers.length === 0 ? (
           <div className="rounded-xl border border-dashed bg-card p-12 text-center">
             <Users className="mx-auto size-6 text-muted-foreground" />
@@ -568,6 +569,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
           </div>
         ) : null}
 
+        <DocsResources area="product-customers" />
         <Dialog
           open={pendingAction !== null}
           onOpenChange={(open) => {

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { StatusBadge } from "@/components/communities/community-shared";
 import { EmptyState } from "@/components/empty-state";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Table,
@@ -28,6 +28,7 @@ import {
   eventListQuery,
   eventTimeSummary,
 } from "@/lib/events";
+import { createLatestLoad } from "@/lib/latest-load";
 import { schoolRequest } from "@/lib/school-api";
 
 const STATUS_TONE: Record<AdminEvent["status"], "success" | "muted" | "danger"> = {
@@ -48,16 +49,19 @@ export function EventList({ schoolId, canWrite }: { schoolId: string; canWrite: 
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const viewerZone = useMemo(() => browserTimeZone(), []);
+  const [loads] = useState(createLatestLoad);
 
   useEffect(() => {
-    let active = true;
+    const isLatest = loads.start();
     setEvents(null);
+    setNextCursor(null);
+    setLoadingMore(false);
     setError(null);
     void schoolRequest<{ items?: AdminEvent[]; nextCursor?: string | null }>(
       schoolId,
       `/api/v1/events?${eventListQuery(filter).toString()}`,
     ).then((result) => {
-      if (!active) return;
+      if (!isLatest()) return;
       if (!result.ok) {
         setError(eventErrorMessage(result, "Unable to load events."));
         setEvents([]);
@@ -66,13 +70,11 @@ export function EventList({ schoolId, canWrite }: { schoolId: string; canWrite: 
       setEvents(result.body?.items ?? []);
       setNextCursor(result.body?.nextCursor ?? null);
     });
-    return () => {
-      active = false;
-    };
-  }, [filter, schoolId]);
+  }, [filter, loads, schoolId]);
 
   async function loadMore() {
     if (!nextCursor) return;
+    const isLatest = loads.join();
     setLoadingMore(true);
     const query = eventListQuery(filter);
     query.set("cursor", nextCursor);
@@ -80,6 +82,7 @@ export function EventList({ schoolId, canWrite }: { schoolId: string; canWrite: 
       schoolId,
       `/api/v1/events?${query.toString()}`,
     );
+    if (!isLatest()) return;
     setLoadingMore(false);
     if (!result.ok) {
       setError(eventErrorMessage(result, "Unable to load more events."));
@@ -117,7 +120,7 @@ export function EventList({ schoolId, canWrite }: { schoolId: string; canWrite: 
         </p>
       ) : null}
       {events === null ? (
-        <CourseLitLoading label="Loading events…" className="py-12" />
+        <CourseLitInlineLoading label="Loading events…" className="py-12" />
       ) : events.length === 0 && !error ? (
         <EmptyState
           icon={CalendarDays}

@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { SsoConnectionSettings } from "@/components/settings/sso-connection-settings";
 
 /** One SSO connection of the school. */
@@ -20,6 +21,7 @@ export default function SsoConnectionPage() {
         <Suspense fallback={null}>
           <SsoConnectionSettings connectionId={params.connectionId} />
         </Suspense>
+        <DocsResources area="settings-login-providers" />
       </div>
     </AuthGate>
   );

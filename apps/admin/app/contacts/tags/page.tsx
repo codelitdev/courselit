@@ -4,8 +4,9 @@ import { TagManager } from "@sendlit/email-blocks";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading, CourseLitLoading } from "@/components/loading";
 import { RestrictedPage } from "@/components/permission-message";
 import { contactTagsApi, tagSequenceHref } from "@/lib/contact-tags";
 import { hasSchoolPermission } from "@/lib/school-permissions";
@@ -51,11 +52,15 @@ export default function ContactTagsPage() {
             {...api}
             sequenceHref={tagSequenceHref}
             linkComponent={Link}
-            loadingIndicator={<CourseLitLoading label="Loading tags…" className="py-12" />}
+            loadingIndicator={
+              // Also shown in the delete dialog while it looks up the tag's uses.
+              <CourseLitInlineLoading label="Loading…" className="py-12" />
+            }
           />
         ) : (
           <CourseLitLoading label="Loading tags…" className="py-12" />
         )}
+        <DocsResources area="tags" />
       </main>
     </AuthGate>
   );
