@@ -63,6 +63,7 @@ import {
   productPhase,
 } from "@/lib/product-publishing";
 import { PRIVATE_IMAGE_MESSAGE } from "@/lib/private-image";
+import type { ProductWorkspaceView } from "@/lib/product-workspace-view";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { cn } from "@/lib/utils";
@@ -70,8 +71,6 @@ import { ProductContent } from "./product-content";
 import { ProductOverview } from "./product-overview";
 import { ProductSettings } from "./product-settings";
 import type { Lesson, Product, School, Section, StorefrontPlan } from "./product-types";
-
-export type ProductWorkspaceView = "overview" | "content" | "manage";
 
 export type ProductDetail = Product & {
   sections: Section[];
@@ -279,6 +278,11 @@ export function ProductWorkspace({
       active = false;
     };
   }, [loadProduct, loadPlans]);
+
+  // The workspace outlives its tabs, so leaving Overview ends the "it's live" note.
+  useEffect(() => {
+    if (view !== "overview") setLaunched(false);
+  }, [view]);
 
   const refresh = useCallback(async () => {
     if (!school) return;

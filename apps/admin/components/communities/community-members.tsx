@@ -4,7 +4,7 @@ import { PlatformSegmentedFilter } from "@courselit/components-library";
 import { formatMoney } from "@courselit/api-contract/money";
 import { Check, Clock, Copy, Download, Lock, Search, UserPlus } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/loading";
+import { CourseLitInlineLoading, CourseLitLoadingIcon } from "@/components/loading";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/codelit/button";
 import { Checkbox } from "@/components/ui/codelit/checkbox";
@@ -74,6 +74,7 @@ import {
   type StorefrontPlan,
 } from "./community-shared";
 import { mutedLabel, restrictionLabel } from "@/lib/community-moderation";
+import { createLatestLoad } from "@/lib/latest-load";
 import { MemberModerationMenu } from "./community-member-moderation";
 import { MemberProfileSummary } from "./community-member-profile";
 
@@ -237,8 +238,10 @@ export function CommunityMembers({
   const planNames = new Map(plans.map((plan) => [plan.id, plan.name]));
   const membersPath = `/api/v1/communities/${encodeURIComponent(community.id)}/members`;
 
+  const [loads] = useState(createLatestLoad);
   const load = useCallback(
     async (cursor?: string | null) => {
+      const isLatest = cursor ? loads.join() : loads.start();
       const body = await request<{
         items?: Membership[];
         nextCursor?: string | null;
@@ -250,6 +253,7 @@ export function CommunityMembers({
           search: search || undefined,
         }),
       );
+      if (!isLatest()) return;
       setMembers((items) =>
         cursor ? [...items, ...(body.items ?? [])] : (body.items ?? []),
       );
@@ -260,7 +264,7 @@ export function CommunityMembers({
         setStatusCounts(body.statusCounts ?? null);
       }
     },
-    [filter, membersPath, request, search],
+    [filter, loads, membersPath, request, search],
   );
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
@@ -412,10 +416,22 @@ export function CommunityMembers({
   }
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
+    // The selection belongs to the list being left: a bulk action on "every
+    // matching member" must not run against the new filter.
+    setSelectedIds(new Set());
+    setAllMatching(false);
     void load()
-      .catch((caught) => setError(errorMessage(caught, "Unable to load members.")))
-      .finally(() => setLoading(false));
+      .catch((caught) => {
+        if (active) setError(errorMessage(caught, "Unable to load members."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [load, setError]);
 
   async function loadMore() {
@@ -661,7 +677,7 @@ export function CommunityMembers({
       ) : null}
       {loading ? (
         <div className="rounded-xl border bg-card p-12 text-center">
-          <CourseLitLoading />
+          <CourseLitInlineLoading label="Loading members…" />
         </div>
       ) : members.length === 0 ? (
         <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
@@ -939,7 +955,7 @@ export function CommunityMembers({
           </TableBody>
         </Table>
       )}
-      {nextCursor ? (
+      {nextCursor && !loading ? (
         <div className="flex justify-center">
           <Button
             type="button"

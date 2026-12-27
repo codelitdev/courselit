@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitLoading, InlineLoadingScope } from "@/components/loading";
 import { PermissionMessage } from "@/components/permission-message";
 import { Button } from "@/components/ui/codelit/button";
 import {
@@ -568,7 +568,8 @@ export function CommunityAdmin() {
             <CourseLitLoading />
           </div>
         ) : (
-          renderBody()
+          // Each section loads under the tabs, which stay on screen.
+          <InlineLoadingScope>{renderBody()}</InlineLoadingScope>
         )}
       </main>
     </AuthGate>

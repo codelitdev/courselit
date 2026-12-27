@@ -16,7 +16,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { FeaturedCard } from "@/components/featured-card";
 import { EmptyState } from "@/components/empty-state";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { RestrictedPage } from "@/components/permission-message";
@@ -278,7 +278,7 @@ export default function ProductsPage() {
         </div>
 
         {loading ? (
-          <CourseLitLoading label="Loading products…" className="min-h-64" />
+          <CourseLitInlineLoading label="Loading products…" className="min-h-64" />
         ) : products.length === 0 ? (
           <EmptyState
             icon={BookOpen}

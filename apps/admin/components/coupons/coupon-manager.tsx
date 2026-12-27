@@ -6,7 +6,7 @@ import { Copy, Pencil, Plus, TicketPercent, Trash2 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading, CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { Checkbox } from "@/components/ui/codelit/checkbox";
 import {
@@ -134,7 +134,7 @@ function TargetPicker({
   form: CouponForm;
   onChange: (next: Partial<CouponForm>) => void;
 }) {
-  if (!targets) return <CourseLitLoading label="Loading products…" className="py-6" />;
+  if (!targets) return <CourseLitInlineLoading label="Loading products…" className="py-6" />;
   const sellable = targets.filter((target) => target.plans.length > 0);
   if (sellable.length === 0) {
     return (

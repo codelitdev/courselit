@@ -4,7 +4,7 @@ import { Badge } from "@codelitdev/design-system";
 import type { ContactCookieConsent } from "@courselit/api-contract";
 import { ChevronDown, Cookie } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import {
   Card,
   CardContent,
@@ -167,7 +167,7 @@ export function ContactCookieConsents({
             </Button>
           </div>
         ) : !decisions ? (
-          <CourseLitLoading label="Loading cookie consent…" className="p-6" />
+          <CourseLitInlineLoading label="Loading cookie consent…" className="p-6" />
         ) : decisions.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No cookie banner choices recorded for this contact.
