@@ -172,6 +172,8 @@ const REQUEST_TIMEOUT_MS = 15_000;
 type SendLitAuth = { teamApiKey?: string; provisioningApiKey?: string };
 type SendLitClientOptions = { config?: SendLitConfig; fetcher?: FetchLike };
 
+const MALFORMED_ID = /expected a SendLit ID$/;
+
 /**
  * The one place the SDK's `SendLitError` becomes a `SendLitApiError`.
  * `detail` is the response's own `error` text (or its `message`), and `code`
@@ -185,6 +187,10 @@ function toSendLitApiError(error: unknown): unknown {
       return new SendLitApiError("SendLit request timed out");
     if (error.code === "connection_error")
       return new SendLitApiError("SendLit is unreachable");
+    // The SDK refuses, without a request, an ID with characters SendLit never
+    // uses. Nothing can have that ID.
+    if (error.code === "invalid_argument" && MALFORMED_ID.test(error.message))
+      return new SendLitApiError(error.message, 404, false, "Not found", error.code);
     return new SendLitApiError(error.message, undefined, false, undefined, error.code);
   }
   const body =

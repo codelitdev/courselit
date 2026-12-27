@@ -97,7 +97,22 @@ describe("mailing requests", () => {
           sendLitTemplate({ templateId: "tmpl_2", title: "Sale" }),
         ]);
       }
-      if (pathname.startsWith("/templates/")) return jsonResponse(sendLitTemplate());
+      if (pathname === "/templates/tmpl_old") {
+        // A template whose content no longer validates can only be deleted.
+        return method === "DELETE"
+          ? new Response(null, { status: 204 })
+          : jsonResponse({ error: "Template content is invalid" }, 422);
+      }
+      if (pathname === "/templates/ghost") {
+        return method === "DELETE"
+          ? new Response(null, { status: 204 })
+          : jsonResponse({ error: "Template not found" }, 404);
+      }
+      if (pathname.startsWith("/templates/")) {
+        return method === "DELETE"
+          ? new Response(null, { status: 204 })
+          : jsonResponse(sendLitTemplate());
+      }
       if (pathname.startsWith("/sequences/")) return jsonResponse(sendLitSequence());
       return jsonResponse({ items: [], total: 0 });
     }) as typeof fetch;
@@ -118,6 +133,42 @@ describe("mailing requests", () => {
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     expect((await send("DELETE", "/v1/contact-segments/seg_1")).status).toBe(200);
     expect(calls.at(-1)).toEqual({ method: "DELETE", path: "/segments/seg_1" });
+  });
+
+  it("answers 404 when deleting an email template that doesn't exist", async () => {
+    const templates = "/v1/school/mails/templates";
+    calls.length = 0;
+    expect((await send("DELETE", `${templates}/ghost`)).status).toBe(404);
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    for (const id of ["tmpl_1", "tmpl_old"]) {
+      expect((await send("DELETE", `${templates}/${id}`)).status).toBe(204);
+      expect(calls.at(-1)).toEqual({ method: "DELETE", path: `/templates/${id}` });
+    }
+  });
+
+  it("answers 404 for an ID the mailing service could never have made", async () => {
+    calls.length = 0;
+    for (const id of ["a%20b", "a'b", "a=b", "%C3%A9", "a%20'b"]) {
+      for (const [method, path, body] of [
+        ["GET", `/v1/contact-segments/${id}`],
+        ["GET", `/v1/contact-segments/${id}/members`],
+        ["PATCH", `/v1/contact-segments/${id}`, { name: "New" }],
+        ["DELETE", `/v1/contact-segments/${id}`],
+        ["GET", `/v1/school/mails/sequences/${id}`],
+        ["GET", `/v1/school/mails/sequences/${id}/stats`],
+        ["GET", `/v1/school/mails/sequences/${id}/subscribers`],
+        ["DELETE", `/v1/school/mails/sequences/${id}`],
+        ["GET", `/v1/school/mails/templates/${id}`],
+        ["PATCH", `/v1/school/mails/templates/${id}`, { title: "New" }],
+        ["DELETE", `/v1/school/mails/templates/${id}`],
+      ] as const) {
+        const response = await send(method, path, body);
+        expect(`${method} ${path} ${response.status}`).toBe(`${method} ${path} 404`);
+        expect(response.body).toMatchObject({ code: "not_found" });
+        expect(JSON.stringify(response.body)).not.toMatch(/sendlit|unavailable|rejected/i);
+      }
+    }
+    expect(calls).toEqual([]);
   });
 
   it("filters the template list", async () => {
