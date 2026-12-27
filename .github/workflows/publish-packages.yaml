@@ -3,8 +3,8 @@
 # does nothing.
 #
 # The CLI installs the CourseLit images of its own version, so publish it only
-# once those images are on Docker Hub. Until the rewrite has releases, the
-# images are pushed by hand (see "Releases" in AGENTS.md), and so is this:
+# once those images are on Docker Hub. Until the rewrite is on main, the images
+# come from an alpha tag (see "Releases" in AGENTS.md), and this runs by hand:
 #   gh workflow run publish-packages.yaml --ref platform-based-rewrite
 # Once the rewrite is on main, a release bumps the version there and this runs.
 #
