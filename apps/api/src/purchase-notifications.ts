@@ -47,7 +47,7 @@ export const FIRST_LEARNER_NOTIFICATION_TYPE = "first_learner";
 
 /** Staff sale alerts use one fixed locale, like the English admin app. Receipts
  * use the school's learner language. */
-function formatAmount(amountMinor: number, currency: string): string {
+export function formatAmount(amountMinor: number, currency: string): string {
   return formatMoney(amountMinor, currency, { locale: "en-US" });
 }
 
@@ -109,7 +109,46 @@ type Purchase = {
   lines: { main: CheckoutItemLine; addOn: CheckoutItemLine | null };
   /** What a community plan includes: every product, or these. */
   included?: "all" | string[];
+  /** Products the member's previous plan gave them and this one doesn't. */
+  endedProducts?: string[];
 };
+
+/**
+ * Titles of the products a plan change took away, leaving out any the learner
+ * can still open because they also got it another way.
+ */
+async function endedProductTitles(
+  tx: AppDb,
+  purchase: Pick<Purchase, "schoolId" | "schoolAccountId">,
+  productIds: string[],
+): Promise<string[]> {
+  if (productIds.length === 0 || !purchase.schoolAccountId) return [];
+  const rows = await tx
+    .select({ title: schema.products.title })
+    .from(schema.products)
+    .where(
+      and(
+        eq(schema.products.schoolId, purchase.schoolId),
+        inArray(schema.products.publicId, productIds),
+        notExists(
+          tx
+            .select({ id: schema.learnerMemberships.id })
+            .from(schema.learnerMemberships)
+            .where(
+              and(
+                eq(schema.learnerMemberships.schoolId, purchase.schoolId),
+                eq(schema.learnerMemberships.schoolAccountId, purchase.schoolAccountId),
+                eq(schema.learnerMemberships.entityType, "product"),
+                eq(schema.learnerMemberships.entityId, schema.products.publicId),
+                eq(schema.learnerMemberships.status, "active"),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(schema.products.title);
+  return rows.map((row) => row.title);
+}
 
 /** Titles of the published products a community plan includes, in its order. */
 async function planIncludes(
@@ -168,9 +207,9 @@ type AlertedPurchase = Pick<
   | "productKind"
   | "title"
   | "planName"
-> & { lines?: Purchase["lines"] };
+> & { lines?: Purchase["lines"]; endedProducts?: string[] };
 
-async function claimPayment(
+export async function claimPayment(
   tx: AppDb,
   schoolId: string,
   paymentPublicId: string,
@@ -434,6 +473,13 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
       : included.length
         ? [t("emails.receipt.included", { items: format.list(included) })]
         : []),
+    ...(purchase.endedProducts?.length
+      ? [
+          t("emails.receipt.noLongerIncluded", {
+            items: format.list(purchase.endedProducts),
+          }),
+        ]
+      : []),
     t("emails.receipt.amount", { amount }),
     ...(purchase.installment
       ? [t("emails.receipt.installment", purchase.installment)]
@@ -586,9 +632,9 @@ function customersHref(purchase: Pick<Purchase, "resourceType" | "resourceId">):
     : "/community/memberships";
 }
 
-async function alertStaff(
+export async function alertStaff(
   tx: AppDb,
-  purchase: AlertedPurchase,
+  purchase: Pick<AlertedPurchase, "schoolId" | "resourceType" | "resourceId">,
   alert: Omit<Parameters<typeof createAdminNotification>[2], "href">,
   clock: Clock,
 ) {
@@ -839,6 +885,7 @@ async function createPurchaseAlerts(
 export function saleAlertText(
   purchase: Pick<Purchase, "resourceType" | "title" | "planName" | "awaitingApproval"> & {
     lines?: Purchase["lines"];
+    endedProducts?: string[];
   },
   who: string,
   amount: string,
@@ -858,11 +905,14 @@ export function saleAlertText(
       body: `${who} paid ${amount} for the ${purchase.planName} plan and is waiting for your approval to join ${purchase.title}. Rejecting the request refunds the payment.`,
     };
   }
+  const joined = addOn
+    ? `${who} joined ${purchase.title} on the ${purchase.planName} plan and added ${addOn.title}, for ${amount} in total.`
+    : `${who} joined ${purchase.title} on the ${purchase.planName} plan for ${amount}.`;
   return {
     title: `New paid member: ${purchase.title}`,
-    body: addOn
-      ? `${who} joined ${purchase.title} on the ${purchase.planName} plan and added ${addOn.title}, for ${amount} in total.`
-      : `${who} joined ${purchase.title} on the ${purchase.planName} plan for ${amount}.`,
+    body: purchase.endedProducts?.length
+      ? `${joined} This plan doesn't include ${new Intl.ListFormat("en-US").format(purchase.endedProducts)}, so they lost access.`
+      : joined,
   };
 }
 
@@ -992,7 +1042,12 @@ export async function notifyPlanChangeCancelFailed(
  */
 export async function notifyPaymentSucceeded(
   db: AppDb,
-  input: { resourceType: "product" | "community"; providerPaymentId: string },
+  input: {
+    resourceType: "product" | "community";
+    providerPaymentId: string;
+    /** Products a move to another community plan ended, by public id. */
+    endedProductIds?: string[];
+  },
   clock: Clock,
 ): Promise<void> {
   try {
@@ -1004,6 +1059,11 @@ export async function notifyPaymentSucceeded(
           : await claimCommunityPayment(tx, input.providerPaymentId, clock);
       if (!purchase) return;
       if (purchase.amountMinor === 0 && !purchase.membershipActive) return;
+      purchase.endedProducts = await endedProductTitles(
+        tx,
+        purchase,
+        input.endedProductIds ?? [],
+      );
       if (!welcomedByThisJoin(purchase)) await queuePurchaseReceipt(tx, purchase, clock);
       if (purchase.trialConversion) await createConversionAlert(tx, purchase, clock);
       else if (!purchase.renewal) await createPurchaseAlerts(tx, purchase, clock);
@@ -1154,7 +1214,7 @@ async function createConversionAlert(tx: AppDb, purchase: Purchase, clock: Clock
 }
 
 /** A trial checkout with what its emails and alerts need. */
-type TrialCheckout = {
+export type TrialCheckout = {
   schoolId: string;
   schoolName: string;
   schoolLocale: string;
@@ -1162,6 +1222,7 @@ type TrialCheckout = {
   schoolTimeZone: string;
   schoolAccountId: string | null;
   attemptId: string;
+  attemptPublicId: string;
   attemptStatus: string;
   resourceType: "product" | "community";
   resourceId: string;
@@ -1184,7 +1245,8 @@ type TrialSubscription = {
   trialConvertedAt: Date | null;
 };
 
-async function loadTrialCheckout(
+/** What an email or alert about one checkout says, with or without a trial. */
+export async function loadTrialCheckout(
   tx: AppDb,
   resourceType: "product" | "community",
   attemptId: string,
@@ -1228,6 +1290,7 @@ async function loadTrialCheckout(
       schoolTimeZone: emailTimeZone(row.school.timeZone),
       schoolAccountId: row.attempt.schoolAccountId,
       attemptId: row.attempt.id,
+      attemptPublicId: row.attempt.publicId,
       attemptStatus: row.attempt.status,
       resourceType,
       resourceId: row.product.publicId,
@@ -1278,6 +1341,7 @@ async function loadTrialCheckout(
     schoolTimeZone: emailTimeZone(row.school.timeZone),
     schoolAccountId: row.attempt.schoolAccountId,
     attemptId: row.attempt.id,
+    attemptPublicId: row.attempt.publicId,
     attemptStatus: row.attempt.status,
     resourceType,
     resourceId: row.community.publicId,
@@ -1322,7 +1386,7 @@ async function loadTrialSubscription(
 }
 
 /** The learner's address, unless they were erased or are being erased. */
-async function learnerEmail(
+export async function learnerEmail(
   tx: AppDb,
   schoolAccountId: string | null,
 ): Promise<string | null> {

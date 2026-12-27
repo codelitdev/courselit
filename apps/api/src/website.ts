@@ -5,6 +5,7 @@ import {
   type PlatformError,
   uuidv7,
 } from "@codelitdev/platform";
+import { contentVersionConflict } from "./content-version.js";
 import { isUniqueViolation } from "./db/unique-violation.js";
 import { type MediaRef, SCHOOL_BRANDING_IMAGE_MAX_BYTES } from "@courselit/api-contract";
 import { slugify } from "@courselit/api-contract/slugs";
@@ -338,6 +339,92 @@ function sharedWidgetsChanged(settings: SharedWidgetsSettings): boolean {
   );
 }
 
+/** A block as compared for changes: what it leaves out counts as the blank or
+ * default the builder saves for it, so opening the editor isn't a change. */
+function comparableWidget(widget: WebsiteWidgetRow): WebsiteWidgetRow {
+  const complete = withoutSampleCopy(widget);
+  const defaults = (blockDefaults as Record<string, Record<string, unknown> | undefined>)[
+    widget.name
+  ];
+  return { ...complete, settings: { ...defaults, ...complete.settings } };
+}
+
+function draftLayoutChanged(
+  before: WebsiteWidgetRow[],
+  after: WebsiteWidgetRow[],
+): boolean {
+  return (
+    stableJson(before.map(comparableWidget)) !== stableJson(after.map(comparableWidget))
+  );
+}
+
+function draftSharedWidgetsChanged(
+  before: SharedWidgetsRow,
+  after: SharedWidgetsRow,
+): boolean {
+  return SHARED_WIDGET_NAMES.some((name) =>
+    draftLayoutChanged([before[name]], [after[name]]),
+  );
+}
+
+/** An image as compared for changes. A library image's links are renewed on
+ * every read, so it is known by its media ID. */
+function comparableImage(image: unknown) {
+  const ref = normalizeMediaRef(image);
+  if (!ref?.mediaId) return ref;
+  const { url: _url, thumbnailUrl: _thumbnailUrl, ...rest } = ref;
+  return rest;
+}
+
+type PageDraft = Pick<
+  typeof schema.websitePages.$inferSelect,
+  | "draftLayout"
+  | "draftTitle"
+  | "draftDescription"
+  | "draftSocialImage"
+  | "draftRobotsAllowed"
+>;
+
+function pageDraftChanged(before: PageDraft, after: PageDraft): boolean {
+  return (
+    draftLayoutChanged(before.draftLayout, after.draftLayout) ||
+    (before.draftTitle ?? "") !== (after.draftTitle ?? "") ||
+    (before.draftDescription ?? "") !== (after.draftDescription ?? "") ||
+    stableJson(comparableImage(before.draftSocialImage)) !==
+      stableJson(comparableImage(after.draftSocialImage)) ||
+    (before.draftRobotsAllowed ?? null) !== (after.draftRobotsAllowed ?? null)
+  );
+}
+
+type BlogDraft = Pick<
+  typeof schema.blogPosts.$inferSelect,
+  "draftTitle" | "draftContent" | "draftExcerpt" | "draftFeaturedImage" | "draftMeta"
+>;
+
+function blogDraftChanged(before: BlogDraft, after: BlogDraft): boolean {
+  return (
+    before.draftTitle !== after.draftTitle ||
+    stableJson(before.draftContent) !== stableJson(after.draftContent) ||
+    (before.draftExcerpt ?? "") !== (after.draftExcerpt ?? "") ||
+    stableJson(comparableImage(before.draftFeaturedImage)) !==
+      stableJson(comparableImage(after.draftFeaturedImage)) ||
+    stableJson(before.draftMeta) !== stableJson(after.draftMeta)
+  );
+}
+
+/** The version a write is based on; without one the write isn't checked. */
+export type ContentVersionInput = { expectedContentVersion?: number };
+
+function versionMismatch(
+  input: ContentVersionInput,
+  row: { contentVersion: number },
+): { ok: false; error: PlatformError } | null {
+  return input.expectedContentVersion !== undefined &&
+    input.expectedContentVersion !== row.contentVersion
+    ? contentVersionConflict(row.contentVersion)
+    : null;
+}
+
 /** Draft/publish status is derived from the row, never stored. It covers
  * the page's own content; the shared header/footer are reported once for
  * the site (`sharedWidgetsHaveChanges`). */
@@ -494,6 +581,25 @@ async function loadSettings(
     .where(eq(schema.websiteSettings.schoolId, schoolId))
     .limit(1);
   return created!;
+}
+
+/**
+ * The school's settings, locked until the transaction ends. A page write that
+ * touches the shared header/footer takes this lock before the page's own, so
+ * two such writes run one after the other and can't deadlock.
+ */
+async function lockSettings(
+  tx: AppDb,
+  schoolId: string,
+  clock: Clock,
+): Promise<typeof schema.websiteSettings.$inferSelect> {
+  await loadSettings(tx, schoolId, clock);
+  const [settings] = await tx
+    .select()
+    .from(schema.websiteSettings)
+    .where(eq(schema.websiteSettings.schoolId, schoolId))
+    .for("update");
+  return settings!;
 }
 
 async function syncBrandingMediaReferences(
@@ -788,6 +894,7 @@ export type WebsiteContentSummaryDto = {
 
 export type WebsitePageDto = WebsiteContentSummaryDto & {
   pageId: string;
+  contentVersion: number;
   publishedAt: string | null;
   layout: WebsiteWidgetRow[];
   title: string | null;
@@ -866,6 +973,7 @@ async function toPageDto(
   return {
     ...toPageSummary(row, settings),
     pageId: row.publicId,
+    contentVersion: row.contentVersion,
     deletable: row.deletable,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     layout: hydrateLayout(row.layout, settings.sharedWidgets),
@@ -899,6 +1007,33 @@ async function findPage(
     )
     .limit(1);
   return row ?? null;
+}
+
+/** The page as stored now, locked until the transaction ends, so the version
+ * check, the changes and the write are one step. */
+async function lockPage(tx: AppDb, id: string): Promise<PageRow | null> {
+  const [row] = await tx
+    .select()
+    .from(schema.websitePages)
+    .where(eq(schema.websitePages.id, id))
+    .for("update");
+  return row ?? null;
+}
+
+/** The shared draft header/footer are part of every page's draft, so a change
+ * to them is one to the other pages too: a page open in another editor would
+ * otherwise put the old ones back. Call with the settings locked. */
+async function bumpOtherPageVersions(
+  tx: AppDb,
+  schoolId: string,
+  pageId: string,
+): Promise<void> {
+  await tx
+    .update(schema.websitePages)
+    .set({ contentVersion: sql`${schema.websitePages.contentVersion} + 1` })
+    .where(
+      and(eq(schema.websitePages.schoolId, schoolId), ne(schema.websitePages.id, pageId)),
+    );
 }
 
 async function syncPageMediaReferences(
@@ -1001,7 +1136,8 @@ export type UpdateWebsitePageInput = Partial<{
   description: string;
   socialImage: Record<string, unknown> | null;
   robotsAllowed: boolean;
-}>;
+}> &
+  ContentVersionInput;
 
 /** Writes builder and SEO fields to the draft columns. Name and slug changes
  * apply immediately; everything else waits for publish. */
@@ -1027,17 +1163,29 @@ export async function updateWebsitePage(
 
   try {
     return await db.transaction(async (tx) => {
-      const settings = await loadSettings(tx as AppDb, schoolId, clock);
+      const settings =
+        patch.layout === undefined
+          ? await loadSettings(tx as AppDb, schoolId, clock)
+          : await lockSettings(tx as AppDb, schoolId, clock);
+      const current = await lockPage(tx as AppDb, existing.id);
+      if (!current) return notFound();
+      const mismatch = versionMismatch(patch, current);
+      if (mismatch) return mismatch;
       let storedLayout: WebsiteWidgetRow[] | undefined;
       let nextSettings = settings;
+      let sharedChanged = false;
       if (patch.layout !== undefined) {
-        if (unknownBlock(patch.layout, existing)) return invalid("unknown_page_block");
+        if (unknownBlock(patch.layout, current)) return invalid("unknown_page_block");
         const split = splitSubmittedLayout(
           patch.layout.map(withoutSampleCopy),
           settings.draftSharedWidgets,
         );
         if (!split.ok) return split;
         storedLayout = split.value.storedLayout;
+        sharedChanged = draftSharedWidgetsChanged(
+          settings.draftSharedWidgets,
+          split.value.sharedWidgets,
+        );
         const [updatedSettings] = await tx
           .update(schema.websiteSettings)
           .set({ draftSharedWidgets: split.value.sharedWidgets, updatedAt: clock.now() })
@@ -1046,26 +1194,32 @@ export async function updateWebsitePage(
         nextSettings = updatedSettings!;
         await syncBrandingMediaReferences(tx as AppDb, nextSettings, clock);
       }
+      const draft = {
+        ...(storedLayout ? { draftLayout: storedLayout } : {}),
+        ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
+        ...(patch.description !== undefined
+          ? { draftDescription: patch.description }
+          : {}),
+        ...(patch.socialImage !== undefined
+          ? { draftSocialImage: normalizeMediaRef(patch.socialImage) }
+          : {}),
+        ...(patch.robotsAllowed !== undefined
+          ? { draftRobotsAllowed: patch.robotsAllowed }
+          : {}),
+      };
+      const changed = sharedChanged || pageDraftChanged(current, { ...current, ...draft });
       const [row] = await tx
         .update(schema.websitePages)
         .set({
           ...(patch.name !== undefined ? { name: patch.name } : {}),
           ...(slug !== undefined ? { slug } : {}),
-          ...(storedLayout ? { draftLayout: storedLayout } : {}),
-          ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
-          ...(patch.description !== undefined
-            ? { draftDescription: patch.description }
-            : {}),
-          ...(patch.socialImage !== undefined
-            ? { draftSocialImage: normalizeMediaRef(patch.socialImage) }
-            : {}),
-          ...(patch.robotsAllowed !== undefined
-            ? { draftRobotsAllowed: patch.robotsAllowed }
-            : {}),
+          ...draft,
+          contentVersion: current.contentVersion + (changed ? 1 : 0),
           updatedAt: clock.now(),
         })
-        .where(eq(schema.websitePages.id, existing.id))
+        .where(eq(schema.websitePages.id, current.id))
         .returning();
+      if (sharedChanged) await bumpOtherPageVersions(tx as AppDb, schoolId, current.id);
       await syncPageMediaReferences(tx as AppDb, row!, clock);
       return { ok: true as const, value: await toPageDto(tx as AppDb, row!, nextSettings) };
     });
@@ -1080,12 +1234,17 @@ export async function publishWebsitePage(
   db: AppDb,
   schoolId: string,
   pageId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<WebsitePageDto>> {
   const existing = await findPage(db, schoolId, pageId);
   if (!existing) return notFound();
   return db.transaction(async (tx) => {
-    const settings = await loadSettings(tx as AppDb, schoolId, clock);
+    const settings = await lockSettings(tx as AppDb, schoolId, clock);
+    const current = await lockPage(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
     const now = clock.now();
     const [nextSettings] = await tx
       .update(schema.websiteSettings)
@@ -1095,15 +1254,15 @@ export async function publishWebsitePage(
     const [row] = await tx
       .update(schema.websitePages)
       .set({
-        layout: existing.draftLayout,
-        title: existing.draftTitle,
-        description: existing.draftDescription,
-        socialImage: existing.draftSocialImage,
-        robotsAllowed: existing.draftRobotsAllowed,
+        layout: current.draftLayout,
+        title: current.draftTitle,
+        description: current.draftDescription,
+        socialImage: current.draftSocialImage,
+        robotsAllowed: current.draftRobotsAllowed,
         publishedAt: now,
         updatedAt: now,
       })
-      .where(eq(schema.websitePages.id, existing.id))
+      .where(eq(schema.websitePages.id, current.id))
       .returning();
     await syncBrandingMediaReferences(tx as AppDb, nextSettings!, clock);
     await syncPageMediaReferences(tx as AppDb, row!, clock);
@@ -1116,30 +1275,45 @@ export async function discardWebsitePageDraft(
   db: AppDb,
   schoolId: string,
   pageId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<WebsitePageDto>> {
   const existing = await findPage(db, schoolId, pageId);
   if (!existing) return notFound();
   return db.transaction(async (tx) => {
-    const settings = await loadSettings(tx as AppDb, schoolId, clock);
+    const settings = await lockSettings(tx as AppDb, schoolId, clock);
+    const current = await lockPage(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
     const now = clock.now();
     const [nextSettings] = await tx
       .update(schema.websiteSettings)
       .set({ draftSharedWidgets: settings.sharedWidgets, updatedAt: now })
       .where(eq(schema.websiteSettings.schoolId, schoolId))
       .returning();
+    const draft = {
+      draftLayout: current.layout,
+      draftTitle: current.title,
+      draftDescription: current.description,
+      draftSocialImage: current.socialImage,
+      draftRobotsAllowed: current.robotsAllowed,
+    };
+    const sharedChanged = draftSharedWidgetsChanged(
+      settings.draftSharedWidgets,
+      settings.sharedWidgets,
+    );
+    const changed = sharedChanged || pageDraftChanged(current, draft);
     const [row] = await tx
       .update(schema.websitePages)
       .set({
-        draftLayout: existing.layout,
-        draftTitle: existing.title,
-        draftDescription: existing.description,
-        draftSocialImage: existing.socialImage,
-        draftRobotsAllowed: existing.robotsAllowed,
+        ...draft,
+        contentVersion: current.contentVersion + (changed ? 1 : 0),
         updatedAt: now,
       })
-      .where(eq(schema.websitePages.id, existing.id))
+      .where(eq(schema.websitePages.id, current.id))
       .returning();
+    if (sharedChanged) await bumpOtherPageVersions(tx as AppDb, schoolId, current.id);
     await syncBrandingMediaReferences(tx as AppDb, nextSettings!, clock);
     await syncPageMediaReferences(tx as AppDb, row!, clock);
     return { ok: true as const, value: await toPageDto(tx as AppDb, row!, nextSettings!) };
@@ -1478,6 +1652,7 @@ type BlogRow = typeof schema.blogPosts.$inferSelect;
 
 export type BlogPostDto = WebsiteContentSummaryDto & {
   blogId: string;
+  contentVersion: number;
   publishedAt: string | null;
   title: string | null;
   content: Record<string, unknown> | null;
@@ -1510,6 +1685,7 @@ function toBlogDto(row: BlogRow): BlogPostDto {
   return {
     ...toBlogSummary(row),
     blogId: row.publicId,
+    contentVersion: row.contentVersion,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     title: row.title,
     content: row.content,
@@ -1560,6 +1736,16 @@ async function findBlogPost(
     .from(schema.blogPosts)
     .where(and(eq(schema.blogPosts.schoolId, schoolId), eq(schema.blogPosts.publicId, blogId)))
     .limit(1);
+  return row ?? null;
+}
+
+/** The post as stored now, locked until the transaction ends (see `lockPage`). */
+async function lockBlogPost(tx: AppDb, id: string): Promise<BlogRow | null> {
+  const [row] = await tx
+    .select()
+    .from(schema.blogPosts)
+    .where(eq(schema.blogPosts.id, id))
+    .for("update");
   return row ?? null;
 }
 
@@ -1653,7 +1839,8 @@ export type UpdateBlogPostInput = Partial<{
   excerpt: string;
   featuredImage: MediaRef | null;
   meta: Record<string, unknown>;
-}>;
+}> &
+  ContentVersionInput;
 
 /** Writes to the draft columns. The slug applies immediately; `meta` is
  * shallow-merged so callers can patch a single field. */
@@ -1683,22 +1870,31 @@ export async function updateBlogPost(
   }
   try {
     return await db.transaction(async (tx) => {
+      const current = await lockBlogPost(tx as AppDb, existing.id);
+      if (!current) return notFound();
+      const mismatch = versionMismatch(patch, current);
+      if (mismatch) return mismatch;
+      const draft = {
+        ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
+        ...(patch.content !== undefined ? { draftContent: patch.content } : {}),
+        ...(patch.excerpt !== undefined ? { draftExcerpt: patch.excerpt } : {}),
+        ...(patch.featuredImage !== undefined
+          ? { draftFeaturedImage: normalizeMediaRef(patch.featuredImage) }
+          : {}),
+        ...(patch.meta !== undefined
+          ? { draftMeta: { ...current.draftMeta, ...patch.meta } }
+          : {}),
+      };
+      const changed = blogDraftChanged(current, { ...current, ...draft });
       const [row] = await tx
         .update(schema.blogPosts)
         .set({
           ...(slug !== undefined ? { slug } : {}),
-          ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
-          ...(patch.content !== undefined ? { draftContent: patch.content } : {}),
-          ...(patch.excerpt !== undefined ? { draftExcerpt: patch.excerpt } : {}),
-          ...(patch.featuredImage !== undefined
-            ? { draftFeaturedImage: normalizeMediaRef(patch.featuredImage) }
-            : {}),
-          ...(patch.meta !== undefined
-            ? { draftMeta: { ...existing.draftMeta, ...patch.meta } }
-            : {}),
+          ...draft,
+          contentVersion: current.contentVersion + (changed ? 1 : 0),
           updatedAt: clock.now(),
         })
-        .where(eq(schema.blogPosts.id, existing.id))
+        .where(eq(schema.blogPosts.id, current.id))
         .returning();
       await syncBlogMediaReferences(tx as AppDb, row!, clock);
       return { ok: true as const, value: await blogDto(tx as AppDb, row!) };
@@ -1745,23 +1941,28 @@ export async function publishBlogPost(
   db: AppDb,
   schoolId: string,
   blogId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
-  if (!hasRichTextContent(existing.draftContent)) {
-    return conflict("blog_content_required");
-  }
   return db.transaction(async (tx) => {
+    const current = await lockBlogPost(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
+    if (!hasRichTextContent(current.draftContent)) {
+      return conflict("blog_content_required");
+    }
     const now = clock.now();
     const [row] = await tx
       .update(schema.blogPosts)
       .set({
-        title: existing.draftTitle,
-        content: existing.draftContent,
-        excerpt: existing.draftExcerpt,
-        featuredImage: existing.draftFeaturedImage,
-        meta: existing.draftMeta,
+        title: current.draftTitle,
+        content: current.draftContent,
+        excerpt: current.draftExcerpt,
+        featuredImage: current.draftFeaturedImage,
+        meta: current.draftMeta,
         publishedAt: now,
         updatedAt: now,
       })
@@ -1825,20 +2026,32 @@ export async function discardBlogPostDraft(
   db: AppDb,
   schoolId: string,
   blogId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
-  if (!existing.publishedAt) return { ok: true, value: await blogDto(db, existing) };
   return db.transaction(async (tx) => {
+    const current = await lockBlogPost(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
+    if (!current.publishedAt) {
+      return { ok: true as const, value: await blogDto(tx as AppDb, current) };
+    }
+    const draft = {
+      draftTitle: current.title ?? current.draftTitle,
+      draftContent: current.content ?? { ...EMPTY_RICH_TEXT, content: [] },
+      draftExcerpt: current.excerpt,
+      draftFeaturedImage: current.featuredImage,
+      draftMeta: current.meta,
+    };
+    const changed = blogDraftChanged(current, draft);
     const [row] = await tx
       .update(schema.blogPosts)
       .set({
-        draftTitle: existing.title ?? existing.draftTitle,
-        draftContent: existing.content ?? { ...EMPTY_RICH_TEXT, content: [] },
-        draftExcerpt: existing.excerpt,
-        draftFeaturedImage: existing.featuredImage,
-        draftMeta: existing.meta,
+        ...draft,
+        contentVersion: current.contentVersion + (changed ? 1 : 0),
         updatedAt: clock.now(),
       })
       .where(eq(schema.blogPosts.id, existing.id))

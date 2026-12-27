@@ -138,6 +138,9 @@
     "trialEnds": "Prueba gratuita, termina el {date}",
     "trialEnded": "Prueba gratuita, terminó el {date}",
     "trialEndedBadge": "Prueba terminada",
+    "cancelledUntil": "Cancelada, acceso hasta el {date}",
+    "cancelledPeriodEnd": "Cancelada, acceso hasta el final del período de facturación",
+    "subscriptionEnded": "Suscripción terminada",
     "itemsLabel": "Artículos de este pedido",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (complemento): {amount}"

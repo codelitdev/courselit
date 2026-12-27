@@ -7,7 +7,55 @@ type PurchaseLike = {
   trialEndsAt?: string | null;
   /** When a free trial's access ended, if it did (possibly before its end). */
   trialEndedAt?: string | null;
+  /** Whether the subscription behind it still renews; null for other plans. */
+  subscription?: {
+    status: "active" | "cancelling" | "ended";
+    accessUntil: string | null;
+  } | null;
 };
+
+/** What to say about a subscription or trial that no longer renews. */
+export type CancellationNote =
+  | { key: "cancelledUntil"; date: string }
+  | { key: "cancelledPeriodEnd" }
+  | { key: "subscriptionEnded" };
+
+/**
+ * The note for a cancelled or ended subscription, or null while it renews. A
+ * refunded payment says so already, and a trial that ended has its own line.
+ */
+export function cancellationNote(
+  purchase: PurchaseLike,
+  now: Date = new Date(),
+): CancellationNote | null {
+  const { subscription } = purchase;
+  if (!subscription || !purchaseGivesAccess({ ...purchase, subscription: null }, now)) {
+    return null;
+  }
+  if (subscription.status === "ended") return { key: "subscriptionEnded" };
+  if (subscription.status !== "cancelling") return null;
+  return subscription.accessUntil
+    ? { key: "cancelledUntil", date: subscription.accessUntil }
+    : { key: "cancelledPeriodEnd" };
+}
+
+/**
+ * The ids of each order's latest purchase. `purchases` is newest first. A
+ * subscription's payments share one order, and only the latest one says that
+ * it was cancelled.
+ */
+export function latestOfEachOrder(
+  purchases: ReadonlyArray<{ id: string; orderId: string }>,
+): Set<string> {
+  const seen = new Set<string>();
+  return new Set(
+    purchases.flatMap((purchase) => {
+      if (seen.has(purchase.orderId)) return [];
+      seen.add(purchase.orderId);
+      return [purchase.id];
+    }),
+  );
+}
 
 /**
  * A free trial whose access is gone: its end passed without a payment, or
@@ -27,11 +75,15 @@ export function trialDate(purchase: PurchaseLike): string | null {
   return purchase.trialEndedAt ?? purchase.trialEndsAt ?? null;
 }
 
-/** Paid, or in a free trial that hasn't ended: the purchase gives access. */
+/**
+ * Paid, or in a free trial that hasn't ended: the purchase gives access,
+ * unless it was for a subscription that has ended since.
+ */
 export function purchaseGivesAccess(
   purchase: PurchaseLike,
   now: Date = new Date(),
 ): boolean {
+  if (purchase.subscription?.status === "ended") return false;
   return (
     purchase.status === "paid" ||
     (purchase.status === "trialing" && !trialEnded(purchase, now))
@@ -69,7 +121,7 @@ export const ENGLISH_MANAGE_LINK_LABELS: ManageLinkLabels = {
  * Where a learner manages a subscription bought from this school, or a free
  * trial still running: the product's card on My products, or the community's
  * menu on the feed, where leaving also cancels the billing. Null for anything
- * else.
+ * else, including a subscription already cancelled: nothing is left to manage.
  */
 export function manageSubscriptionLink(
   purchase: PurchaseLike,
@@ -78,6 +130,7 @@ export function manageSubscriptionLink(
 ): { href: string; label: string } | null {
   if (purchase.planKind !== "subscription" || !purchaseGivesAccess(purchase, now))
     return null;
+  if (purchase.subscription?.status === "cancelling") return null;
   if (purchase.resourceType === "community") {
     return { href: "/dashboard", label: labels.manageMembership };
   }

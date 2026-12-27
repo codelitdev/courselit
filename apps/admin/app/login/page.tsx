@@ -4,9 +4,10 @@ import { Button } from "@codelitdev/design-system";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
-import { GoogleSignInButton } from "@/components/google-sign-in-button";
+import { LegalNotice } from "@/components/legal-notice";
 import { useRetryCountdown } from "@/hooks/use-retry-countdown";
 import {
   googleSignInAvailable,
@@ -279,6 +280,7 @@ function SignInForm() {
             </Button>
           </form>
         )}
+        {sent ? null : <LegalNotice />}
         {waiting ? (
           <p role="alert">{tooManyAttemptsMessage(cooldown.remaining)}</p>
         ) : error ? (

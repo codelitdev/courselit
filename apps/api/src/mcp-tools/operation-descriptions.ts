@@ -295,15 +295,15 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listSchoolWebsitePages: "Lists the school website's pages with their publish status.",
   createSchoolWebsitePage: "Creates a draft page on the school website.",
   getSchoolWebsitePage:
-    "Reads one website page, including its draft and published content.",
+    "Reads one website page, including its draft and published content, plus contentVersion for the next update.",
   updateSchoolWebsitePage:
-    "Changes a website page's draft: title, slug, SEO or layout. A layout replaces the whole page, so read the page first and send its header and footer back. Text, lists and links a block leaves out stay empty, and a block name that doesn't exist is refused. Nothing goes live until publish_school_website_page.",
+    "Changes a website page's draft: title, slug, SEO or layout. A layout replaces the whole page, so read the page first and send its header and footer back. Text, lists and links a block leaves out stay empty, and a block name that doesn't exist is refused. Pass expectedContentVersion, the contentVersion you last read: if someone changed the page since, the call fails with a conflict, so read it again and reapply the change. Without it the last write wins. Nothing goes live until publish_school_website_page.",
   deleteSchoolWebsitePage:
     "Permanently deletes a website page. Confirm with the user first.",
   publishSchoolWebsitePage:
-    "Publishes a page's draft so visitors see it. Confirm with the user first.",
+    "Publishes a page's draft so visitors see it. Pass expectedContentVersion to publish only the version you read. Confirm with the user first.",
   discardSchoolWebsitePage:
-    "Throws away a page's unpublished draft and goes back to the published version. Confirm with the user first.",
+    "Throws away a page's unpublished draft and goes back to the published version. Pass expectedContentVersion to discard only the version you read. Confirm with the user first.",
   getSchoolWebsiteBranding:
     "Reads the website's branding: site title, tagline, logo and the active theme.",
   updateSchoolWebsiteBranding:
@@ -315,17 +315,17 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listSchoolWebsiteBlogs: "Lists the school's blog posts with their publish status.",
   createSchoolWebsiteBlog: "Creates a draft blog post.",
   getSchoolWebsiteBlog:
-    "Reads one blog post, including its draft and published content.",
+    "Reads one blog post, including its draft and published content, plus contentVersion for the next update.",
   updateSchoolWebsiteBlog:
-    "Changes a blog post's draft: title, slug, body or SEO. Nothing goes live until publish_school_website_blog.",
+    "Changes a blog post's draft: title, slug, body or SEO. Pass expectedContentVersion, the contentVersion you last read: if someone changed the post since, the call fails with a conflict, so read it again and reapply the change. Without it the last write wins. Nothing goes live until publish_school_website_blog.",
   deleteSchoolWebsiteBlog:
     "Permanently deletes a blog post. Confirm with the user first.",
   publishSchoolWebsiteBlog:
-    "Publishes a blog post's draft so visitors see it. Confirm with the user first.",
+    "Publishes a blog post's draft so visitors see it. Pass expectedContentVersion to publish only the version you read. Confirm with the user first.",
   unpublishSchoolWebsiteBlog:
     "Takes a published blog post off the site; its writing stays as a draft to publish again later. Confirm with the user first.",
   discardSchoolWebsiteBlog:
-    "Throws away a blog post's unpublished draft and goes back to the published version. Confirm with the user first.",
+    "Throws away a blog post's unpublished draft and goes back to the published version. Pass expectedContentVersion to discard only the version you read. Confirm with the user first.",
 
   // Email
   getMailingSettings:

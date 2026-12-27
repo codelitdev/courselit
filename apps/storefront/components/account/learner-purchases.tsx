@@ -17,7 +17,9 @@ import { CourseLitLoading } from "@/components/course-lit-loader";
 import { usePriceText } from "@/components/use-price-text";
 import { LearnerShell } from "@/components/layout/learner-shell";
 import {
+  cancellationNote,
   gotForFree,
+  latestOfEachOrder,
   manageSubscriptionLink,
   partlyRefunded,
   purchaseGivesAccess,
@@ -49,7 +51,13 @@ function purchaseHref(purchase: Purchase) {
   return `/dashboard/courses/${encodeURIComponent(purchase.resourceId)}`;
 }
 
-function PurchaseCard({ purchase }: { purchase: Purchase }) {
+function PurchaseCard({
+  purchase,
+  latestOfOrder,
+}: {
+  purchase: Purchase;
+  latestOfOrder: boolean;
+}) {
   const t = useTranslations("account.purchases");
   const format = useFormatter();
   const text = usePriceText();
@@ -59,6 +67,7 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
   });
   const trial = purchase.status === "trialing";
   const ended = trialEnded(purchase);
+  const note = latestOfOrder ? cancellationNote(purchase) : null;
   return (
     <LearnerCard>
       <LearnerCardContent className="flex flex-wrap items-start justify-between gap-4">
@@ -70,7 +79,15 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
               kind: t(`planKinds.${PLAN_KIND_KEYS[purchase.planKind]}`),
             })}
           </LearnerText2>
-          {trial && trialDate(purchase) ? (
+          {note ? (
+            <LearnerText2 className="text-muted-foreground">
+              {note.key === "cancelledUntil"
+                ? t("cancelledUntil", {
+                    date: format.dateTime(new Date(note.date), { dateStyle: "long" }),
+                  })
+                : t(note.key)}
+            </LearnerText2>
+          ) : trial && trialDate(purchase) ? (
             <LearnerText2 className="text-muted-foreground">
               {t(ended ? "trialEnded" : "trialEnds", {
                 date: format.dateTime(new Date(trialDate(purchase)!), {
@@ -192,6 +209,7 @@ export function LearnerPurchases() {
     );
   }
   if (!learner) return null;
+  const latest = latestOfEachOrder(purchases);
 
   return (
     <LearnerShell user={learner} headerTitle={t("shellTitle")}>
@@ -225,7 +243,11 @@ export function LearnerPurchases() {
         ) : (
           <section className="grid gap-4" aria-label={t("purchases.listLabel")}>
             {purchases.map((purchase) => (
-              <PurchaseCard key={purchase.id} purchase={purchase} />
+              <PurchaseCard
+                key={purchase.id}
+                purchase={purchase}
+                latestOfOrder={latest.has(purchase.id)}
+              />
             ))}
           </section>
         )}

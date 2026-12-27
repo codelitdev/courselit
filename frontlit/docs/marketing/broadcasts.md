@@ -76,6 +76,8 @@ When the email is ready, two buttons appear at the top right.
 These buttons are disabled, with the reason shown, when:
 
 - The subject is empty, the body is empty, or it still has the placeholder text "Start writing here".
+- The body still has a template's sample text, such as "Why this template works".
+- A button or link has no address.
 - No contacts match the audience, or the recipient count couldn't be loaded.
 - The recipient count is still updating.
 

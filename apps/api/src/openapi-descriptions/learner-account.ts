@@ -125,7 +125,7 @@ export const LEARNER_ACCOUNT_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listLearnerProgress:
     "Lists the signed-in learner's progress in the product given by the required `productId` query parameter, from `GET /v1/learner/products`, with when each lesson was started and completed. Lessons without progress are left out, and the list is empty when they have no access to the product.",
   listLearnerPurchases:
-    "Lists the signed-in learner's payments for products and communities at this school, newest first, with the plan, items, discount, refunded amount and status. Free trials that haven't been charged yet are included, without a `paymentId`. Returns at most the latest 200.",
+    "Lists the signed-in learner's payments for products and communities at this school, newest first, with the plan, items, discount, refunded amount and status. Free trials that haven't been charged yet are included, without a `paymentId`. For a subscription, `subscription` says whether it still renews and, once cancelled, when access ends. Returns at most the latest 200.",
   listLearnerCertificates:
     "Lists the certificates issued to the signed-in learner, oldest first, each with a `verificationId` that others can check at `GET /v1/public/{schoolId}/certificates/{verificationId}`. Revoked certificates are included, with `revokedAt` set.",
   verifyCertificate:

@@ -1,26 +1,32 @@
-import { billingWebhookPath, handleBillingWebhook } from "@codelitdev/platform/billing";
-import { createOAuthPagesRouter } from "@codelitdev/oauth-server-kit/express";
+import {
+  createClientIpMiddleware,
+  createOAuthPagesRouter,
+  parseTrustProxy,
+} from "@codelitdev/oauth-server-kit/express";
 import { createMcpOAuthDiscoveryRoutes } from "@codelitdev/oauth-server-kit/mcp";
 import {
   createPlatformError,
   readOrCreateRequestId,
   toPublicHttpError,
 } from "@codelitdev/platform";
+import { billingWebhookPath, handleBillingWebhook } from "@codelitdev/platform/billing";
 import { contract } from "@courselit/api-contract";
 import { googleSignInErrorMessage } from "@courselit/api-contract/google-sign-in";
 import { createExpressEndpoints, initServer } from "@ts-rest/express";
 import { toNodeHandler } from "better-auth/node";
 import express, { type Express, type RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
-import {
-  createClientIpMiddleware,
-  parseTrustProxy,
-} from "@codelitdev/oauth-server-kit/express";
-import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
-import { captchaSettings } from "./captcha.js";
 import swaggerUi from "swagger-ui-express";
-import { AUTH_BASE_PATH, MCP_SCOPES_SUPPORTED } from "./auth/options.js";
+import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
+import { authenticateHttpRequest } from "./auth/authenticate.js";
 import { isDashboardGoogleRequest } from "./auth/better-auth.js";
+import {
+  authorizeOperationCredential,
+  type CredentialKind,
+  operationPermissionsAllow,
+} from "./auth/operation-policy.js";
+import { AUTH_BASE_PATH, MCP_SCOPES_SUPPORTED } from "./auth/options.js";
+import { captchaSettings } from "./captcha.js";
 import type { DispatchDeps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { attachmentDisposition, serveLearnerDownload } from "./downloads.js";
@@ -31,20 +37,14 @@ import {
   authenticateLearner,
   isSecureCookieUrl,
 } from "./learners.js";
+import { subscribeToNotifications } from "./notification-stream.js";
 import { createOpenApiDocument } from "./openapi.js";
-import { platformGoogleAvailable } from "./sign-in-policy.js";
-import { authenticateHttpRequest } from "./auth/authenticate.js";
-import {
-  authorizeOperationCredential,
-  type CredentialKind,
-  operationPermissionsAllow,
-} from "./auth/operation-policy.js";
-import { resolveSchoolContext } from "./school-context.js";
 import {
   fixedWindowRetryAfterSeconds,
   mirrorBetterAuthRetryAfter,
 } from "./rate-limit-retry.js";
-import { subscribeToNotifications } from "./notification-stream.js";
+import { resolveSchoolContext } from "./school-context.js";
+import { platformGoogleAvailable } from "./sign-in-policy.js";
 
 export function createExpressApp(deps: DispatchDeps): Express {
   const app = express();
@@ -178,6 +178,8 @@ export function createExpressApp(deps: DispatchDeps): Express {
       ...(captcha
         ? { captcha: { provider: "cloudflare-turnstile", siteKey: captcha.siteKey } }
         : {}),
+      termsUrl: process.env.TERMS_URL?.trim() || undefined,
+      privacyUrl: process.env.PRIVACY_URL?.trim() || undefined,
     }),
   );
   // Swagger typings can resolve a separate Express type version, so
@@ -196,10 +198,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     }) as unknown as RequestHandler,
   );
   app.post(
-    [
-      "/v1/storefront/webhooks/stripe",
-      "/v1/storefront/webhooks/razorpay",
-    ],
+    ["/v1/storefront/webhooks/stripe", "/v1/storefront/webhooks/razorpay"],
     express.raw({ type: "application/json", limit: "256kb" }),
     async (req, res, next) => {
       try {

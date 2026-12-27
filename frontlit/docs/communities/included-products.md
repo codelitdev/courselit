@@ -49,6 +49,12 @@ Included products follow the community membership:
 
 If a learner also bought the same product directly, the direct purchase is a separate membership and stays in place.
 
+### When a member changes plan
+
+A member who moves to another plan keeps only the included products the new plan has too. Checkout names the ones they would lose before they pay, and their receipt lists them afterwards.
+
+To avoid surprises, include everything from a cheaper plan in the dearer ones. In the plan list, a plan shows a warning when members who move up to it from a free or cheaper plan would lose products.
+
 ## Publishing a product without its own plan
 
 A product needs an active payment plan of its own before you can publish it, unless an active community plan includes it: a plan that includes all products, or one that lists it.

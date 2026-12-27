@@ -62,6 +62,7 @@
     "item": "Articolo: {item} ({plan})",
     "itemWithAmount": "Articolo: {item} ({plan}), {amount}",
     "included": "Incluso nel tuo piano: {items}",
+    "noLongerIncluded": "Non più incluso nel tuo piano: {items}",
     "amount": "Importo: {amount}",
     "installment": "Pagamento {number} di {count}",
     "date": "Data: {date}",
@@ -93,6 +94,19 @@
     "firstCharge": "Se non annulli, il tuo primo pagamento di {amount} verrà addebitato il {date}.",
     "cancel": "Non vuoi continuare? Annulla prima del {date} dal tuo account, senza alcun addebito.",
     "noCard": "Per mantenere l’accesso dopo il {date}, aggiungi un metodo di pagamento prima della fine della prova. Altrimenti l’accesso terminerà in quella data, senza alcun addebito."
+  },
+  "refunded": {
+    "subject": "Il tuo pagamento per {item} è stato rimborsato",
+    "body": "Il tuo pagamento di {amount} per {item} è stato rimborsato per intero.",
+    "accessEnded": "Non hai più accesso a {items}."
+  },
+  "subscriptionCancelled": {
+    "subject": "Il tuo abbonamento a {item} è stato annullato",
+    "body": "Il tuo abbonamento a {item} è stato annullato e non ti verrà addebitato più nulla.",
+    "trialSubject": "La tua prova gratuita di {item} è stata annullata",
+    "trialBody": "La tua prova gratuita di {item} è stata annullata e non ti verrà addebitato nulla.",
+    "accessUntil": "Mantieni l’accesso a {item} fino al {date}.",
+    "accessUntilPeriodEnd": "Mantieni l’accesso a {item} fino alla fine del periodo di fatturazione in corso."
   },
   "communityLeft": {
     "subjectCancelled": "Il tuo abbonamento a {community} è stato annullato",

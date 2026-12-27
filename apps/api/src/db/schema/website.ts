@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -98,6 +99,12 @@ export const websitePages = pgTable(
     draftDescription: text("draft_description"),
     draftSocialImage: jsonb("draft_social_image").$type<MediaRef | null>(),
     draftRobotsAllowed: boolean("draft_robots_allowed"),
+    /**
+     * Increases with every change to the draft editors work on; a write may
+     * name the one it is based on. A change to the shared
+     * draft header or footer counts for every page of the school.
+     */
+    contentVersion: integer("content_version").notNull().default(1),
 
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -143,6 +150,11 @@ export const blogPosts = pgTable(
     draftExcerpt: text("draft_excerpt"),
     draftFeaturedImage: jsonb("draft_featured_image").$type<MediaRef | null>(),
     draftMeta: jsonb("draft_meta").$type<Record<string, unknown>>().notNull().default({}),
+    /**
+     * Increases with every change to the draft editors work on; a write may
+     * name the one it is based on.
+     */
+    contentVersion: integer("content_version").notNull().default(1),
 
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),

@@ -168,6 +168,7 @@ import {
   setPlanOrderBumpBodySchema,
   upsertProductCertificateTemplateBodySchema,
   verifySchoolHostBodySchema,
+  websiteDraftActionBodySchema,
   isCodeEmbed,
 } from "@courselit/api-contract";
 import { isSchoolCurrency } from "@courselit/api-contract/money";
@@ -3213,6 +3214,7 @@ async function dispatchRequest(
             items: await listLearnerPurchases(deps.db, {
               schoolId: learnerAuth.value.school.id,
               schoolAccountId: learnerAuth.value.learner.id,
+              now: deps.clock.now(),
             }),
           },
         };
@@ -4057,10 +4059,15 @@ async function dispatchRequest(
       if (!context.permissions.has("storefront:write")) {
         return errorResponse(createPlatformError("forbidden"));
       }
+      const parsed = websiteDraftActionBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
       const result = await discardWebsitePageDraft(
         deps.db,
         context.tenantId!,
         decodeURIComponent(discardWebsitePageMatch[1]!),
+        parsed.data,
         deps.clock,
       );
       return result.ok
@@ -4132,10 +4139,15 @@ async function dispatchRequest(
       if (!context.permissions.has("storefront:write")) {
         return errorResponse(createPlatformError("forbidden"));
       }
+      const parsed = websiteDraftActionBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
       const result = await discardBlogPostDraft(
         deps.db,
         context.tenantId!,
         decodeURIComponent(discardWebsiteBlogMatch[1]!),
+        parsed.data,
         deps.clock,
       );
       return result.ok
@@ -4148,10 +4160,15 @@ async function dispatchRequest(
       if (!context.permissions.has("storefront:publish")) {
         return errorResponse(createPlatformError("forbidden"));
       }
+      const parsed = websiteDraftActionBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
       const result = await publishWebsitePage(
         deps.db,
         context.tenantId!,
         decodeURIComponent(publishWebsitePageMatch[1]!),
+        parsed.data,
         deps.clock,
       );
       if (!result.ok) return errorResponse(result.error);
@@ -4170,7 +4187,17 @@ async function dispatchRequest(
         return errorResponse(createPlatformError("forbidden"));
       }
       const blogId = decodeURIComponent(publishWebsiteBlogMatch[1]!);
-      const result = await publishBlogPost(deps.db, context.tenantId!, blogId, deps.clock);
+      const parsed = websiteDraftActionBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await publishBlogPost(
+        deps.db,
+        context.tenantId!,
+        blogId,
+        parsed.data,
+        deps.clock,
+      );
       if (!result.ok) return errorResponse(result.error);
       await auditChange("blog_post.published", "blog_post", result.value.blogId);
       return { status: 200, body: result.value };

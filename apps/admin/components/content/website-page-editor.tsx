@@ -28,6 +28,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { ConflictBar } from "@/components/content/conflict-bar";
 import { SaveErrorBar } from "@/components/content/save-error-bar";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
@@ -43,6 +44,7 @@ import { loadSelectedSchool } from "@/lib/school-api";
 import { useDraftSaves } from "@/lib/use-draft-saves";
 import {
   contentStatusLabel,
+  PAGE_CONFLICT_MESSAGE,
   resolveEditorRedirect,
   type WebsitePage,
   type WebsiteSettings,
@@ -179,8 +181,11 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     saves,
     saving: savingState,
     unsaved,
+    conflict,
     errors: saveErrors,
-  } = useDraftSaves((_part, value) => saveState(value as PageBuilderState));
+  } = useDraftSaves((_part, value, expectedContentVersion) =>
+    saveState(value as PageBuilderState, expectedContentVersion),
+  );
   const saving = savingSlug || savingState;
   useUnsavedChangesWarning(Object.keys(saveErrors).length > 0, saves.flush);
   const [publishing, setPublishing] = useState(false);
@@ -269,7 +274,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
   useEffect(() => {
     if (!schoolId) return;
     let active = true;
-    saves.clear();
+    saves.reset();
     setLoading(true);
     void Promise.all([
       websiteRequest<WebsitePage>(
@@ -317,6 +322,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
         });
         setInitialTheme(activeTheme);
         setCustomThemes(mappedThemes);
+        saves.reset(loaded.contentVersion);
         setPage(loaded);
         setSlug(loaded.slug);
         setError(null);
@@ -388,7 +394,10 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     };
   }, [salesResourceId, salesResourceType, schoolId]);
 
-  async function saveState(state: PageBuilderState) {
+  async function saveState(
+    state: PageBuilderState,
+    expectedContentVersion: number | undefined,
+  ): Promise<WebsitePage> {
     await persistCustomThemes(state.customThemes, {
       aliases: themeAliasesRef.current,
       knownIds: knownThemeIdsRef.current,
@@ -453,11 +462,12 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       `/api/v1/school/website/pages/${encodeURIComponent(pageId)}`,
       {
         method: "PATCH",
-        body: JSON.stringify(pagePatch),
+        body: JSON.stringify({ ...pagePatch, expectedContentVersion }),
       },
     );
     setPage(updated);
     setNotice("Draft saved.");
+    return updated;
   }
 
   async function handleSlugSave() {
@@ -466,6 +476,8 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setSavingSlug(true);
     setError(null);
     try {
+      // The address isn't part of the draft: it neither needs the version nor
+      // moves the one the next autosave is based on.
       const updated = await websiteRequest<WebsitePage>(
         schoolId,
         `/api/v1/school/website/pages/${encodeURIComponent(pageId)}`,
@@ -488,13 +500,15 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setNotice(null);
     try {
       await lastBuilderEdit();
-      // The save error says why; publishing now would leave these edits out.
-      if (!(await saves.flush())) return;
-      const published = await websiteRequest<WebsitePage>(
-        schoolId,
-        `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/publish`,
-        { method: "POST" },
+      const published = await saves.publish((expectedContentVersion) =>
+        websiteRequest<WebsitePage>(
+          schoolId,
+          `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/publish`,
+          { method: "POST", body: JSON.stringify({ expectedContentVersion }) },
+        ),
       );
+      // The save error says why; publishing now would leave these edits out.
+      if (!published) return;
       setPage(published);
       setNotice("Page published.");
     } catch (caught: unknown) {
@@ -510,16 +524,17 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setNotice(null);
     try {
       await lastBuilderEdit();
-      // Let a save in flight land first, so it can't recreate the draft.
-      await saves.flush();
-      const reverted = await websiteRequest<WebsitePage>(
-        schoolId,
-        `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/discard-draft`,
-        { method: "POST" },
+      // A save in flight lands first, so it can't recreate the draft.
+      const reverted = await saves.discard((expectedContentVersion) =>
+        websiteRequest<WebsitePage>(
+          schoolId,
+          `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/discard-draft`,
+          { method: "POST", body: JSON.stringify({ expectedContentVersion }) },
+        ),
       );
+      if (!reverted) return;
       setPage(reverted);
       setSlug(reverted.slug);
-      saves.clear();
       setResetKey((key) => key + 1);
       setNotice("Unpublished changes discarded.");
     } catch (caught: unknown) {
@@ -570,7 +585,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                   value={slug}
                   onChange={(event) => setSlug(event.target.value)}
                   onBlur={() => void handleSlugSave()}
-                  disabled={!page.deletable || saving || publishing}
+                  disabled={!page.deletable || saving || publishing || conflict}
                   className="h-8 w-44"
                 />
               </div>
@@ -587,14 +602,20 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                 </span>
               ) : null}
               <span className="text-xs text-muted-foreground" aria-live="polite">
-                {saving ? "Saving…" : unsaved ? "Not saved" : (notice ?? "")}
+                {saving
+                  ? "Saving…"
+                  : conflict
+                    ? "Changed elsewhere"
+                    : unsaved
+                      ? "Not saved"
+                      : (notice ?? "")}
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => void handleDiscard()}
-                disabled={publishing || saving || !hasDraftChanges}
+                disabled={publishing || saving || conflict || !hasDraftChanges}
               >
                 Discard changes
               </Button>
@@ -602,7 +623,9 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                 type="button"
                 size="sm"
                 onClick={() => void handlePublish()}
-                disabled={publishing || saving || !(hasDraftChanges || unsaved)}
+                disabled={
+                  publishing || saving || conflict || !(hasDraftChanges || unsaved)
+                }
               >
                 <Save className="size-4" />
                 {publishing ? "Publishing…" : "Publish changes"}
@@ -623,6 +646,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
             ) : null}
           </div>
         ) : null}
+        {conflict ? <ConflictBar message={PAGE_CONFLICT_MESSAGE} /> : null}
         <SaveErrorBar
           errors={saveErrors}
           saving={saving}

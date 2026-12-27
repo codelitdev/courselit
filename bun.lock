@@ -17,7 +17,7 @@
       "name": "@courselit/admin",
       "version": "0.80.0-alpha.7",
       "dependencies": {
-        "@codelitdev/design-system": "0.20.0",
+        "@codelitdev/design-system": "0.23.0",
         "@codelitdev/observability": "0.20.0",
         "@courselit/api-contract": "workspace:*",
         "@courselit/components-library": "workspace:*",
@@ -115,7 +115,7 @@
       "name": "@courselit/storefront",
       "version": "0.80.0-alpha.7",
       "dependencies": {
-        "@codelitdev/design-system": "0.20.0",
+        "@codelitdev/design-system": "0.23.0",
         "@codelitdev/observability": "0.20.0",
         "@courselit/api-contract": "workspace:*",
         "@courselit/learner-i18n": "workspace:*",
@@ -373,7 +373,7 @@
 
     "@codelitdev/billing": ["@codelitdev/billing@0.20.0", "", { "dependencies": { "drizzle-orm": "^0.45.2", "nanoid": "^5.1.6", "zod": "^3.25.76" }, "peerDependencies": { "dodopayments": "^2.48.0" }, "optionalPeers": ["dodopayments"], "bin": { "codelit-billing": "bin/codelit-billing.js" } }, "sha512-UMQJKYO42dPjOFHIaddJRtv2uwf3aXDRusRhnzbfc7rSc68qVWF2tQKP1h535ASTVCTQTjmn4Puqwqt2PjAKLQ=="],
 
-    "@codelitdev/design-system": ["@codelitdev/design-system@0.20.0", "", { "peerDependencies": { "react": ">=18", "react-dom": ">=18" } }, "sha512-VzO+IMZ21pHDzag9Y33T3T96ynxCMxIZuR9+E23drvJ18CJzQ72Dt9kQ2IrBh2zqcch5F15jURsReXP37/mKaw=="],
+    "@codelitdev/design-system": ["@codelitdev/design-system@0.23.0", "", { "peerDependencies": { "react": ">=18", "react-dom": ">=18" } }, "sha512-EGQD3X2Wcm3N7C9jKh5lc5q6fZ8gtN4FR9M++TXZplXVpSv0e2t9wDXyB8G+LK0Eb15YCO7GWYLonQTDHWBpiA=="],
 
     "@codelitdev/mcp-server-kit": ["@codelitdev/mcp-server-kit@0.20.0", "", { "dependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76", "zod-to-json-schema": "^3.25.2" }, "peerDependencies": { "@codelitdev/platform": ">=0.20.0" } }, "sha512-qFv3aWm5VQvwVG8Ml/PWGkaeiTAdgHv5VU7V9drbZRKkRVkTzDHyt4hcaYKVUYCb0/aFMYCi1I+/CrbpEdrwmA=="],
 

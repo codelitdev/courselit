@@ -14,7 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PaymentPlanDialog, type PlanRequest } from "./payment-plan-dialog";
 import { formatMoney } from "@courselit/api-contract/money";
-import { includedProductsSummary } from "./included-products";
+import { includedProductsSummary, upgradeLossWarning } from "./included-products";
 import { OrderBumpDialog } from "./order-bump-dialog";
 import {
   canHaveOrderBump,
@@ -200,7 +200,10 @@ export function PaymentPlanList({
         <div className="flex flex-col gap-2">
           {activePlans.map((plan) => {
             const shownFirst = plan.isDefault && activePlans.length > 1;
-            const trialWarning = trialIssueText(plan.trialIssue);
+            const warnings = [
+              trialIssueText(plan.trialIssue),
+              entityLabel === "community" ? upgradeLossWarning(plan, activePlans) : null,
+            ].filter((warning) => warning !== null);
             return (
               <div
                 key={plan.id}
@@ -239,15 +242,16 @@ export function PaymentPlanList({
                       <OrderBumpPill plan={plan} currency={currency} />
                     ) : null}
                   </span>
-                  {trialWarning ? (
+                  {warnings.map((warning) => (
                     <span
+                      key={warning}
                       className="flex items-start gap-1.5 text-xs text-[var(--warning)]"
                       role="status"
                     >
                       <AlertTriangle className="mt-px size-3.5 shrink-0" />
-                      {trialWarning}
+                      {warning}
                     </span>
-                  ) : null}
+                  ))}
                 </button>
                 {orderBumpPath && (canHaveOrderBump(plan) || plan.orderBump) ? (
                   <Button
