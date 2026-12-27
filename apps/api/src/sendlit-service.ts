@@ -72,10 +72,10 @@ import {
   type SendLitTemplateContent,
 } from "./sendlit-client.js";
 import {
-  EMAIL_READINESS_REASONS,
+  EMAIL_READINESS_MESSAGES,
   emailReadinessProblem,
   type EmailReadinessProblem,
-} from "./email-readiness.js";
+} from "@courselit/api-contract/email-readiness";
 import { fromSendLitTrigger, toSendLitTrigger } from "./mail-triggers.js";
 import { enqueuePlanFeatureSync } from "./plan-features.js";
 import type { AppDb } from "./types.js";
@@ -169,7 +169,7 @@ function mapSendLitError(error: unknown): PlatformError {
     });
   }
   if (error instanceof EmailNotReadyError) {
-    const reason = EMAIL_READINESS_REASONS[error.problem];
+    const reason = EMAIL_READINESS_MESSAGES[error.problem];
     return createPlatformError("validation_failed", {
       safeDetails: {
         reason: error.position === null ? reason : `Email ${error.position}: ${reason}`,

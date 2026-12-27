@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { BillingEngine } from "@codelitdev/billing/workflows";
 import type { Clock } from "@codelitdev/platform";
 import { and, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
@@ -131,6 +132,13 @@ export async function sweepSchoolLifecycles(
 }
 
 /**
+ * SendLit takes 30 provisioning calls a minute from this server, and new
+ * schools need some of them. Without a pause, only the first 30 schools were
+ * ever synced.
+ */
+const QUOTA_SYNC_PAUSE_MS = 3_000;
+
+/**
  * The daily backstop for SendLit quotas (S3): sets every ready team's quota
  * from its school's plan, in case a sync job was lost or failed.
  */
@@ -140,9 +148,12 @@ export async function syncAllMarketingQuotas(
   clock: Clock,
   mode: "cloud" | "oss",
   logger?: Logger,
+  pause: () => Promise<unknown> = () => sleep(QUOTA_SYNC_PAUSE_MS),
 ): Promise<number> {
   let synced = 0;
-  for (const schoolId of await schoolsWithSendLitTeams(db)) {
+  const schoolIds = await schoolsWithSendLitTeams(db);
+  for (const [index, schoolId] of schoolIds.entries()) {
+    if (index > 0) await pause();
     try {
       if ((await syncMarketingQuota({ db, billing, mode, clock }, schoolId)) === "updated") {
         synced += 1;

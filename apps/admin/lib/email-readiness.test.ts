@@ -4,71 +4,23 @@ import { isEmailNotReadyError, isMailingAddressRequiredError } from "./mail-erro
 import {
   EMAIL_READINESS_MESSAGES,
   emailBodyProblem,
-  emailReadinessMessage,
   emailReadinessProblem,
+} from "@courselit/api-contract/email-readiness";
+import * as editorBlocks from "@sendlit/email-editor/blocks";
+import {
+  emailReadinessMessage,
   isMailingAddressMissing,
   sequenceReadinessMessage,
 } from "./email-readiness";
 
 const text = (content: string) => ({ blockType: "text", settings: { content } });
-const footer = text("{{address}}\n\n[Unsubscribe]({{unsubscribe_link}})");
+const footer = { blockType: "footer", settings: {} };
 const body = (...blocks: unknown[]) => ({ content: blocks });
 const blank = body(
   text("# Start writing here\n\nAdd your message, links, and call to action."),
   footer,
 );
 const written = body(text("Real words"), footer);
-
-describe("emailBodyProblem", () => {
-  it("flags the untouched template, case-insensitively", () => {
-    expect(emailBodyProblem(blank)).toBe("body_placeholder");
-    expect(emailBodyProblem(body(text("START WRITING HERE")))).toBe("body_placeholder");
-  });
-  it("doesn't count footer, separator and spacer blocks as content", () => {
-    const layout = ["separator", "spacer", "footer"].map((blockType) => ({ blockType, settings: {} }));
-    const starter = text("# Start writing here\n\nAdd your message, links, and call to action.");
-    for (const block of layout) {
-      expect(emailBodyProblem(body(starter, block))).toBe("body_placeholder");
-    }
-    expect(emailBodyProblem(body(...layout))).toBe("body_empty");
-    expect(emailBodyProblem(body(text("We launched."), ...layout))).toBeNull();
-  });
-  it("accepts an email the creator wrote, even if a starter line is left in", () => {
-    expect(
-      emailBodyProblem(
-        body(text("# Start writing here 2\n\nAdd your message, links, and call to action."), footer),
-      ),
-    ).toBeNull();
-    expect(emailBodyProblem(body(text("# Start writing here\n\nOur sprint starts Monday.")))).toBeNull();
-  });
-  it("accepts written text and non-text blocks", () => {
-    expect(emailBodyProblem(written)).toBeNull();
-    expect(emailBodyProblem(body({ blockType: "image", settings: {} }))).toBeNull();
-  });
-  it("flags empty bodies", () => {
-    expect(emailBodyProblem(null)).toBe("body_empty");
-    expect(emailBodyProblem({})).toBe("body_empty");
-    expect(emailBodyProblem(body())).toBe("body_empty");
-    expect(emailBodyProblem(body(footer))).toBe("body_empty");
-    expect(emailBodyProblem("not json")).toBe("body_empty");
-  });
-  it("reads string bodies and skips malformed blocks", () => {
-    expect(emailBodyProblem(JSON.stringify(written))).toBeNull();
-    expect(emailBodyProblem(body(null, text("Hi")))).toBeNull();
-  });
-});
-
-describe("wrapped bodies", () => {
-  it("looks through nested and stringified content", () => {
-    const real = { content: [text("Real words")] };
-    const stub = { content: [text("Start writing here")] };
-    expect(emailBodyProblem({ content: JSON.stringify(real) })).toBeNull();
-    expect(emailBodyProblem({ content: stub })).toBe("body_placeholder");
-    expect(emailBodyProblem({ content: { content: { content: { content: [] } } } })).toBe(
-      "body_empty",
-    );
-  });
-});
 
 describe("emailReadinessProblem and message", () => {
   it("checks the subject before the body", () => {
@@ -134,33 +86,25 @@ describe("isEmailNotReadyError", () => {
   });
 });
 
-describe("starter template text and links", () => {
-  const link = (url: unknown) => ({ blockType: "link", settings: { text: "Claim your spot", url } });
-
-  it("refuses an email that still has a template's instructions, even next to real words", () => {
-    expect(
-      emailBodyProblem(
-        body(text("# We launched"), text("## Why this template works\n\n- Fast visual hierarchy."), footer),
-      ),
-    ).toBe("template_text");
-  });
-
-  it("refuses a button that goes nowhere", () => {
-    for (const url of ["#", "", "  ", undefined]) {
-      expect(emailBodyProblem(body(text("We launched"), link(url), footer))).toBe("button_link_missing");
-    }
-    expect(emailBodyProblem(body(text("We launched"), link("https://example.com"), footer))).toBeNull();
-  });
-
-  it("allows starter lines that are real copy", () => {
-    expect(emailBodyProblem(body(text("# Welcome aboard"), footer))).toBeNull();
-  });
-
+describe("the templates and blocks creators start from", () => {
   it("refuses every untouched built-in template", () => {
     for (const template of BUILTIN_SYSTEM_TEMPLATES) {
       expect(emailBodyProblem(template.content)).toBe(
         template.templateId === "system:blank" ? "body_placeholder" : "template_text",
       );
+    }
+  });
+
+  // Reads the installed editor, so a new block or new sample text fails here.
+  it("refuses every block left as the editor adds it", () => {
+    const harmless = ["text", "separator", "spacer", "social"];
+    const blocks = Object.values(editorBlocks).filter((block) => block?.metadata?.name);
+    expect(blocks.length).toBeGreaterThanOrEqual(9);
+    for (const { metadata, defaultSettings } of blocks) {
+      const added = { blockType: metadata.name, settings: defaultSettings?.() ?? {} };
+      const problem = emailBodyProblem(body(text("Real words"), added, footer));
+      if (harmless.includes(metadata.name)) expect([metadata.name, problem]).toEqual([metadata.name, null]);
+      else expect([metadata.name, problem]).not.toEqual([metadata.name, null]);
     }
   });
 });
