@@ -7,6 +7,7 @@ import {
 import type { ContactFilterSet } from "@courselit/api-contract";
 import { fromSendLitAudience, toSendLitFilter } from "./contact-filters.js";
 import { loadSchoolSender } from "./sendlit-sender.js";
+import { withSendLitSetupLock } from "./sendlit-setup-lock.js";
 
 export type Result<T, E = PlatformError> =
   | { ok: true; value: T }
@@ -206,6 +207,17 @@ export async function ensureSendLitTeam(
   school: { schoolId: string; publicId: string; name: string },
   clock: Clock,
   config: SendLitConfig = sendLitConfig(),
+): Promise<SendLitTeamAuth> {
+  return withSendLitSetupLock(db, school.schoolId, (tx) =>
+    setUpSendLitTeam(tx, school, clock, config),
+  );
+}
+
+async function setUpSendLitTeam(
+  db: AppDb,
+  school: { schoolId: string; publicId: string; name: string },
+  clock: Clock,
+  config: SendLitConfig,
 ): Promise<SendLitTeamAuth> {
   const [existing] = await db
     .select()

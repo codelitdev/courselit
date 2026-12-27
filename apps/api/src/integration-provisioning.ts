@@ -40,6 +40,7 @@ import { eraseLearnerAccount } from "./learner-erasure.js";
 import { enqueuePlanFeatureSync } from "./plan-features.js";
 import { schoolSendsMail } from "./school-state.js";
 import { loadSchoolSender } from "./sendlit-sender.js";
+import { withSendLitSetupLock } from "./sendlit-setup-lock.js";
 import type { AppDb } from "./types.js";
 import {
   decryptIntegrationSecret,
@@ -171,16 +172,46 @@ async function provisionOneSendLitSchool(
     throw new IntegrationActionRequiredError("SendLit configuration is missing");
   }
 
+  await withSendLitSetupLock(db, job.schoolId, (tx) =>
+    setUpSendLitSchool(
+      tx,
+      job.schoolId,
+      { externalId: payload.externalId!, name: payload.name! },
+      clock,
+      operations,
+      config,
+    ),
+  );
+}
+
+async function setUpSendLitSchool(
+  db: AppDb,
+  schoolId: string,
+  payload: { externalId: string; name: string },
+  clock: Clock,
+  operations: SendLitOperations,
+  config: SendLitConfig,
+): Promise<void> {
+  const current = await getIntegration(db, schoolId, "sendlit");
+  // A page that needed the team first has already set it up.
+  if (
+    current?.status === "ready" &&
+    current.remoteTeamId &&
+    current.encryptedTeamKey
+  ) {
+    return;
+  }
+
   const attemptAt = clock.now();
-  await updateIntegration(db, job.schoolId, "sendlit", {
+  await updateIntegration(db, schoolId, "sendlit", {
     status: "provisioning",
-    server: config.server,
+    server: config.server!,
     lastAttemptAt: attemptAt,
     lastError: null,
     updatedAt: attemptAt,
   });
 
-  const integration = await getIntegration(db, job.schoolId, "sendlit");
+  const integration = await getIntegration(db, schoolId, "sendlit");
   if (!integration) {
     throw new IntegrationActionRequiredError("SendLit integration mapping is missing");
   }
@@ -198,7 +229,7 @@ async function provisionOneSendLitSchool(
         // Learners see the school, not the shared sending account, as the
         // sender, and replies reach the school's owner.
         sender: await loadSchoolSender(db, {
-          schoolId: job.schoolId,
+          schoolId: schoolId,
           name: payload.name,
         }),
         // SendLit only accepts a positive quota here; it is set to 0 below
@@ -229,7 +260,7 @@ async function provisionOneSendLitSchool(
     // only when it creates the team, so a later failure (the quota below)
     // must not lose it: a retry resumes with this team instead of creating
     // it again, which SendLit refuses once the request has changed.
-    await updateIntegration(db, job.schoolId, "sendlit", {
+    await updateIntegration(db, schoolId, "sendlit", {
       remoteTeamId: teamId,
       encryptedTeamKey: encryptIntegrationSecret(teamApiKey),
       updatedAt: clock.now(),
@@ -245,7 +276,7 @@ async function provisionOneSendLitSchool(
   await operations.updateTeamQuota(teamId, { monthlyLimit: 0 }, { config });
 
   await db.transaction(async (tx) => {
-    await updateIntegration(tx as unknown as AppDb, job.schoolId, "sendlit", {
+    await updateIntegration(tx as unknown as AppDb, schoolId, "sendlit", {
       remoteTeamId: teamId,
       encryptedTeamKey: encryptIntegrationSecret(teamApiKey!),
       status: "ready",
@@ -253,7 +284,7 @@ async function provisionOneSendLitSchool(
       lastError: null,
       updatedAt: clock.now(),
     });
-    await enqueuePlanFeatureSync(tx as unknown as AppDb, job.schoolId, clock);
+    await enqueuePlanFeatureSync(tx as unknown as AppDb, schoolId, clock);
   });
 }
 
