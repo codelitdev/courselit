@@ -6,6 +6,7 @@ import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/ca
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
+import { LegalNotice } from "@/components/legal-notice";
 import { useRetryCountdown } from "@/hooks/use-retry-countdown";
 import { retryAfterSeconds, tooManyAttemptsMessage } from "@/lib/rate-limit";
 import { normalizeSignInCode } from "@/lib/sign-in-code";
@@ -217,6 +218,7 @@ function SignInForm() {
             </Button>
           </form>
         )}
+        {sent ? null : <LegalNotice />}
         {waiting ? (
           <p role="alert">{tooManyAttemptsMessage(cooldown.remaining)}</p>
         ) : error ? (
