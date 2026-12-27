@@ -75,7 +75,6 @@ export function DomainSettings() {
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [hosts, setHosts] = useState<HostsResponse | null>(null);
   const [hostname, setHostname] = useState("");
-  const [loading, setLoading] = useState(true);
   const [initialLoading, setInitialLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -92,13 +91,11 @@ export function DomainSettings() {
         const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
         if (active && selected) setSchoolId(selected.id);
         else if (active) {
-          setLoading(false);
           setInitialLoading(false);
         }
       })
       .catch(() => {
         if (active) {
-          setLoading(false);
           setInitialLoading(false);
         }
       });
@@ -109,7 +106,6 @@ export function DomainSettings() {
 
   async function loadHosts(id = schoolId, initial = false) {
     if (!id) return;
-    setLoading(true);
     try {
       const response = await fetch("/api/v1/school/hosts", {
         credentials: "include",
@@ -121,7 +117,6 @@ export function DomainSettings() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to load domains.");
     } finally {
-      setLoading(false);
       if (initial) setInitialLoading(false);
     }
   }
@@ -242,7 +237,7 @@ export function DomainSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {initialLoading ? (
             <p className="text-sm text-muted-foreground">Loading domains…</p>
           ) : primaryHost ? (
             <p className="break-all font-medium">
@@ -278,7 +273,7 @@ export function DomainSettings() {
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          {loading ? (
+          {initialLoading ? (
             <p className="text-sm text-muted-foreground">Loading domain settings…</p>
           ) : customHost ? (
             <>

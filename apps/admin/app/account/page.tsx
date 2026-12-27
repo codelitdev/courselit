@@ -4,6 +4,7 @@ import { ImageUploadDialog, type SelectedImage } from "@frontlit/media-uploader"
 import { Camera, Check, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { CourseLitLoading } from "@/components/loading";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -304,6 +305,7 @@ export default function AccountPage() {
             </div>
           </div>
         )}
+        <DocsResources area="account" />
       </div>
     </AuthGate>
   );

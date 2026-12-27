@@ -45,6 +45,7 @@ import { ShallowLink } from "@/components/shallow-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { PermissionMessage } from "@/components/permission-message";
 import { missingSettingsPermission } from "@/lib/school-permissions";
 import { AiAssistantSettings } from "@/components/settings/ai-assistant-settings";
@@ -907,13 +908,12 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                 </SettingsCard>
               </div>
             ) : null}
+            {!missingPermission ? <DocsResources area={`settings-${selectedTab}`} /> : null}
             </>
             ) : null}
           </PlatformSectionLayout>
         ) : null}
-
-        
-
+        {mode === "general" ? null : <DocsResources area={`settings-${selectedTab}`} />}
 
         <RecentSignInDialog
           open={paymentReauthOpen}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { CouponManager } from "@/components/coupons/coupon-manager";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
@@ -62,6 +63,7 @@ export default function DiscountCodesPage() {
         ) : (
           <CourseLitLoading label="Loading…" className="py-12" />
         )}
+        <DocsResources area="discount-codes" />
       </main>
     </AuthGate>
   );

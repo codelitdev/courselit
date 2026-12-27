@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
@@ -61,6 +62,7 @@ export function EventPage({ eventId }: { eventId: string }) {
             canWriteCommunity={canWriteCommunity}
           />
         )}
+        <DocsResources area="events" />
       </main>
     </AuthGate>
   );

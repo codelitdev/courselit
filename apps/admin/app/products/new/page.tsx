@@ -5,6 +5,7 @@ import { BookOpen, Download } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/loading";
@@ -354,6 +355,7 @@ export default function NewProductPage() {
             </div>
           </form>
         )}
+        <DocsResources area="products" />
       </div>
     </AuthGate>
   );

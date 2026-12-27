@@ -139,6 +139,8 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Reloads after a change keep the list on screen. */
+  const firstLoading = loading && keys.length === 0;
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [preset, setPreset] = useState<CourseLitPermissionPresetId | "">("");
@@ -319,7 +321,7 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
           </Button>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {firstLoading ? (
             <SettingsCardLoading label="Loading API keys…" />
           ) : null}
           {!loading && keys.length === 0 ? (
@@ -328,7 +330,7 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
               <p>No API keys yet.</p>
             </div>
           ) : null}
-          {!loading && keys.length > 0 ? (
+          {keys.length > 0 ? (
             <Table framed={false}>
               <TableHeader>
                 <TableRow>

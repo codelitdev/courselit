@@ -1,6 +1,5 @@
 "use client";
 
-import { docsUrl } from "@/lib/docs-links";
 import {
   BadgeCheck,
   DollarSign,
@@ -14,7 +13,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MetricCard } from "@/components/analytics/metric-card";
-import { Resources } from "@/components/resources";
 import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import {
@@ -309,21 +307,6 @@ export function ProductAnalytics({
         </div>
       ) : null}
       <SalesChart points={points} currency={currency} loading={loading} />
-      <Resources
-        links={[
-          {
-            href:
-              productKind === "course"
-                ? docsUrl("products/sections-and-lessons")
-                : docsUrl("products/digital-downloads"),
-            text: "Add content to a product",
-          },
-          {
-            href: docsUrl("products/manage-a-product"),
-            text: "Understand the product dashboard",
-          },
-        ]}
-      />
     </div>
   );
 }
