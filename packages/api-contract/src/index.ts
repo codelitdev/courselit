@@ -7445,6 +7445,7 @@ export const contract = c.router({
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   updateProduct: {
