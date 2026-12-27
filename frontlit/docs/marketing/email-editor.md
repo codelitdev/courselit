@@ -53,5 +53,7 @@ The editor checks your email before sending. An email can't be sent or activated
 - It has no subject.
 - Its body is empty.
 - It still has the starter text "Start writing here" or "Add your message, links, and call to action." and nothing else.
+- It still has a template's sample text, such as "Why this template works".
+- A button or link has no address.
 
 Use **Send test** to look at the real email in your inbox. The test looks like the real email, with `[Test]` added to the subject.

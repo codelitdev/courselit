@@ -24,6 +24,7 @@ import {
   paymentProviderNames,
 } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
+import { notifyProductSubscriptionCancelled } from "./purchase-ending-notifications.js";
 import type { AppDb } from "./types.js";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -208,7 +209,12 @@ async function providerFor(
 async function scheduleCancellation(
   db: AppDb,
   record: SubscriptionRecord,
-  audit: { actorId: string; requestId: string; action: string },
+  audit: {
+    actorId: string;
+    requestId: string;
+    action: string;
+    cancelledBy: "learner" | "staff";
+  },
   clock: Clock,
   override?: PaymentProvider,
 ): Promise<Result<ProductSubscription>> {
@@ -274,6 +280,17 @@ async function scheduleCancellation(
       createdAt: now,
     });
   });
+  await notifyProductSubscriptionCancelled(
+    db,
+    {
+      checkoutId: record.attempt.id,
+      subscriptionId: record.subscription.id,
+      accessUntil,
+      trialing: trialEnd !== null,
+      cancelledBy: audit.cancelledBy,
+    },
+    clock,
+  );
   const dto = toDto(
     { ...record, subscription: { ...record.subscription, ...next } },
     now,
@@ -324,6 +341,7 @@ export async function cancelLearnerProductSubscription(
       actorId: input.learnerPublicId,
       requestId: input.requestId,
       action: "storefront_subscription.cancel_requested",
+      cancelledBy: "learner",
     },
     clock,
     paymentProviderOverride,
@@ -414,6 +432,7 @@ export async function cancelProductCustomerSubscription(
       actorId: ctx.principalId,
       requestId: ctx.requestId,
       action: "storefront_subscription.cancel_requested",
+      cancelledBy: "staff",
     },
     clock,
     paymentProviderOverride,

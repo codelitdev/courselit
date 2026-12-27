@@ -91,7 +91,7 @@ import { asksJoiningReason, checkoutAwaitsApproval } from "@/lib/community-membe
 import { checkoutRefusal, useLearnerErrorMessage } from "@/lib/learner-errors";
 import {
   communityCheckoutAccess,
-  upgradeEndsRecurringBilling,
+  productsLostByUpgrade, upgradeEndsRecurringBilling,
 } from "@/lib/locked-spaces";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
 import { openRazorpayCheckout, type RazorpayCheckoutData } from "@/lib/razorpay";
@@ -1237,6 +1237,12 @@ export function PublicCheckoutSession({
   const trialNotes = checkoutTrialNotes(trial, {
     verificationAmountMinor: session.trialVerificationAmountMinor,
   });
+  // A product's own plan isn't in the community's list, so it loses nothing.
+  const lostProducts = productsLostByUpgrade(
+    communityPlans.length ? communityPlans : plans,
+    upgradeFromPlanId,
+    selectedPlan?.id,
+  );
   const orderBump = visibleOrderBump(session, { sessionMatchesPlan });
   const itemLines = sessionMatchesPlan ? summaryItemLines(session) : [];
 
@@ -1486,6 +1492,17 @@ export function PublicCheckoutSession({
               <LearnerSkeleton className="min-h-28 w-full" />
             </div>
           )}
+
+          {lostProducts && selectedPlan ? (
+            <Text2 theme={theme} role="status">
+              {lostProducts === "all"
+                ? t("upgradeEndsAllProducts", { plan: selectedPlan.name })
+                : t("upgradeEndsProducts", {
+                    items: format.list(lostProducts),
+                    plan: selectedPlan.name,
+                  })}
+            </Text2>
+          ) : null}
 
           {orderBump ? (
             <CheckoutOrderBump

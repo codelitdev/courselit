@@ -305,6 +305,18 @@ export const learnerPurchaseSchema = z.object({
    * access, and for payments.
    */
   trialEndedAt: z.string().nullable(),
+  /**
+   * For a subscription or its free trial, whether it still renews: `active`;
+   * `cancelling` when it was cancelled and access lasts until `accessUntil`
+   * (null when the payment provider didn't say); or `ended`. Every payment of
+   * the subscription carries the same value. Null for other purchases.
+   */
+  subscription: z
+    .object({
+      status: z.enum(["active", "cancelling", "ended"]),
+      accessUntil: z.string().nullable(),
+    })
+    .nullable(),
 });
 
 export const listProductsQuerySchema = z.object({

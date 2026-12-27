@@ -814,3 +814,63 @@ describe.serial("upgrading from a subscription or installment plan", () => {
     expect(refused.body).toMatchObject({ details: { reason: "plan_change_unavailable" } });
   });
 });
+
+describe.serial("upgrading to a plan that includes fewer products", () => {
+  async function createCourse(setup: Setup, title: string) {
+    const product = await dispatch(setup.runtime, {
+      method: "POST",
+      path: "/v1/products",
+      headers: setup.adminHeaders,
+      body: { kind: "course", title, description: "" },
+    });
+    expect(product.status).toBe(201);
+    const id = (product.body as { id: string }).id;
+    await setup.runtime.db
+      .update(schema.products)
+      .set({ status: "published" })
+      .where(eq(schema.products.publicId, id));
+    return id;
+  }
+
+  it("tells the member and the team which products they lost", async () => {
+    const setup = await setUp();
+    const kept = await createCourse(setup, "Kept course");
+    const lost = await createCourse(setup, "Lost course");
+    const alsoBought = await createCourse(setup, "Also granted course");
+    // The member's own access to one of them doesn't depend on the plan.
+    const granted = await dispatch(setup.runtime, {
+      method: "POST",
+      path: "/v1/memberships",
+      headers: setup.adminHeaders,
+      body: { productId: alsoBought, email: setup.email, name: "Free Member" },
+    });
+    expect(granted.status).toBe(201);
+    const membership = await communityMembership(setup);
+    for (const [index, productId] of [kept, lost, alsoBought].entries()) {
+      await setup.runtime.db.insert(schema.learnerMemberships).values({
+        ...membership,
+        id: crypto.randomUUID(),
+        publicId: `mem_included_${index}`,
+        entityType: "product",
+        entityId: productId,
+        parentMembershipId: membership.id,
+        isIncludedInPlan: true,
+        role: null,
+      });
+    }
+    await setup.runtime.db
+      .update(schema.storefrontPlans)
+      .set({ includedProducts: [kept] })
+      .where(eq(schema.storefrontPlans.publicId, setup.paidPlanId));
+
+    await upgradeToPro(setup);
+
+    const jobs = await setup.runtime.db.select().from(schema.integrationOutboxJobs);
+    const receipt = jobs
+      .map((job) => job.payload as { idempotencyKey?: string; to?: string; text?: string })
+      .find((job) => job.to === setup.email && job.text?.includes("$50.00"));
+    expect(receipt?.text).toContain("Included with your plan: Kept course");
+    expect(receipt?.text).toContain("No longer included with your plan: Lost course\n");
+    expect(receipt?.text).not.toContain("Also granted course");
+  });
+});

@@ -103229,7 +103229,7 @@
     },
     "/v1/learner/purchases": {
       "get": {
-        "description": "Lists the signed-in learner's payments for products and communities at this school, newest first, with the plan, items, discount, refunded amount and status. Free trials that haven't been charged yet are included, without a `paymentId`. Returns at most the latest 200.",
+        "description": "Lists the signed-in learner's payments for products and communities at this school, newest first, with the plan, items, discount, refunded amount and status. Free trials that haven't been charged yet are included, without a `paymentId`. For a subscription, `subscription` says whether it still renews and, once cancelled, when access ends. Returns at most the latest 200.",
         "summary": "List the signed-in learner's purchases and receipts at this school",
         "tags": [
           "Learners"
@@ -103370,6 +103370,28 @@
                           "trialEndedAt": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "subscription": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "active",
+                                  "cancelling",
+                                  "ended"
+                                ]
+                              },
+                              "accessUntil": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "status",
+                              "accessUntil"
+                            ],
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -103392,7 +103414,8 @@
                           "status",
                           "purchasedAt",
                           "trialEndsAt",
-                          "trialEndedAt"
+                          "trialEndedAt",
+                          "subscription"
                         ]
                       }
                     }

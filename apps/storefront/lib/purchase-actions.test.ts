@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+  cancellationNote,
   gotForFree,
+  latestOfEachOrder,
   manageSubscriptionLink,
   partlyRefunded,
   purchaseGivesAccess,
@@ -112,5 +114,55 @@ describe("gotForFree", () => {
     expect(gotForFree({ ...free, planKind: "one_time" })).toBe(false);
     expect(gotForFree({ ...free, amountMinor: 500 })).toBe(false);
     expect(gotForFree({ ...free, status: "failed" })).toBe(false);
+  });
+});
+
+describe("cancelled subscriptions", () => {
+  const until = "2027-01-01T00:00:00.000Z";
+  const now = new Date("2026-12-27T00:00:00.000Z");
+  const cancelling = {
+    ...purchase,
+    subscription: { status: "cancelling" as const, accessUntil: until },
+  };
+  const ended = { ...purchase, subscription: { status: "ended" as const, accessUntil: null } };
+
+  it("says until when a cancelled subscription or trial gives access", () => {
+    expect(cancellationNote(cancelling, now)).toEqual({ key: "cancelledUntil", date: until });
+    expect(
+      cancellationNote({ ...cancelling, status: "trialing", trialEndsAt: until }, now),
+    ).toEqual({ key: "cancelledUntil", date: until });
+    expect(
+      cancellationNote(
+        { ...purchase, subscription: { status: "cancelling", accessUntil: null } },
+        now,
+      ),
+    ).toEqual({ key: "cancelledPeriodEnd" });
+    expect(purchaseGivesAccess(cancelling, now)).toBe(true);
+  });
+
+  it("offers nothing to manage once cancelled, and nothing to open once ended", () => {
+    expect(manageSubscriptionLink(cancelling)).toBeNull();
+    expect(manageSubscriptionLink(ended)).toBeNull();
+    expect(purchaseGivesAccess(ended, now)).toBe(false);
+    expect(cancellationNote(ended, now)).toEqual({ key: "subscriptionEnded" });
+  });
+
+  it("adds no note to a running subscription, a refund or an ended trial", () => {
+    expect(
+      cancellationNote({ ...purchase, subscription: { status: "active", accessUntil: null } }, now),
+    ).toBeNull();
+    expect(cancellationNote({ ...ended, status: "refunded" }, now)).toBeNull();
+    expect(
+      cancellationNote({ ...ended, status: "trialing", trialEndedAt: "2026-12-20T00:00:00.000Z" }, now),
+    ).toBeNull();
+  });
+
+  it("finds the latest payment of each order", () => {
+    const rows = [
+      { id: "inv_3", orderId: "chk_1" },
+      { id: "inv_2", orderId: "chk_2" },
+      { id: "inv_1", orderId: "chk_1" },
+    ];
+    expect([...latestOfEachOrder(rows)]).toEqual(["inv_3", "inv_2"]);
   });
 });

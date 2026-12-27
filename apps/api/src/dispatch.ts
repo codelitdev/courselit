@@ -3206,6 +3206,7 @@ async function dispatchRequest(
             items: await listLearnerPurchases(deps.db, {
               schoolId: learnerAuth.value.school.id,
               schoolAccountId: learnerAuth.value.learner.id,
+              now: deps.clock.now(),
             }),
           },
         };

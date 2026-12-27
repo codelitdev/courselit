@@ -138,6 +138,9 @@
     "trialEnds": "Essai gratuit, se termine le {date}",
     "trialEnded": "Essai gratuit, terminé le {date}",
     "trialEndedBadge": "Essai terminé",
+    "cancelledUntil": "Annulé, accès jusqu’au {date}",
+    "cancelledPeriodEnd": "Annulé, accès jusqu’à la fin de la période de facturation",
+    "subscriptionEnded": "Abonnement terminé",
     "itemsLabel": "Articles de cette commande",
     "itemLine": "{title} : {amount}",
     "addOnItemLine": "{title} (option) : {amount}"
