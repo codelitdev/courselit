@@ -24,6 +24,15 @@ describe("emailBodyProblem", () => {
     expect(emailBodyProblem(blank)).toBe("body_placeholder");
     expect(emailBodyProblem(body(text("START WRITING HERE")))).toBe("body_placeholder");
   });
+  it("doesn't count footer, separator and spacer blocks as content", () => {
+    const layout = ["separator", "spacer", "footer"].map((blockType) => ({ blockType, settings: {} }));
+    const starter = text("# Start writing here\n\nAdd your message, links, and call to action.");
+    for (const block of layout) {
+      expect(emailBodyProblem(body(starter, block))).toBe("body_placeholder");
+    }
+    expect(emailBodyProblem(body(...layout))).toBe("body_empty");
+    expect(emailBodyProblem(body(text("We launched."), ...layout))).toBeNull();
+  });
   it("accepts an email the creator wrote, even if a starter line is left in", () => {
     expect(
       emailBodyProblem(

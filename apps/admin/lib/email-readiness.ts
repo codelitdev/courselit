@@ -39,6 +39,10 @@ function normalizeLine(line: string): string {
     .toLowerCase();
 }
 
+/** Blocks that only close or space out an email. Every template carries a
+ * footer, so one of these alone doesn't make an email written. */
+const LAYOUT_BLOCKS = new Set(["footer", "separator", "spacer"]);
+
 export type EmailReadinessProblem =
   | "subject_empty"
   | "body_empty"
@@ -108,6 +112,7 @@ export function emailBodyProblem(
       settings?: { content?: unknown; url?: unknown };
     };
     if (blockType === "link" && goesNowhere(settings?.url)) hasDeadLink = true;
+    if (typeof blockType === "string" && LAYOUT_BLOCKS.has(blockType)) continue;
     if (blockType !== "text") {
       // Images, buttons and the like are content the creator chose.
       hasContent = true;

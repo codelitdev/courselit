@@ -14,6 +14,16 @@ describe("emailBodyProblem", () => {
     expect(emailBodyProblem(blank)).toBe("body_placeholder");
   });
 
+  it("doesn't count footer, separator and spacer blocks as content", () => {
+    const layout = ["separator", "spacer", "footer"].map((blockType) => ({ blockType, settings: {} }));
+    const starter = text("# Start writing here\n\nAdd your message, links, and call to action.");
+    for (const block of layout) {
+      expect(emailBodyProblem(body(starter, block))).toBe("body_placeholder");
+    }
+    expect(emailBodyProblem(body(...layout))).toBe("body_empty");
+    expect(emailBodyProblem(body(text("We launched."), ...layout))).toBeNull();
+  });
+
   it("flags only the starter's lines, whatever their heading level, case or spacing", () => {
     expect(
       emailBodyProblem(
