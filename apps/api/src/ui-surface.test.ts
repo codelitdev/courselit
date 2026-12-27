@@ -43,6 +43,7 @@ describe("admin and learner surfaces", () => {
     );
     const onboardingApi = read("admin/components/onboarding/wizard/api.ts");
     const products = read("admin/app/products/page.tsx");
+    const docsLinks = read("admin/lib/docs-links.ts");
     const resources = read("admin/components/resources.tsx");
     const productWorkspace = read("admin/components/products/product-workspace.tsx");
     const productContent = read("admin/components/products/product-content.tsx");
@@ -242,8 +243,9 @@ describe("admin and learner surfaces", () => {
     expect(products).toContain("No Products Found");
     expect(products).toContain("You have not added any products yet.");
     expect(products).toContain("customers");
-    expect(products).toContain('docsUrl("products/create-a-product")');
-    expect(products).toContain('docsUrl("products/digital-downloads")');
+    expect(products).toContain('<DocsResources area="products" />');
+    expect(docsLinks).toContain('path: "products/create-a-product"');
+    expect(docsLinks).toContain('path: "products/digital-downloads"');
     expect(resources).toContain('target="_blank"');
     expect(productWorkspace).toContain("/api/v1/products/");
     expect(productContent).toContain("lessonsBySection");
@@ -336,7 +338,8 @@ describe("admin and learner surfaces", () => {
     expect(mediaLibrary).toContain("src={item.thumbnailUrl}");
     expect(mediaUploader).toContain("searchCourseLitUnsplash");
     expect(analytics).toContain("People who completed the course");
-    expect(analytics).toContain('docsUrl("products/sections-and-lessons")');
+    expect(productWorkspace).toContain("<DocsResources area={docsArea(view, isDownload)} />");
+    expect(docsLinks).toContain('path: "products/sections-and-lessons"');
     expect(analytics).toContain(
       "Your product is empty. Add some content to make it look interesting.",
     );
