@@ -3,7 +3,7 @@
 import { Button } from "@codelitdev/design-system";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { useRetryCountdown } from "@/hooks/use-retry-countdown";
@@ -32,6 +32,8 @@ function SignInForm() {
   // Confirms that "Send a new code" sent one.
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // Holds the captcha checkbox, right above whichever send button is showing.
+  const captchaSlot = useRef<HTMLDivElement>(null);
   // After a 429 the send buttons wait out the limit with a live countdown.
   const cooldown = useRetryCountdown();
   const waiting = cooldown.remaining > 0;
@@ -71,7 +73,7 @@ function SignInForm() {
     try {
       let captcha: Record<string, string>;
       try {
-        captcha = await captchaHeaders("login");
+        captcha = await captchaHeaders("login", captchaSlot.current);
       } catch {
         setError(CAPTCHA_ERROR_MESSAGE);
         return;
@@ -161,9 +163,12 @@ function SignInForm() {
                 required
               />
             </label>
-            <Button type="submit" disabled={sending || waiting}>
-              Send sign-in code
-            </Button>
+            <div className="flex flex-col">
+              <div ref={captchaSlot} />
+              <Button type="submit" disabled={sending || waiting}>
+                Send sign-in code
+              </Button>
+            </div>
           </form>
         ) : (
           <form onSubmit={verifyCode} className="stack">
@@ -185,17 +190,22 @@ function SignInForm() {
               />
             </label>
             <Button type="submit">Sign in</Button>
+            <div className="flex flex-col">
+              <div ref={captchaSlot} />
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={sending || waiting}
+                onClick={() => void sendCode()}
+              >
+                Send a new code
+              </Button>
+            </div>
             <Button
               type="button"
               variant="ghost"
-              disabled={sending || waiting}
-              onClick={() => void sendCode()}
-            >
-              Send a new code
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
+              // Going back would remove a captcha that is still being answered.
+              disabled={sending}
               onClick={() => {
                 setSent(false);
                 setOtp("");
