@@ -206,6 +206,17 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "public.dashboard.sign-in-methods",
+    rest: { operationId: "getDashboardSignInMethods" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "Tells the browser sign-in page which buttons to show; agents authenticate with credentials instead.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "public.products.get",
     rest: { operationId: "getPublicProduct" },
     parity: "exempt",

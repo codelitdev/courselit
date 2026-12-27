@@ -6867,6 +6867,14 @@ export const contract = c.router({
     summary:
       "Site key for the captcha that public forms send in the x-captcha-response header; null when captcha is off",
   },
+  getDashboardSignInMethods: {
+    method: "GET",
+    path: "/v1/public/dashboard-sign-in-methods",
+    responses: {
+      200: z.object({ methods: z.array(z.enum(["email", "google"])) }),
+    },
+    summary: "How school owners and team members can sign in to the dashboard",
+  },
   resolvePublicHost: {
     method: "GET",
     path: "/v1/public/resolve-host",

@@ -470,6 +470,7 @@ export const OPERATION_POLICIES = {
   // Public catalog & storefront
   resolvePublicHost: publicOp(),
   getCaptchaConfig: publicOp(),
+  getDashboardSignInMethods: publicOp(),
   getPublicProduct: publicOp(),
   getPublicLessonMedia: publicOp(),
   getPublicLessonMediaItem: publicOp(),

@@ -20,6 +20,8 @@ import { limitNewClientDiscovery } from "./client-metadata-limits.js";
 import { assertStaffCodeAllowed, staffCodeAction } from "./staff-code-limits.js";
 import { CLIENT_IP_HEADER } from "./api-key-throttle.js";
 import { isShadowUser } from "../shadow-users.js";
+import { platformGoogleAvailable } from "../sign-in-policy.js";
+import { hostedSignInFailedUrl } from "../hosted-sign-in-failed.js";
 import { ProductEvent, signUpMethod, trackProductEvent } from "../product-events.js";
 import { assertStaffSignUpAllowed, STAFF_SIGN_UP_ENDPOINTS } from "../signup-guard.js";
 
@@ -86,9 +88,6 @@ export function buildBetterAuthOptions(input: {
   const urls = authUrls(input.publicApiUrl, input.webOrigin);
 
   const isProduction = process.env.NODE_ENV === "production";
-  const hasPlatformGoogle = Boolean(
-    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
-  );
   const turnstile = captchaSettings();
   return {
     secret: input.secret,
@@ -191,6 +190,20 @@ export function buildBetterAuthOptions(input: {
           const session = image ? await getSessionFromCtx(context) : null;
           if (session) await assertUserPictureAllowed(input.db, session.user, image);
         }
+        // The hosted sign-in page doesn't say where a failed Google sign-in
+        // goes, and Better Auth's own error page is a bare API address.
+        const oauthQuery = (context.body as { oauth_query?: unknown } | undefined)
+          ?.oauth_query;
+        if (context.path === "/sign-in/social" && typeof oauthQuery === "string") {
+          return {
+            context: {
+              body: {
+                ...context.body,
+                errorCallbackURL: hostedSignInFailedUrl(urls.publicApiUrl, oauthQuery),
+              },
+            },
+          };
+        }
         const email = (context.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== "string") return;
         // Refuse a new account on a disposable domain before its sign-in code
@@ -224,7 +237,7 @@ export function buildBetterAuthOptions(input: {
     // Nobody signs in with a password: staff use email codes or Google, and
     // learners use their school's own sign-in.
     emailAndPassword: secureEmailAndPasswordOptions(),
-    ...(hasPlatformGoogle
+    ...(platformGoogleAvailable()
       ? {
           socialProviders: {
             google: {
@@ -275,6 +288,33 @@ export function buildBetterAuthOptions(input: {
         ],
       }),
     ],
+  } satisfies BetterAuthOptions;
+}
+
+/**
+ * Options for the second Better Auth instance, which runs Google sign-in for
+ * the dashboard. Google's return address follows `baseURL`, and the cookie that
+ * ties a sign-in to its browser belongs to the host it started on, so a sign-in
+ * started on the dashboard has to come back to the dashboard.
+ *
+ * Accounts, sessions, cookie names and sign-up rules are the main instance's.
+ * It has none of the plugins: the OAuth server takes its issuer and endpoints
+ * from `baseURL`, which must stay the API's.
+ */
+export function buildDashboardGoogleOptions(
+  input: Parameters<typeof buildBetterAuthOptions>[0] & { webOrigin: string },
+) {
+  const options = buildBetterAuthOptions(input);
+  const dashboard = new URL(input.webOrigin).origin;
+  return {
+    ...options,
+    baseURL: dashboard,
+    // Without this, an https dashboard in front of an http API would name its
+    // cookies differently from the main instance, which reads them.
+    advanced: { useSecureCookies: false, ...options.advanced },
+    // For failures that can't be tied to a sign-in, e.g. an expired one.
+    onAPIError: { errorURL: `${dashboard}/login` },
+    plugins: [],
   } satisfies BetterAuthOptions;
 }
 

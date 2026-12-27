@@ -29,7 +29,7 @@ How schools, products, learners and memberships fit together.
 
 <Card title="Sign in" href="/docs/getting-started/sign-in">
 
-Sign in to the admin dashboard with an email code.
+Sign in to the admin dashboard with an email code or Google.
 
 </Card>
 

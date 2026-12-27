@@ -6,7 +6,7 @@ nav_order: 50
 
 Single sign-on (SSO) lets the learners of a school sign in to the school's website with an account from the school's own identity provider (IdP), such as Okta, Microsoft Entra ID, Google Workspace or Keycloak. Each school sets up its own connection. CourseLit uses SAML 2.0.
 
-SSO is for learners only. Team members always sign in to the admin with an email code or Google, and an account that signs in with SSO never gets team access.
+SSO is for learners only. Team members always sign in to the admin with an email code, or with Google when it is [set up](/docs/self-hosting/configuration#google-sign-in), and an account that signs in with SSO never gets team access.
 
 This page covers what the deployment needs, then the setup a school owner does in the admin.
 

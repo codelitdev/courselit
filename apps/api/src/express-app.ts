@@ -19,9 +19,11 @@ import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
 import { captchaSettings } from "./captcha.js";
 import swaggerUi from "swagger-ui-express";
 import { AUTH_BASE_PATH, MCP_SCOPES_SUPPORTED } from "./auth/options.js";
+import { isDashboardGoogleRequest } from "./auth/better-auth.js";
 import type { DispatchDeps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { attachmentDisposition, serveLearnerDownload } from "./downloads.js";
+import { registerHostedSignInFailedRoute } from "./hosted-sign-in-failed.js";
 import { registerLearnerGoogleRoutes } from "./learner-google-routes.js";
 import { registerLearnerSsoRoutes } from "./learner-sso-routes.js";
 import {
@@ -30,6 +32,7 @@ import {
   isSecureCookieUrl,
 } from "./learners.js";
 import { createOpenApiDocument } from "./openapi.js";
+import { platformGoogleAvailable } from "./sign-in-policy.js";
 import { authenticateHttpRequest } from "./auth/authenticate.js";
 import {
   authorizeOperationCredential,
@@ -102,6 +105,9 @@ export function createExpressApp(deps: DispatchDeps): Express {
     next();
   });
   const authNodeHandler = toNodeHandler(deps.auth.auth);
+  const dashboardGoogleHandler = deps.auth.dashboardGoogleAuth
+    ? toNodeHandler(deps.auth.dashboardGoogleAuth)
+    : null;
   app.use(
     createMcpOAuthDiscoveryRoutes({
       auth: deps.auth.auth,
@@ -134,10 +140,19 @@ export function createExpressApp(deps: DispatchDeps): Express {
       Buffer.isBuffer(req.body) && req.body.length > 0
         ? req.body.toString("utf8")
         : undefined;
-    authNodeHandler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
+    const handler =
+      dashboardGoogleHandler &&
+      isDashboardGoogleRequest(deps.auth.webOrigin, {
+        path: req.path,
+        forwardedHost: req.headers["x-forwarded-host"],
+      })
+        ? dashboardGoogleHandler
+        : authNodeHandler;
+    handler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
   });
   registerLearnerGoogleRoutes(app, deps);
   registerLearnerSsoRoutes(app, deps);
+  registerHostedSignInFailedRoute(app);
   const captcha = captchaSettings();
   app.use(
     createOAuthPagesRouter({
@@ -148,7 +163,18 @@ export function createExpressApp(deps: DispatchDeps): Express {
       logoUrl: new URL("/icon.svg", deps.auth.webOrigin).toString(),
       faviconUrl: new URL("/icon.svg", deps.auth.webOrigin).toString(),
       primaryColor: "oklch(0.6 0.14 30)",
-      loginMethods: [{ type: "email-otp" }],
+      loginMethods: [
+        { type: "email-otp" },
+        ...(platformGoogleAvailable()
+          ? [
+              {
+                type: "social" as const,
+                providerId: "google",
+                label: "Continue with Google",
+              },
+            ]
+          : []),
+      ],
       ...(captcha
         ? { captcha: { provider: "cloudflare-turnstile", siteKey: captcha.siteKey } }
         : {}),
@@ -509,6 +535,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     ready: forward,
     resolvePublicHost: forward,
     getCaptchaConfig: forward,
+    getDashboardSignInMethods: forward,
     getPublicProduct: forward,
     getPublicLoginMethods: forward,
     signUpForLeadMagnet: forward,

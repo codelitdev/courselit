@@ -86,12 +86,25 @@ In the email service, give the organization a default email provider and turn on
 
 | Variable | Purpose |
 | --- | --- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on Google sign-in. Set both. The Google redirect address is `PUBLIC_API_URL` followed by `/api/auth/callback/google`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on Google sign-in for learners and for your team. Set both, and add two redirect addresses to the Google OAuth client. See [Google sign-in](#google-sign-in). |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Turn on Cloudflare Turnstile on sign-in and public forms. Set both. |
 | `UNSPLASH_ACCESS_KEY` | Turn on the Unsplash image search in the media picker |
 | `GIPHY_API_KEY` | Turn on GIF search in community posts |
 | `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` | Turn on [push notifications](/docs/learners/install-app#push-notifications) for learners. Generate the pair once with `bunx web-push generate-vapid-keys` and keep it: a new pair breaks every existing push subscription, and learners must turn push on again. |
 | `WEB_PUSH_VAPID_SUBJECT` | A `mailto:` address or `https:` URL that push services can use to contact you about your server's pushes. Defaults to `mailto:support@courselit.app`; set your own. |
+
+### Google sign-in
+
+Create an OAuth client of the type **Web application** in the Google Cloud console and add both of these under **Authorized redirect URIs**:
+
+| Address | Used for |
+| --- | --- |
+| `PUBLIC_API_URL` followed by `/api/auth/callback/google` | Learners on school websites, and connecting apps such as AI assistants |
+| `WEB_ORIGIN` followed by `/api/auth/callback/google` | School owners and team members on the admin sign-in page |
+
+For example, `https://api.example.com/api/auth/callback/google` and `https://admin.example.com/api/auth/callback/google`. If the admin and the API share one address, you need only that one.
+
+People must open the admin at the exact address in `WEB_ORIGIN`. If your proxy changes the `Host` header on the way to the admin, have it send the original in `X-Forwarded-Host`. Otherwise Google sign-in returns to the wrong address and fails. Without the keys, neither sign-in page shows a Google button.
 
 ### Limits and logging
 

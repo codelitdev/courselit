@@ -1,4 +1,5 @@
 import { isDisposableEmail } from "@codelitdev/platform/email-domains";
+import { DISPOSABLE_EMAIL_MESSAGE } from "@courselit/api-contract/google-sign-in";
 import { APIError } from "better-auth/api";
 
 /** Better Auth endpoints that send a staff sign-in code or sign in with one.
@@ -8,8 +9,7 @@ export const STAFF_SIGN_UP_ENDPOINTS = [
   "/sign-in/email-otp",
 ] as const;
 
-export const DISPOSABLE_EMAIL_MESSAGE =
-  "Disposable or temporary email addresses can't be used to sign up. Use your work or personal email.";
+export { DISPOSABLE_EMAIL_MESSAGE };
 
 /** On unless `SIGNUP_BLOCK_DISPOSABLE=false`. */
 export function blockDisposableSignUps(

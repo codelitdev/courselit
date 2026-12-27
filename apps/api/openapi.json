@@ -51429,6 +51429,45 @@
         "security": []
       }
     },
+    "/v1/public/dashboard-sign-in-methods": {
+      "get": {
+        "description": "Lists the ways school owners and team members can sign in to the dashboard. `email` (a one-time code) is always there, and `google` only when this installation has Google sign-in set up. How learners sign in is each school's own choice and isn't reported here.",
+        "summary": "How school owners and team members can sign in to the dashboard",
+        "tags": [
+          "Public Website"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "methods": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "email",
+                          "google"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "methods"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getDashboardSignInMethods",
+        "security": []
+      }
+    },
     "/v1/public/resolve-host": {
       "get": {
         "description": "Finds the school that owns a website host, given in `host` as a verified custom domain or a platform subdomain. Returns the `schoolId` that the other public endpoints need, and `offline: true` when the school's website isn't available to visitors. Returns 404 for a host no school uses.",
