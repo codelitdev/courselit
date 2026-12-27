@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/codelit/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/communities/community-shared";
+import { DocsResources } from "@/components/docs-resources";
 import {
   customersQuery,
   type TrialRowFields,
@@ -568,6 +569,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
           </div>
         ) : null}
 
+        <DocsResources area="product-customers" />
         <Dialog
           open={pendingAction !== null}
           onOpenChange={(open) => {

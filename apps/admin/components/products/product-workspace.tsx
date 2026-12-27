@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { CourseLitLoading } from "@/components/loading";
 import { PermissionMessage } from "@/components/permission-message";
@@ -45,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import { ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
+import type { DocsArea } from "@/lib/docs-links";
 import { GO_LIVE_REASON_MESSAGES } from "@/lib/go-live-errors";
 import { INVITE_LIMIT_COPY } from "@/lib/invite-errors";
 import { ORDER_BUMP_REASON_MESSAGES } from "@/lib/order-bump";
@@ -152,6 +154,12 @@ function PhasePill({ phase }: { phase: ProductPhase }) {
       {PHASE_LABEL[phase]}
     </span>
   );
+}
+
+function docsArea(view: ProductWorkspaceView, isDownload: boolean): DocsArea {
+  if (view === "overview") return "product-overview";
+  if (view === "content") return isDownload ? "download-content" : "course-content";
+  return isDownload ? "download-settings" : "course-settings";
 }
 
 export function ProductWorkspace({
@@ -704,6 +712,7 @@ export function ProductWorkspace({
           />
         ) : null}
 
+        <DocsResources area={docsArea(view, isDownload)} />
         <Dialog open={offlineDialogOpen} onOpenChange={setOfflineDialogOpen}>
           <DialogContent>
             <DialogHeader>

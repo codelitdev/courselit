@@ -22,6 +22,7 @@ import { ArrowLeft, ChartColumn, Pause, Pencil, Play, Save } from "lucide-react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { CourseLitLoading } from "@/components/loading";
 import { MailPerformance } from "@/components/mails/mail-performance";
@@ -1247,6 +1248,7 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
               </PlatformTabsContent>
             </PlatformTabs>
           )}
+          <DocsResources area="sequences" />
         </div>
       </main>
 

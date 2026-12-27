@@ -3,6 +3,7 @@
 import { MediaUploadDialog, type SelectedMedia } from "@frontlit/media-uploader";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
 import { RestrictedPage } from "@/components/permission-message";
@@ -325,6 +326,7 @@ export default function MediaPage() {
           </div>
         )}
 
+        <DocsResources area="media" />
         <Dialog
           open={altTextItem !== null}
           onOpenChange={(open) => {

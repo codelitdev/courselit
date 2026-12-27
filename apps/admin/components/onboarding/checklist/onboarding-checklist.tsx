@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
 import { Card } from "@/components/ui/card";
@@ -190,6 +191,7 @@ export function OnboardingChecklist() {
             )}
           </>
         )}
+        <DocsResources area="onboarding" />
       </div>
     </AuthGate>
   );

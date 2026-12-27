@@ -19,6 +19,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { CourseLitLoading, InlineLoadingScope } from "@/components/loading";
 import { PermissionMessage } from "@/components/permission-message";
@@ -329,12 +330,15 @@ export function CommunityAdmin() {
     }
     if (!isCommunitySetUp(community, plans)) {
       return (
-        <CommunityNotSetUp
-          school={school}
-          community={community}
-          address={address}
-          canSetUp={canWrite}
-        />
+        <>
+          <CommunityNotSetUp
+            school={school}
+            community={community}
+            address={address}
+            canSetUp={canWrite}
+          />
+          <DocsResources area="community-setup" />
+        </>
       );
     }
 
@@ -527,6 +531,7 @@ export function CommunityAdmin() {
           // Mounted only while open, so it shows the latest figures.
           <CommunityAnalytics communityId={community.id} plans={plans} request={request} />
         ) : null}
+        <DocsResources area={`community-${activeSection}`} />
         <Dialog open={confirmOffline} onOpenChange={setConfirmOffline}>
           <DialogContent>
             <DialogHeader>

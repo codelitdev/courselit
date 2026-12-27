@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
@@ -884,6 +885,7 @@ export default function BroadcastDetailsPage({
           </>
         ) : null}
 
+        <DocsResources area="broadcasts" />
         <Dialog
           open={activeDialog !== null}
           onOpenChange={(open) => {

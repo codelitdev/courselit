@@ -8,6 +8,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { ContactConsentHistory } from "@/components/contact-consent-history";
 import { ContactCookieConsents } from "@/components/contact-cookie-consents";
+import { DocsResources } from "@/components/docs-resources";
 import { CourseLitLoading } from "@/components/loading";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -683,6 +684,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
             </Dialog>
           </>
         ) : null}
+        <DocsResources area="contact" />
       </main>
     </AuthGate>
   );

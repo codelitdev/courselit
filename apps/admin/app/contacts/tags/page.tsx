@@ -4,6 +4,7 @@ import { TagManager } from "@sendlit/email-blocks";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitInlineLoading, CourseLitLoading } from "@/components/loading";
 import { RestrictedPage } from "@/components/permission-message";
@@ -59,6 +60,7 @@ export default function ContactTagsPage() {
         ) : (
           <CourseLitLoading label="Loading tags…" className="py-12" />
         )}
+        <DocsResources area="tags" />
       </main>
     </AuthGate>
   );

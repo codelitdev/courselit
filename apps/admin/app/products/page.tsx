@@ -1,6 +1,5 @@
 "use client";
 
-import { docsUrl } from "@/lib/docs-links";
 import {
   BookOpen,
   CheckCircle,
@@ -15,13 +14,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { FeaturedCard } from "@/components/featured-card";
+import { DocsResources } from "@/components/docs-resources";
 import { EmptyState } from "@/components/empty-state";
 import { CourseLitInlineLoading } from "@/components/loading";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { RestrictedPage } from "@/components/permission-message";
 import type { Product, ProductKind, School } from "@/components/products/product-types";
-import { Resources } from "@/components/resources";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Select,
@@ -316,18 +315,7 @@ export default function ProductsPage() {
           />
         ) : null}
         {hasSchoolPermission(school, "products:write") ? (
-          <Resources
-            links={[
-              {
-                href: docsUrl("products/create-a-product"),
-                text: "Create a course",
-              },
-              {
-                href: docsUrl("products/digital-downloads"),
-                text: "Create a digital download",
-              },
-            ]}
-          />
+          <DocsResources area="products" />
         ) : null}
       </main>
     </AuthGate>

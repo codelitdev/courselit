@@ -10,6 +10,7 @@ import {
 import { ChevronRight, Contact as ContactIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { RestrictedPage } from "@/components/permission-message";
@@ -430,6 +431,7 @@ export default function ContactsPage() {
             </>
           )}
         </div>
+        <DocsResources area="contacts" />
       </main>
     </AuthGate>
   );
