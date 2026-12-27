@@ -88,6 +88,7 @@ In the email service, give the organization a default email provider and turn on
 | --- | --- |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on Google sign-in. Set both. The Google redirect address is `PUBLIC_API_URL` followed by `/api/auth/callback/google`. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Turn on Cloudflare Turnstile on sign-in and public forms. Set both. |
+| `TERMS_URL`, `PRIVACY_URL` | Full `https` addresses of your terms of service and privacy policy. The sign-in page for connected apps then says that people who continue agree to the terms and acknowledge the policy. Set either or both, and give the admin the same values. |
 | `UNSPLASH_ACCESS_KEY` | Turn on the Unsplash image search in the media picker |
 | `GIPHY_API_KEY` | Turn on GIF search in community posts |
 | `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` | Turn on [push notifications](/docs/learners/install-app#push-notifications) for learners. Generate the pair once with `bunx web-push generate-vapid-keys` and keep it: a new pair breaks every existing push subscription, and learners must turn push on again. |
@@ -113,6 +114,7 @@ Payment provider keys for learner purchases are not environment variables. Each 
 | --- | --- | --- | --- |
 | `API_URL` | Required | `http://127.0.0.1:4000` | The address of the API that the admin server calls. It is read at runtime. |
 | `PORT` | Optional | `3000` in the image | The listening port |
+| `TERMS_URL`, `PRIVACY_URL` | Optional | unset | The same values as on the API. The admin sign-in page then shows the same notice. |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | Optional | unset | Browser analytics, browser errors and server rendering errors |
 | `DEPLOY_ENV` | Optional | none | A label for the environment, passed to analytics |
 
