@@ -215,6 +215,7 @@ describe("documented responses", () => {
 
   it("documents the conflict for a product address already in use", () => {
     const document = createOpenApiDocument("https://api.example.test");
+    expect(document.paths["/v1/products"]?.post?.responses).toHaveProperty("409");
     expect(document.paths["/v1/products/{productId}"]?.patch?.responses).toHaveProperty(
       "409",
     );
