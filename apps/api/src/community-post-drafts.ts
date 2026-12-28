@@ -463,8 +463,6 @@ type PublishOutcome =
   | {
       ok: true;
       post: PersistedSpacePost;
-      author: SpacePostAuthor;
-      space: SpaceRow;
     }
   | { ok: false; reason: CommunityPostDraftFailure; error?: PlatformError };
 
@@ -485,8 +483,9 @@ async function isTeamMember(db: AppDb, schoolId: string, schoolAccountId: string
 
 /**
  * Turns a draft into a post, inside the caller's transaction, then removes the
- * draft, or moves a weekly one to its next time. The caller announces the post
- * once the transaction commits, so notifications only follow a real post.
+ * draft, or moves a weekly one to its next time. The job that announces the post
+ * is queued in the same transaction: it only runs for a post that was saved, and
+ * no saved post goes unannounced.
  */
 async function publishDraftRow(
   tx: AppDb,
@@ -555,7 +554,8 @@ async function publishDraftRow(
       .delete(schema.communityPostDrafts)
       .where(eq(schema.communityPostDrafts.id, row.id));
   }
-  return { ok: true, post: persisted.value, author, space };
+  await announceSpacePost(tx, author, space, persisted.value, clock);
+  return { ok: true, post: persisted.value };
 }
 
 /**
@@ -605,7 +605,6 @@ export async function publishCommunityPostDraft(
     return outcome.error
       ? { ok: false, error: outcome.error }
       : validation(outcome.reason);
-  await announceSpacePost(db, outcome.author, outcome.space, outcome.post, clock);
   return getWrittenPost(
     db,
     { kind: "admin", context },
@@ -634,9 +633,9 @@ function isDataError(error: unknown): boolean {
  * Publishes scheduled posts that are due, one at a time. Each is locked with
  * FOR UPDATE SKIP LOCKED and published in the same transaction that removes it
  * (or moves a weekly one on), so concurrent workers never publish one twice.
- * Notifications, digest items and @mentions go out only after that commits. A
- * post that can't go out (its space was deleted, its author left the team)
- * goes back to being a draft with the reason.
+ * Notifications, digest items and @mentions go out only after that commits,
+ * from the job queued with it. A post that can't go out (its space was deleted,
+ * its author left the team) goes back to being a draft with the reason.
  */
 export async function processScheduledCommunityPosts(
   db: AppDb,
@@ -717,18 +716,6 @@ export async function processScheduledCommunityPosts(
     if (!outcome) break;
     if (!outcome.ok) continue;
     published += 1;
-    try {
-      await announceSpacePost(db, outcome.author, outcome.space, outcome.post, clock);
-    } catch (error) {
-      // The post is out; a failed notification must not hold up the others.
-      options.logger?.warn(
-        {
-          post_id: outcome.post.publicId,
-          error: error instanceof Error ? error.message : String(error),
-        },
-        "scheduled community post published without notifications",
-      );
-    }
   }
   if (failures[0]) throw failures[0].error;
   return published;

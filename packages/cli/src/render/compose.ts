@@ -295,6 +295,8 @@ ${bunHealthcheck(4000, "/ready")}
     restart: unless-stopped
     command: ["bun", "apps/api/src/worker.ts"]
     environment: *courselit-env
+    # Lets running jobs finish before the worker stops.
+    stop_grace_period: 30s
 ${trustVolume}    depends_on:
 ${completed("courselit-migrate")}${afterCaddy}
 

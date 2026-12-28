@@ -15,8 +15,8 @@ import type { AppDb } from "./types.js";
  * - daily digest items, once sent in a digest: 30;
  * - finished background jobs (`done` or `failed`, by last update): 30. A
  *   school's `provision_sendlit` job is kept, since it is the school's one
- *   provisioning record, and so is a failed `erase_sendlit_contact`, which
- *   still needs someone to look at it;
+ *   provisioning record, and so are a failed `erase_sendlit_contact` and
+ *   `delete_media_asset`, which still need someone to look at them;
  * - rate-limit and mail-cap counter rows: 7 (the longest window that reads them
  *   is one day). Only the scopes in {@link COUNTER_RATE_LIMIT_SCOPES}: other
  *   scopes are one-off markers (a usage or lifecycle notice was sent) that must
@@ -79,6 +79,9 @@ export const COUNTER_RATE_LIMIT_SCOPES = [
 /** Job types whose finished rows are kept regardless of age. */
 const KEPT_JOB_TYPES = ["provision_sendlit"];
 
+/** Unfinished erasures: their failed jobs are the only record of what is left. */
+const KEPT_FAILED_JOB_TYPES = ["erase_sendlit_contact", "delete_media_asset"];
+
 type RetentionRule = { name: string; table: string; where: SQL };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -118,7 +121,7 @@ export function retentionRules(now: Date, policy: RetentionPolicy): RetentionRul
       where: sql`status IN ('done', 'failed')
         AND updated_at < ${before(now, policy.finishedJobDays)}
         AND type NOT IN (${textList(KEPT_JOB_TYPES)})
-        AND NOT (type = 'erase_sendlit_contact' AND status = 'failed')`,
+        AND NOT (type IN (${textList(KEPT_FAILED_JOB_TYPES)}) AND status = 'failed')`,
     },
     {
       name: "rate_limit_counters",
