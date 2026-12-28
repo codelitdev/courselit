@@ -203,7 +203,12 @@ async function mintOAuthToken(
   return token.access_token;
 }
 
-export async function seedWorld(runtime: Runtime, clock: Clock): Promise<SeededWorld> {
+export async function seedWorld(
+  runtime: Runtime,
+  clock: Clock,
+  /** The admin's origin; billing only returns there. */
+  webOrigin = "https://app.test",
+): Promise<SeededWorld> {
   const now = clock.now();
   const owner = await signUp(runtime, "Owner", "owner@example.com");
   const member = await signUp(runtime, "Member", "member@example.com");
@@ -473,7 +478,7 @@ export async function seedWorld(runtime: Runtime, clock: Clock): Promise<SeededW
     payer: { id: owner.id, email: "owner@example.com", name: "Owner" },
     offerKey: "pro_month",
     catalogRevision: 1,
-    returnUrl: "https://app.test/billing",
+    returnUrl: `${webOrigin}/billing`,
   });
   const paid = await runtime.billing.fake.simulatePayment(
     checkout.attempt.providerCheckoutSessionId!,

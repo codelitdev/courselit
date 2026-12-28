@@ -56,7 +56,7 @@ if (process.env.SEED === "1") {
   if (await hasSeededWorld(runtime)) {
     logger.info("seed world already present; skipping seed");
   } else {
-    const world = await seedWorld(runtime, runtime.clock);
+    const world = await seedWorld(runtime, runtime.clock, webOrigin);
     if (process.env.BILLING_MODE !== "oss") {
       // Hosted mode: School A runs the owner's one trial, so it stays usable
       // for 14 days. School B has no plan and goes read-only, like any school
