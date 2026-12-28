@@ -9,6 +9,7 @@ import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { LegalNotice } from "@/components/legal-notice";
 import { useRetryCountdown } from "@/hooks/use-retry-countdown";
 import { retryAfterSeconds, tooManyAttemptsMessage } from "@/lib/rate-limit";
+import { NETWORK_ERROR_MESSAGE } from "@/lib/response-message";
 import { normalizeSignInCode } from "@/lib/sign-in-code";
 
 function destinationAfterSignIn() {
@@ -33,6 +34,7 @@ function SignInForm() {
   // Confirms that "Send a new code" sent one.
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   // Holds the captcha checkbox, right above whichever send button is showing.
   const captchaSlot = useRef<HTMLDivElement>(null);
   // After a 429 the send buttons wait out the limit with a live countdown.
@@ -107,6 +109,8 @@ function SignInForm() {
       }
       if (sent) setNotice(`We sent a new code to ${email}.`);
       setSent(true);
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
     } finally {
       setSending(false);
     }
@@ -114,24 +118,36 @@ function SignInForm() {
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (verifying) return;
     setError(null);
     setNotice(null);
-    const response = await fetch("/api/auth/sign-in/email-otp", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, otp, name: email.split("@")[0] }),
-    });
-    if (response.status === 429) {
-      const body = await response.json().catch(() => null);
-      setError(tooManyAttemptsMessage(retryAfterSeconds(response, body)));
-      return;
+    setVerifying(true);
+    try {
+      const response = await fetch("/api/auth/sign-in/email-otp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, otp, name: email.split("@")[0] }),
+      });
+      if (response.status === 429) {
+        const body = await response.json().catch(() => null);
+        setError(tooManyAttemptsMessage(retryAfterSeconds(response, body)));
+        return;
+      }
+      if (!response.ok) {
+        setError(
+          response.status >= 500
+            ? "Unable to sign in right now. Please try again."
+            : "That code is invalid or expired.",
+        );
+        return;
+      }
+      // Replace, not push: Back after signing in should not land on this form.
+      window.location.replace(destinationAfterSignIn());
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
+    } finally {
+      setVerifying(false);
     }
-    if (!response.ok) {
-      setError("That code is invalid or expired.");
-      return;
-    }
-    // Replace, not push: Back after signing in should not land on this form.
-    window.location.replace(destinationAfterSignIn());
   }
 
   return (
@@ -190,7 +206,9 @@ function SignInForm() {
                 required
               />
             </label>
-            <Button type="submit">Sign in</Button>
+            <Button type="submit" disabled={verifying}>
+              Sign in
+            </Button>
             <div className="flex flex-col">
               <div ref={captchaSlot} />
               <Button

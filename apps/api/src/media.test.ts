@@ -1020,6 +1020,51 @@ describe.serial("media library", () => {
     await runtime.close();
   });
 
+  it("keeps a file in the library when it can't be deleted", async () => {
+    let down = true;
+    const mediaLit = new (class extends MemoryMediaLitClient {
+      override async deleteAsset() {
+        if (down) throw new Error("medialit_request_failed_503");
+      }
+      override async getAsset(input: { schoolId: string; mediaLitId: string }) {
+        return schoolAsset(input.mediaLitId, input.schoolId);
+      }
+    })();
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, mediaLit });
+    const world = await seedWorld(runtime, clock);
+    const now = clock.now();
+    await runtime.db.insert(schema.media).values({
+      id: crypto.randomUUID(),
+      publicId: "med_stays",
+      schoolId: world.schoolA.id,
+      mediaLitId: "ml_stays",
+      canonicalUrl: "https://cdn.example.com/stays",
+      fileName: "stays",
+      mimeType: "image/png",
+      byteSize: 10,
+      kind: "image",
+      accessPolicy: "public",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const remove = () =>
+      dispatch(runtime, {
+        method: "DELETE",
+        path: "/v1/media/med_stays",
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+      });
+    expect((await remove()).status).toBe(500);
+    expect((await runtime.db.select().from(schema.media))[0]?.status).toBe("active");
+    down = false;
+    expect((await remove()).status).toBeLessThan(300);
+    expect(await runtime.db.select().from(schema.media)).toEqual([]);
+    await runtime.close();
+  });
+
   it("deletes media only a deleted product used", async () => {
     const deletedAssets: string[] = [];
     const mediaLit = new (class extends MemoryMediaLitClient {
