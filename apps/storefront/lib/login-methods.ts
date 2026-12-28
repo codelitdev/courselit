@@ -32,6 +32,7 @@ export type AuthText = {
   sendCodeFailed: string;
   invalidCode: string;
   accountDeactivated: string;
+  signInMethodDisabled: string;
   saveNameFailed: string;
 };
 
@@ -57,6 +58,7 @@ export const ENGLISH_AUTH_TEXT: AuthText = {
   invalidCode: "Invalid or expired code. Check it, or ask for a new one.",
   accountDeactivated:
     "Your account at this school is deactivated. Please contact the school.",
+  signInMethodDisabled: "This sign-in method isn't available here.",
   saveNameFailed: "Unable to save your name.",
 };
 
@@ -95,12 +97,20 @@ export function resolveLoginOptions(
   };
 }
 
-/** The message for the `?error=` value a failed provider start redirects with. */
+/** The message for the `?error=` value a failed provider sign-in redirects with,
+ * and for the `?reason=` beside it when the school refused the learner. */
 export function loginErrorFromQuery(
   value: string | null,
   text: AuthText = ENGLISH_AUTH_TEXT,
+  reason: string | null = null,
 ): string | null {
-  if (value === "google") return text.googleFailed;
+  if (value === "google") {
+    if (reason === "account_deactivated") return text.accountDeactivated;
+    if (reason === "sso_required") return text.ssoRequired;
+    if (reason === "sso_unavailable") return text.ssoUnavailable;
+    if (reason === "sign_in_method_disabled") return text.signInMethodDisabled;
+    return text.googleFailed;
+  }
   if (value === "sso") return text.ssoFailed;
   return null;
 }

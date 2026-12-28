@@ -144,7 +144,11 @@ export function registerLearnerGoogleRoutes(app: Express, deps: DispatchDeps) {
         copySetCookies(signedOut, res);
       }
       if (finished?.ok) return res.redirect(302, finished.value.redirectUrl);
-      const failure = await learnerGoogleFailureUrl(deps.db, token);
+      const failure = await learnerGoogleFailureUrl(
+        deps.db,
+        token,
+        finished?.error.safeDetails?.reason,
+      );
       return failure ? res.redirect(302, failure) : sendExpired(res);
     } catch (error) {
       next(error);

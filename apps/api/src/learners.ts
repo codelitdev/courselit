@@ -618,6 +618,8 @@ export function toLearnerDto(
   };
 }
 
+/** Who the session cookie belongs to. A failed lookup throws: calling it "no
+ * session" would sign a learner out over a brief database problem. */
 export async function authenticateLearner(
   db: AppDb,
   headers: Record<string, string | string[] | undefined>,
@@ -632,74 +634,70 @@ export async function authenticateLearner(
   if (!token) return { kind: "absent" };
   const digest = digestToken(token);
   const now = clock.now();
-  try {
-    const rows = await db
-      .select({
-        session: schema.schoolSessions,
-        account: schema.schoolAccounts,
-        school: schema.schools,
-        ssoStatus: schema.schoolSsoConnections.status,
-      })
-      .from(schema.schoolSessions)
-      .innerJoin(
-        schema.schoolAccounts,
-        eq(schema.schoolAccounts.id, schema.schoolSessions.schoolAccountId),
-      )
-      .innerJoin(schema.schools, eq(schema.schools.id, schema.schoolSessions.schoolId))
-      .leftJoin(
-        schema.schoolSsoConnections,
-        eq(schema.schoolSsoConnections.id, schema.schoolSessions.ssoConnectionId),
-      )
-      .where(eq(schema.schoolSessions.tokenDigest, digest))
-      .limit(1);
-    const row = rows[0];
-    if (!row || row.session.expiresAt.getTime() <= now.getTime()) {
-      return { kind: "rejected", error: createPlatformError("unauthenticated") };
-    }
-    if (row.account.status !== "active") {
-      return { kind: "rejected", error: createPlatformError("unauthenticated") };
-    }
-    if (row.session.authenticationMethod === "sso") {
-      // An sso session lives only while its connection is active; this is
-      // read in the same query, so disabling a connection (or losing the plan,
-      // which suspends it) takes effect at once.
-      if (!row.session.ssoConnectionId || row.ssoStatus !== "active") {
-        return { kind: "rejected", error: createPlatformError("unauthenticated") };
-      }
-      // Team members sign in to the website with email or Google. An account
-      // that joined the team after signing in with sso loses the session.
-      const [team] = await db
-        .select({ id: schema.memberships.id })
-        .from(schema.memberships)
-        .where(eq(schema.memberships.schoolAccountId, row.account.id))
-        .limit(1);
-      if (team) {
-        return { kind: "rejected", error: createPlatformError("unauthenticated") };
-      }
-    } else {
-      const policy = await sessionMethodAllowed(db, {
-        school: row.school,
-        email: row.account.email,
-        method: row.session.authenticationMethod,
-      });
-      if (!policy.allowed) {
-        return { kind: "rejected", error: createPlatformError("unauthenticated") };
-      }
-    }
-    return {
-      kind: "authenticated",
-      value: {
-        schoolAccount: row.account,
-        learner: Object.assign({}, row.account, { name: row.account.displayName }),
-        school: row.school,
-        sessionId: row.session.id,
-        userId: row.session.userId,
-        authenticationMethod: row.session.authenticationMethod,
-      },
-    };
-  } catch {
-    return { kind: "absent" };
+  const rows = await db
+    .select({
+      session: schema.schoolSessions,
+      account: schema.schoolAccounts,
+      school: schema.schools,
+      ssoStatus: schema.schoolSsoConnections.status,
+    })
+    .from(schema.schoolSessions)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.schoolSessions.schoolAccountId),
+    )
+    .innerJoin(schema.schools, eq(schema.schools.id, schema.schoolSessions.schoolId))
+    .leftJoin(
+      schema.schoolSsoConnections,
+      eq(schema.schoolSsoConnections.id, schema.schoolSessions.ssoConnectionId),
+    )
+    .where(eq(schema.schoolSessions.tokenDigest, digest))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.session.expiresAt.getTime() <= now.getTime()) {
+    return { kind: "rejected", error: createPlatformError("unauthenticated") };
   }
+  if (row.account.status !== "active") {
+    return { kind: "rejected", error: createPlatformError("unauthenticated") };
+  }
+  if (row.session.authenticationMethod === "sso") {
+    // An sso session lives only while its connection is active; this is
+    // read in the same query, so disabling a connection (or losing the plan,
+    // which suspends it) takes effect at once.
+    if (!row.session.ssoConnectionId || row.ssoStatus !== "active") {
+      return { kind: "rejected", error: createPlatformError("unauthenticated") };
+    }
+    // Team members sign in to the website with email or Google. An account
+    // that joined the team after signing in with sso loses the session.
+    const [team] = await db
+      .select({ id: schema.memberships.id })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.schoolAccountId, row.account.id))
+      .limit(1);
+    if (team) {
+      return { kind: "rejected", error: createPlatformError("unauthenticated") };
+    }
+  } else {
+    const policy = await sessionMethodAllowed(db, {
+      school: row.school,
+      email: row.account.email,
+      method: row.session.authenticationMethod,
+    });
+    if (!policy.allowed) {
+      return { kind: "rejected", error: createPlatformError("unauthenticated") };
+    }
+  }
+  return {
+    kind: "authenticated",
+    value: {
+      schoolAccount: row.account,
+      learner: Object.assign({}, row.account, { name: row.account.displayName }),
+      school: row.school,
+      sessionId: row.session.id,
+      userId: row.session.userId,
+      authenticationMethod: row.session.authenticationMethod,
+    },
+  };
 }
 
 export function assertLearnerSchool(

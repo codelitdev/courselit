@@ -1,17 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createExpressApp } from "./express-app.js";
 import {
   finishLearnerGoogleSignIn,
+  learnerGoogleFailureUrl,
   requestLearnerEmailCode,
   startLearnerGoogleSignIn,
   verifyLearnerEmailCode,
 } from "./learner-sign-in.js";
-import { learnerNameIsPlaceholder } from "./learners.js";
+import { authenticateLearner, digestToken, learnerNameIsPlaceholder } from "./learners.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 
@@ -784,5 +786,56 @@ describe("learnerNameIsPlaceholder", () => {
 
   it("is false once the learner has a name of their own", () => {
     expect(learnerNameIsPlaceholder("Ada Lovelace", "ada@example.com")).toBe(false);
+  });
+});
+
+describe("learner session lookup", () => {
+  it("reports a database failure instead of calling the learner signed out", async () => {
+    const failing = {
+      select() {
+        throw new Error("database unavailable");
+      },
+    } as unknown as Parameters<typeof authenticateLearner>[0];
+    const clock = freezeRuntimeClock(new Date("2026-03-03T00:00:00.000Z"));
+    await expect(
+      authenticateLearner(failing, { cookie: "courselit.learner.session=token" }, clock),
+    ).rejects.toThrow("database unavailable");
+    expect(await authenticateLearner(failing, {}, clock)).toEqual({ kind: "absent" });
+  });
+});
+
+describe("learner Google sign-in failures", () => {
+  it("names the refusal on the school's login page, and only a known one", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-03T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      await runtime.db.insert(schema.schoolLoginRequests).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        requestDigest: digestToken("request"),
+        returnOrigin: "http://school-a.localhost:3001",
+        nextPath: "/dashboard",
+        nonceDigest: "digest",
+        createdAt: clock.now(),
+        expiresAt: clock.now(),
+      });
+      const reasonFor = async (reason?: string) =>
+        new URL(
+          (await learnerGoogleFailureUrl(runtime.db, "request", reason))!,
+        ).searchParams.get("reason");
+      for (const reason of [
+        "account_deactivated",
+        "sso_required",
+        "sso_unavailable",
+        "sign_in_method_disabled",
+      ]) {
+        expect(await reasonFor(reason)).toBe(reason);
+      }
+      expect(await reasonFor("sign_in_request_expired")).toBeNull();
+      expect(await reasonFor()).toBeNull();
+    } finally {
+      await runtime.close();
+    }
   });
 });

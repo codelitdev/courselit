@@ -442,10 +442,22 @@ export async function finishLearnerGoogleSignIn(
   return { ok: true, value: { redirectUrl: url.toString() } };
 }
 
-/** Where to send the browser when a Google sign-in fails or is cancelled. */
+/** Refusals the school's login page has a message for. */
+const SHOWN_GOOGLE_REFUSALS: readonly unknown[] = [
+  "account_deactivated",
+  "sso_required",
+  "sso_unavailable",
+  "sign_in_method_disabled",
+];
+
+/**
+ * Where to send the browser when a Google sign-in fails or is cancelled.
+ * `reason` is why the school refused it, when it did.
+ */
 export async function learnerGoogleFailureUrl(
   db: AppDb,
   token: string,
+  reason?: unknown,
 ): Promise<string | null> {
   // Used or expired requests still name the school to send the learner back to.
   const [request] = await db
@@ -456,6 +468,9 @@ export async function learnerGoogleFailureUrl(
   if (!request) return null;
   const url = new URL("/login", request.returnOrigin);
   url.searchParams.set("error", "google");
+  if (SHOWN_GOOGLE_REFUSALS.includes(reason)) {
+    url.searchParams.set("reason", String(reason));
+  }
   if (request.nextPath !== "/dashboard") url.searchParams.set("next", request.nextPath);
   return url.toString();
 }
