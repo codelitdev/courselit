@@ -14,6 +14,16 @@ describe("emailBodyProblem", () => {
     expect(emailBodyProblem(blank)).toBe("body_placeholder");
   });
 
+  it("doesn't count footer, separator and spacer blocks as content", () => {
+    const layout = ["separator", "spacer", "footer"].map((blockType) => ({ blockType, settings: {} }));
+    const starter = text("# Start writing here\n\nAdd your message, links, and call to action.");
+    for (const block of layout) {
+      expect(emailBodyProblem(body(starter, block))).toBe("body_placeholder");
+    }
+    expect(emailBodyProblem(body(...layout))).toBe("body_empty");
+    expect(emailBodyProblem(body(text("We launched."), ...layout))).toBeNull();
+  });
+
   it("flags only the starter's lines, whatever their heading level, case or spacing", () => {
     expect(
       emailBodyProblem(
@@ -49,7 +59,7 @@ describe("emailBodyProblem", () => {
   });
 
   it("accepts non-text blocks as content", () => {
-    expect(emailBodyProblem(body({ blockType: "image", settings: {} }, footer))).toBeNull();
+    expect(emailBodyProblem(body({ blockType: "image", settings: { src: "https://cdn.example/a.png" } }, footer))).toBeNull();
   });
 
   it("flags a body with no blocks, no body, or only the footer", () => {
@@ -112,7 +122,7 @@ describe("starter template text and links", () => {
   });
 
   it("refuses a button that goes nowhere", () => {
-    for (const url of ["#", "", "  ", undefined]) {
+    for (const url of ["#", "", "  ", undefined, "https://", "http://"]) {
       expect(emailBodyProblem(body(text("We launched"), link(url), footer))).toBe("button_link_missing");
     }
     expect(emailBodyProblem(body(text("We launched"), link("https://example.com"), footer))).toBeNull();
@@ -120,5 +130,61 @@ describe("starter template text and links", () => {
 
   it("allows starter lines that are real copy", () => {
     expect(emailBodyProblem(body(text("# Welcome aboard"), footer))).toBeNull();
+  });
+});
+
+describe("blocks as the editor adds them", () => {
+  const written = text("We launched");
+
+  it("refuses sample text in columns, tagged sections and HTML, even next to real words", () => {
+    const left = "**Left column**\n\nA short note.";
+    for (const block of [
+      { blockType: "columns", settings: { left, right: "**Right column**\n\nAnother note." } },
+      { blockType: "columns", settings: { left: "Our story", right: "**Right column**\n\nAnother note." } },
+      {
+        blockType: "conditional",
+        settings: { content: "Thanks for being a customer. Here is **20% off** your next order." },
+      },
+      { blockType: "html", settings: { code: '<p style="text-align:center">Your HTML here</p>' } },
+    ]) {
+      expect(emailBodyProblem(body(written, block, footer))).toBe("template_text");
+    }
+  });
+
+  it("refuses an image that was never chosen", () => {
+    for (const settings of [{}, { src: "" }, undefined]) {
+      expect(emailBodyProblem(body(written, { blockType: "image", settings }))).toBe("image_missing");
+    }
+  });
+
+  it("accepts the same blocks once they're filled in", () => {
+    for (const block of [
+      { blockType: "columns", settings: { left: "Our story", right: "Your seat" } },
+      { blockType: "conditional", settings: { content: "Thanks for buying the course." } },
+      { blockType: "html", settings: { code: "<p>Hello</p>" } },
+      { blockType: "social", settings: { links: [{ network: "x", url: "https://x.com/me" }] } },
+    ]) {
+      expect(emailBodyProblem(body(block, footer))).toBeNull();
+    }
+  });
+
+  it("doesn't count blocks that send nothing as content", () => {
+    for (const block of [
+      { blockType: "social", settings: { links: [{ network: "website", url: "" }] } },
+      { blockType: "columns", settings: { left: "", right: " " } },
+      { blockType: "html", settings: { code: "" } },
+    ]) {
+      expect(emailBodyProblem(body(block, footer))).toBe("body_empty");
+      expect(emailBodyProblem(body(written, block, footer))).toBeNull();
+    }
+  });
+
+  it("refuses a text link that goes nowhere, but not the unsubscribe link", () => {
+    for (const url of ["", "#", "https://"]) {
+      expect(emailBodyProblem(body(text(`Read [the post](${url}).`)))).toBe("button_link_missing");
+    }
+    expect(emailBodyProblem(body(text("Read [the post](https://example.com).")))).toBeNull();
+    expect(emailBodyProblem(body(text("Read [your page]({{ page_url }}).")))).toBeNull();
+    expect(emailBodyProblem(body(written, text("[Unsubscribe]()")))).toBeNull();
   });
 });

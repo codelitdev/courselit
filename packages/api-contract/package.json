@@ -48,6 +48,10 @@
       "types": "./src/school-name.ts",
       "import": "./src/school-name.ts"
     },
+    "./email-readiness": {
+      "types": "./src/email-readiness.ts",
+      "import": "./src/email-readiness.ts"
+    },
     "./slugs": {
       "types": "./src/slugs.ts",
       "import": "./src/slugs.ts"

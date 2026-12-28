@@ -89,7 +89,7 @@ Click **Activate** to start the sequence. Click **Pause** to stop it. While it i
 Before a sequence can start:
 
 - At least one email must be published. If none is, clicking **Activate** tells you so.
-- Every published email needs a subject and a body that is not empty or still sample text, and its buttons and links need an address. Until then **Activate** is disabled, with the reason shown.
+- Every published email needs a subject and a body that is not empty or still sample text, its images need to be chosen, and its buttons and links need an address. Until then **Activate** is disabled, with the reason shown.
 - You must have added your [mailing address](/docs/marketing/marketing-settings). If it is missing, clicking **Activate** opens a dialog that sends you to **Open mail settings**.
 
 ## Watch the results

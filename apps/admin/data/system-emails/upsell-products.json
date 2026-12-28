@@ -182,15 +182,15 @@
                 }
             },
             {
-                "blockType": "text",
+                "blockType": "footer",
                 "settings": {
-                    "content": "{{address}}\n\n[Unsubscribe]({{unsubscribe_link}})",
-                    "alignment": "center",
-                    "fontFamily": "Helvetica, sans-serif",
                     "fontSize": "12px",
-                    "foregroundColor": "#64748b",
+                    "paddingX": "24px",
+                    "alignment": "center",
                     "paddingTop": "0px",
-                    "paddingBottom": "0px"
+                    "paddingBottom": "0px",
+                    "backgroundColor": "transparent",
+                    "foregroundColor": "#64748b"
                 }
             }
         ]

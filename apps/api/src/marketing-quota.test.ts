@@ -6,6 +6,7 @@ import * as schema from "./db/schema/index.js";
 import { marketingQuotaFor, syncMarketingQuota } from "./marketing-quota.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { syncAllMarketingQuotas } from "./sso-jobs.js";
 import { provisionSendLitTeam, updateSendLitTeamQuota } from "./sendlit-client.js";
 import { planLimits } from "./plan-limits-config.js";
 
@@ -184,6 +185,18 @@ function capture() {
   }) as typeof fetch;
   return { bodies, fetcher };
 }
+
+describe("syncAllMarketingQuotas", () => {
+  it("pauses between schools, so SendLit's request limit doesn't refuse the later ones", async () => {
+    const { deps, runtime } = await setup();
+    let pauses = 0;
+    await syncAllMarketingQuotas(runtime.db, deps.billing, deps.clock, "cloud", undefined, async () => {
+      pauses += 1;
+    });
+    // Two schools with a ready team: one pause, between them.
+    expect(pauses).toBe(1);
+  });
+});
 
 describe("SendLit quota contract", () => {
   it("provisions with a quota SendLit accepts and understands", async () => {
