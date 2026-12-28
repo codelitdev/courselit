@@ -13,7 +13,7 @@ import {
   isTrialing,
   subscriptionTrialFields,
 } from "./learner-trials.js";
-import { getPaymentProvider, type PaymentProvider } from "./payments.js";
+import { getPurchasePaymentProvider, type PaymentProvider } from "./payments.js";
 import { notifyPlanChangeCancelFailed } from "./purchase-notifications.js";
 import { reportError } from "./telemetry.js";
 import type { AppDb } from "./types.js";
@@ -60,6 +60,47 @@ export async function activeCommunitySubscriptions(
   return rows.map((row) => row.subscription);
 }
 
+type CancelSubscription = NonNullable<PaymentProvider["cancelSubscription"]>;
+
+/**
+ * How to cancel each subscription, by its id: at the provider that charges it,
+ * which isn't the school's current one once the school has switched. Null when
+ * one can't be cancelled, so nothing is cancelled halfway.
+ */
+async function subscriptionCancellers(
+  db: AppDb,
+  schoolId: string,
+  subscriptions: ActiveCommunitySubscription[],
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Map<string, CancelSubscription> | null> {
+  const cancellers = new Map<string, CancelSubscription>();
+  if (subscriptions.length === 0) return cancellers;
+  const checkouts = await db
+    .select({
+      id: schema.communityCheckoutAttempts.id,
+      provider: schema.communityCheckoutAttempts.provider,
+    })
+    .from(schema.communityCheckoutAttempts)
+    .where(
+      inArray(
+        schema.communityCheckoutAttempts.id,
+        subscriptions.map((subscription) => subscription.checkoutId),
+      ),
+    );
+  const providerOf = new Map(checkouts.map((row) => [row.id, row.provider]));
+  for (const subscription of subscriptions) {
+    const provider = await getPurchasePaymentProvider(
+      db,
+      schoolId,
+      providerOf.get(subscription.checkoutId) ?? null,
+      paymentProviderOverride,
+    );
+    if (!provider?.cancelSubscription) return null;
+    cancellers.set(subscription.id, provider.cancelSubscription.bind(provider));
+  }
+  return cancellers;
+}
+
 /**
  * Stops billing at the payment provider before access is removed. A failure
  * aborts the caller, so a member is never removed while still being charged.
@@ -77,15 +118,16 @@ export async function cancelCommunitySubscriptionsAtProvider(
       safeDetails: { reason: "provider_unavailable" },
     }),
   };
-  const paymentProvider = await getPaymentProvider(
+  const cancelBy = await subscriptionCancellers(
     db,
     schoolId,
+    subscriptions,
     paymentProviderOverride,
   );
-  if (!paymentProvider?.cancelSubscription) return providerUnavailable;
+  if (!cancelBy) return providerUnavailable;
   try {
     for (const subscription of subscriptions) {
-      await paymentProvider.cancelSubscription(subscription.providerSubscriptionId);
+      await cancelBy.get(subscription.id)!(subscription.providerSubscriptionId);
     }
   } catch {
     return providerUnavailable;
@@ -119,12 +161,13 @@ export async function scheduleCommunitySubscriptionsCancellation(
       safeDetails: { reason: "provider_unavailable" },
     }),
   };
-  const paymentProvider = await getPaymentProvider(
+  const cancelBy = await subscriptionCancellers(
     db,
     schoolId,
+    subscriptions,
     paymentProviderOverride,
   );
-  if (!paymentProvider?.cancelSubscription) return providerUnavailable;
+  if (!cancelBy) return providerUnavailable;
   let accessEndsAt: Date | null = null;
   for (const subscription of subscriptions) {
     const trialing = isTrialing(subscription, clock.now());
@@ -139,7 +182,7 @@ export async function scheduleCommunitySubscriptionsCancellation(
     }
     let endsAt: Date | null = null;
     try {
-      const result = await paymentProvider.cancelSubscription(
+      const result = await cancelBy.get(subscription.id)!(
         subscription.providerSubscriptionId,
         { atPeriodEnd: true },
       );
@@ -526,14 +569,14 @@ export async function refundCommunityPaymentsAtProvider(
       safeDetails: { reason: "refund_failed" },
     }),
   };
-  const paymentProvider = await getPaymentProvider(
-    db,
-    input.schoolId,
-    paymentProviderOverride,
-  );
-  if (!paymentProvider?.refundPayment) return refundFailed;
   for (const { payment, checkout } of payments) {
-    if (checkout.provider !== paymentProvider.name) return refundFailed;
+    const paymentProvider = await getPurchasePaymentProvider(
+      db,
+      input.schoolId,
+      checkout.provider,
+      paymentProviderOverride,
+    );
+    if (!paymentProvider?.refundPayment) return refundFailed;
     try {
       await paymentProvider.refundPayment({
         providerPaymentId: payment.providerPaymentId,
@@ -565,7 +608,7 @@ export async function refundCommunityPaymentsAtProvider(
       // The whole payment went back, so the add-on bought with it goes too.
       await revokeAddOn(
         tx as unknown as AppDb,
-        { checkout: "community", attemptId: checkout.id, attemptPublicId: checkout.publicId },
+        { checkout: "community", attempt: checkout },
         "expired",
         clock,
       );
@@ -720,14 +763,15 @@ export async function cancelSupersededCommunitySubscriptions(
     );
   const result = { cancelled: 0, failed: 0 };
   if (rows.length === 0) return result;
-  const paymentProvider = await getPaymentProvider(
-    db,
-    input.schoolId,
-    paymentProviderOverride,
-  );
   for (const { subscription, provider } of rows) {
+    const paymentProvider = await getPurchasePaymentProvider(
+      db,
+      input.schoolId,
+      provider,
+      paymentProviderOverride,
+    );
     let failure: unknown = null;
-    if (!paymentProvider?.cancelSubscription || paymentProvider.name !== provider) {
+    if (!paymentProvider?.cancelSubscription) {
       failure = new Error("provider_unavailable");
     } else {
       try {

@@ -11,6 +11,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { ensureLiveLesson } from "./test-live-lesson.js";
+import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
 const NOW = new Date("2026-03-05T00:00:00.000Z");
 const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
@@ -51,9 +52,13 @@ function realProvider(name: ProviderName): PaymentProvider {
 type ProviderCall = { method: string; url: string; body: string };
 let calls: ProviderCall[] = [];
 let failSubscriptionCalls = false;
+/** What the provider answers for a subscription, instead of an active one. */
+let subscriptionStatus: string | null = null;
 let refuseCheckouts = false;
 /** Subscriptions the provider has ended; it reports the others as active. */
 const endedSubscriptions = new Set<string>();
+/** What Stripe last said about each subscription in an event; asking it says the same. */
+const reportedStatuses = new Map<string, string>();
 const originalFetch = globalThis.fetch;
 
 function providerResponse(method: string, url: string): unknown {
@@ -91,7 +96,10 @@ function providerResponse(method: string, url: string): unknown {
     return {
       id,
       object: "subscription",
-      status: method === "DELETE" || endedSubscriptions.has(id) ? "canceled" : "active",
+      status:
+        method === "DELETE" || endedSubscriptions.has(id)
+          ? "canceled"
+          : (subscriptionStatus ?? reportedStatuses.get(id) ?? "active"),
     };
   }
   if (url === "https://api.razorpay.com/v1/orders") return { id: `order_rzp_${n}` };
@@ -110,8 +118,10 @@ function providerResponse(method: string, url: string): unknown {
 }
 
 beforeEach(() => {
+  reportedStatuses.clear();
   calls = [];
   failSubscriptionCalls = false;
+  subscriptionStatus = null;
   refuseCheckouts = false;
   endedSubscriptions.clear();
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -535,6 +545,7 @@ function stripeSubscription(
   status: string,
   extra: Record<string, unknown> = {},
 ) {
+  reportedStatuses.set(id, status);
   return {
     id,
     object: "subscription",
@@ -2415,6 +2426,596 @@ describe.serial("contact deletion", () => {
     ]);
     state = await productState(env, sale.productId);
     expect(state.subscription?.status).toBe("cancelled");
+    await env.runtime.close();
+  });
+});
+
+describe.serial("a learner billed twice, or for something they lost", () => {
+  const post = (
+    env: Env,
+    path: string,
+    headers: Record<string, string>,
+    body: unknown = {},
+  ) => dispatch(env.runtime, { method: "POST", path, headers, body });
+
+  const buyAgain = (
+    env: Env,
+    sale: { planId: string; learner: { headers: Record<string, string> } },
+    key: string,
+  ) =>
+    post(
+      env,
+      "/v1/learner/checkout",
+      { ...sale.learner.headers, "idempotency-key": key },
+      { planId: sale.planId, returnUrl: "http://localhost:3000/checkout/complete" },
+    );
+
+  type Join = Awaited<ReturnType<typeof joinCommunity>>;
+  const joinAgain = (env: Env, join: Join, key: string) =>
+    post(
+      env,
+      `/v1/learner/communities/${join.communityId}/checkout`,
+      { ...join.learner.headers, "idempotency-key": key },
+      {
+        planId: join.metadata.courselit_community_plan_id,
+        returnUrl: "http://localhost:3000/community/checkout/complete",
+      },
+    );
+  const leave = (env: Env, join: Join) =>
+    post(
+      env,
+      `/v1/learner/communities/${join.communityId}/leave`,
+      join.learner.headers,
+    );
+
+  /** Pays a checkout: payment intent `pi_<n>`, and `sub_<n>` when recurring. */
+  async function pay(
+    env: Env,
+    metadata: Record<string, string>,
+    kind: PlanKind,
+    n: string,
+    amount: number = AMOUNTS[kind],
+  ) {
+    const recurring =
+      kind === "one_time" ? null : { subscription: `sub_${n}`, invoice: `in_${n}` };
+    expectProcessed(
+      await env.deliver(
+        stripeEvent("checkout.session.completed", {
+          ...stripeSession(metadata, amount, recurring, `pi_${n}`),
+          id: `cs_${n}`,
+        }),
+      ),
+    );
+  }
+
+  const refund = (env: Env, n: string, amount: number, metadata = {}) =>
+    env.deliver(
+      stripeEvent("charge.refunded", {
+        ...stripeCharge({ paymentIntent: `pi_${n}`, invoice: null, amount }),
+        metadata,
+      }),
+    );
+
+  const reportSubscription = (
+    env: Env,
+    metadata: Record<string, string>,
+    n: string,
+    status: string,
+  ) =>
+    env.deliver(
+      stripeEvent(
+        status === "canceled"
+          ? "customer.subscription.deleted"
+          : "customer.subscription.updated",
+        stripeSubscription(metadata, `sub_${n}`, status),
+      ),
+    );
+
+  const cancelled = () =>
+    subscriptionCancelCalls().map((call) => `${call.method} ${call.url.split("/").pop()}`);
+
+  const communitySubs = async (env: Env) =>
+    Object.fromEntries(
+      (await env.runtime.db.select().from(schema.communitySubscriptions)).map((row) => [
+        row.providerSubscriptionId,
+        row.status,
+      ]),
+    );
+
+  async function purchases(env: Env, headers: Record<string, string>) {
+    const response = await dispatch(env.runtime, {
+      method: "GET",
+      path: "/v1/learner/purchases",
+      headers,
+    });
+    return (
+      response.body as {
+        items: Array<{ status: string; subscription: { status: string } | null }>;
+      }
+    ).items;
+  }
+
+  it("refuses a second community subscription beside one being retried", async () => {
+    const env = await setup("stripe");
+    const join = await joinCommunity(env, "subscription");
+    await pay(env, join.metadata, "subscription", "A");
+    expectProcessed(await reportSubscription(env, join.metadata, "A", "past_due"));
+    expect((await communityState(env, join)).membership?.status).toBe("payment_failed");
+
+    expect(await joinAgain(env, join, "again")).toMatchObject({
+      status: 409,
+      body: { details: { reason: "subscription_past_due" } },
+    });
+    // Where the learner can stop it.
+    expect((await purchases(env, join.learner.headers))[0]?.subscription).toEqual({
+      status: "past_due",
+      accessUntil: null,
+    } as never);
+
+    // Provider down: they are told, and nothing is recorded as cancelled.
+    failSubscriptionCalls = true;
+    expect(await leave(env, join)).toMatchObject({
+      status: 409,
+      body: { details: { reason: "provider_unavailable" } },
+    });
+    failSubscriptionCalls = false;
+    calls = [];
+    expect(await leave(env, join)).toMatchObject({
+      status: 200,
+      body: { left: true, accessEndsAt: null },
+    });
+    // At once: Stripe would keep retrying a subscription cancelled at its end.
+    expect(cancelled()).toEqual(["DELETE sub_A"]);
+    expect(await communitySubs(env)).toEqual({ sub_A: "cancelled" });
+    expect((await communityState(env, join)).membership?.status).toBe("expired");
+    expectProcessed(await reportSubscription(env, join.metadata, "A", "canceled"));
+
+    expect((await joinAgain(env, join, "after-leaving")).status).toBe(201);
+    await pay(env, checkoutMetadata(env), "subscription", "B");
+    expect(await communitySubs(env)).toEqual({ sub_A: "cancelled", sub_B: "active" });
+    expect((await communityState(env, join)).membership?.status).toBe("active");
+    await env.runtime.close();
+  });
+
+  it("lets a community installment member with a failed payment leave", async () => {
+    const env = await setup("stripe");
+    const join = await joinCommunity(env, "installment");
+    await pay(env, join.metadata, "installment", "A");
+    await reportSubscription(env, join.metadata, "A", "past_due");
+    expect((await purchases(env, join.learner.headers))[0]?.subscription?.status).toBe(
+      "past_due",
+    );
+    calls = [];
+    expect((await leave(env, join)).body).toEqual({ left: true, accessEndsAt: null });
+    expect(cancelled()).toEqual(["DELETE sub_A"]);
+    await env.runtime.close();
+  });
+
+  it("ignores a failed renewal reported after it was paid", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await pay(env, sale.metadata, "subscription", "A");
+    const join = await joinCommunity(env, "subscription");
+    await pay(env, join.metadata, "subscription", "B");
+    // Delivered late: Stripe runs both again by now.
+    const late = ["A", "B"].map((n) =>
+      stripeEvent(
+        "customer.subscription.updated",
+        stripeSubscription(n === "A" ? sale.metadata : join.metadata, `sub_${n}`, "past_due"),
+      ),
+    );
+    subscriptionStatus = "active";
+    failSubscriptionCalls = true;
+    // Stripe can't say: the event is retried, not misjudged.
+    for (const event of late) expect((await env.deliver(event)).status).toBe(400);
+    failSubscriptionCalls = false;
+    for (const event of late) {
+      expect(await env.deliver(event)).toMatchObject({ body: { status: "ignored" } });
+    }
+    const product = await productState(env, sale.productId);
+    expect(product.membership?.status).toBe("active");
+    expect(product.subscription?.status).toBe("active");
+    expect((await communityState(env, join)).membership?.status).toBe("active");
+    expect(await communitySubs(env)).toEqual({ sub_B: "active" });
+    await env.runtime.close();
+  });
+
+  it("gives access back when a failed renewal is written off", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await pay(env, sale.metadata, "subscription", "A");
+    await reportSubscription(env, sale.metadata, "A", "past_due");
+    expect((await productState(env, sale.productId)).membership?.status).toBe(
+      "payment_failed",
+    );
+    expectProcessed(await reportSubscription(env, sale.metadata, "A", "active"));
+    const state = await productState(env, sale.productId);
+    expect(state.membership?.status).toBe("active");
+    expect(state.subscription?.status).toBe("active");
+    await env.runtime.close();
+  });
+
+  it("lets a learner cancel a product subscription being retried", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await pay(env, sale.metadata, "subscription", "A");
+    await reportSubscription(env, sale.metadata, "A", "past_due");
+    expect((await purchases(env, sale.learner.headers))[0]?.subscription?.status).toBe(
+      "past_due",
+    );
+    calls = [];
+    const response = await post(
+      env,
+      `/v1/learner/products/${sale.productId}/subscription/cancel`,
+      sale.learner.headers,
+    );
+    expect(response).toMatchObject({ status: 200, body: { status: "cancelled" } });
+    expect(cancelled()).toEqual(["DELETE sub_A"]);
+    const state = await productState(env, sale.productId);
+    expect(state.subscription?.status).toBe("cancelled");
+    expect(state.membership?.status).toBe("expired");
+    const mails = (await env.runtime.db.select().from(schema.integrationOutboxJobs))
+      .map((job) => job.payload as { subject?: string; text?: string })
+      .filter((mail) => /subscription is cancelled/.test(mail.subject ?? ""));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.text).not.toContain("keep access");
+    expect((await buyAgain(env, sale, "after-cancelling")).status).toBe(201);
+    await env.runtime.close();
+  });
+
+  it("cancels at once when staff stop a product subscription being retried", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await pay(env, sale.metadata, "subscription", "A");
+    await reportSubscription(env, sale.metadata, "A", "past_due");
+    calls = [];
+    const response = await post(
+      env,
+      `/v1/products/${sale.productId}/customers/${sale.learner.account.publicId}/subscription/cancel`,
+      env.admin,
+    );
+    expect(response).toMatchObject({ status: 200, body: { status: "cancelled" } });
+    expect(cancelled()).toEqual(["DELETE sub_A"]);
+    await env.runtime.close();
+  });
+
+  for (const kind of ["one_time", "subscription"] as const) {
+    it(`keeps the other purchase when a duplicate ${kind} payment is refunded`, async () => {
+      for (const [refunded, kept] of [
+        ["1", "2"],
+        ["2", "1"],
+      ] as const) {
+        const env = await setup("stripe");
+        const sale = await buyProduct(env, kind);
+        // Both checkouts were open in two tabs, and both get paid.
+        expect((await buyAgain(env, sale, "second-tab")).status).toBe(201);
+        const second = checkoutMetadata(env);
+        await pay(env, sale.metadata, kind, "1");
+        await pay(env, second, kind, "2");
+        calls = [];
+        expectProcessed(await refund(env, refunded, AMOUNTS[kind]));
+
+        const state = await productState(env, sale.productId);
+        const keptCheckout = kept === "1" ? sale.metadata : second;
+        expect(state.membership).toMatchObject({
+          status: "active",
+          sessionId: keptCheckout.courselit_checkout_id!,
+          subscriptionId: kind === "subscription" ? `sub_${kept}` : null,
+        });
+        // Only the refunded subscription stops, and at the provider too.
+        expect(cancelled()).toEqual(
+          kind === "subscription" ? [`DELETE sub_${refunded}`] : [],
+        );
+        if (kind === "subscription") {
+          expect(
+            state.subscriptions.find(
+              (row) => row.providerSubscriptionId === `sub_${kept}`,
+            )?.status,
+          ).toBe("active");
+        }
+        const mails = (await env.runtime.db.select().from(schema.integrationOutboxJobs))
+          .map((job) => JSON.stringify(job.payload))
+          .filter((mail) => mail.includes("no longer have access"));
+        expect(mails).toEqual([]);
+
+        // The last one refunded: nothing is left to give access.
+        expectProcessed(await refund(env, kept, AMOUNTS[kind]));
+        expect((await productState(env, sale.productId)).membership?.status).toBe(
+          "expired",
+        );
+        await env.runtime.close();
+      }
+    });
+  }
+
+  it("retries a refund whose duplicate subscription can't be cancelled", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await buyAgain(env, sale, "second-tab");
+    const second = checkoutMetadata(env);
+    await pay(env, sale.metadata, "subscription", "1");
+    await pay(env, second, "subscription", "2");
+    failSubscriptionCalls = true;
+    const event = stripeEvent(
+      "charge.refunded",
+      stripeCharge({ paymentIntent: "pi_1", invoice: null, amount: 1000 }),
+    );
+    expect((await env.deliver(event)).status).toBe(400);
+    expect(
+      (await productState(env, sale.productId)).payments.map((row) => row.status),
+    ).toEqual(["succeeded", "succeeded"]);
+    failSubscriptionCalls = false;
+    calls = [];
+    expectProcessed(await env.deliver(event));
+    expect(cancelled()).toEqual(["DELETE sub_1"]);
+    await env.runtime.close();
+  });
+
+  it("doesn't bring back a purchase whose access staff had removed", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "one_time");
+    await pay(env, sale.metadata, "one_time", "1");
+    const removed = await post(
+      env,
+      `/v1/products/${sale.productId}/customers/${sale.learner.account.publicId}/remove-access`,
+      env.admin,
+    );
+    expect(removed.status).toBe(200);
+    // The clock stands still, so the first purchase is moved a day back.
+    await env.runtime.db
+      .update(schema.storefrontCheckoutAttempts)
+      .set({ completedAt: new Date(NOW.getTime() - 24 * 60 * 60 * 1000) });
+    expect((await buyAgain(env, sale, "rebuy")).status).toBe(201);
+    await pay(env, checkoutMetadata(env), "one_time", "2");
+    expectProcessed(await refund(env, "2", AMOUNTS.one_time));
+    expect((await productState(env, sale.productId)).membership?.status).toBe("expired");
+    await env.runtime.close();
+  });
+
+  it("keeps a community and its included products when a duplicate is refunded", async () => {
+    const env = await setup("stripe");
+    const included = await buyProduct(env, "one_time", "other@example.com");
+    const join = await joinCommunity(env, "subscription");
+    await env.runtime.db
+      .update(schema.storefrontPlans)
+      .set({ includedProducts: [included.productId] })
+      .where(
+        eq(schema.storefrontPlans.publicId, join.metadata.courselit_community_plan_id!),
+      );
+    expect((await joinAgain(env, join, "second-tab")).status).toBe(201);
+    const second = checkoutMetadata(env);
+    await pay(env, join.metadata, "subscription", "1");
+    await pay(env, second, "subscription", "2");
+    const includedAccess = async () =>
+      (
+        await env.runtime.db
+          .select()
+          .from(schema.learnerMemberships)
+          .where(
+            and(
+              eq(schema.learnerMemberships.schoolAccountId, join.learner.account.id),
+              eq(schema.learnerMemberships.isIncludedInPlan, true),
+            ),
+          )
+      ).map((row) => row.status);
+    expect(await includedAccess()).toEqual(["active"]);
+    calls = [];
+
+    expectProcessed(await refund(env, "2", AMOUNTS.subscription));
+    expect(cancelled()).toEqual(["DELETE sub_2"]);
+    expect(await communitySubs(env)).toEqual({ sub_1: "active", sub_2: "cancelled" });
+    expect((await communityState(env, join)).membership).toMatchObject({
+      status: "active",
+      subscriptionId: "sub_1",
+    });
+    expect(await includedAccess()).toEqual(["active"]);
+
+    expectProcessed(await refund(env, "1", AMOUNTS.subscription));
+    expect(await communitySubs(env)).toEqual({ sub_1: "cancelled", sub_2: "cancelled" });
+    expect((await communityState(env, join)).membership?.status).toBe("expired");
+    expect(await includedAccess()).toEqual(["expired"]);
+    await env.runtime.close();
+  });
+
+  it("cancels a refunded community subscription that no longer owns the membership", async () => {
+    const env = await setup("stripe");
+    const join = await joinCommunity(env, "subscription");
+    await joinAgain(env, join, "second-tab");
+    const second = checkoutMetadata(env);
+    await pay(env, join.metadata, "subscription", "1");
+    await pay(env, second, "subscription", "2");
+    calls = [];
+    expectProcessed(await refund(env, "1", AMOUNTS.subscription));
+    expect(cancelled()).toEqual(["DELETE sub_1"]);
+    expect((await communityState(env, join)).membership).toMatchObject({
+      status: "active",
+      subscriptionId: "sub_2",
+    });
+    await env.runtime.close();
+  });
+
+  it("never reads a provider error, or a retried renewal, as a lapsed subscription", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await pay(env, sale.metadata, "subscription", "P");
+    const join = await joinCommunity(env, "subscription");
+    await pay(env, join.metadata, "subscription", "C");
+    const unchanged = async (key: string) => {
+      expect(await buyAgain(env, sale, `product-${key}`)).toMatchObject({
+        status: 409,
+        body: { details: { reason: "already_member" } },
+      });
+      expect((await joinAgain(env, join, `community-${key}`)).body).toMatchObject({
+        status: "paid",
+      });
+      expect((await productState(env, sale.productId)).membership?.status).toBe("active");
+      expect((await communityState(env, join)).membership?.status).toBe("active");
+    };
+    failSubscriptionCalls = true;
+    await unchanged("outage");
+    failSubscriptionCalls = false;
+    subscriptionStatus = "past_due";
+    await unchanged("retrying");
+
+    // Once Stripe says it is over, they can subscribe again.
+    subscriptionStatus = "canceled";
+    expect((await buyAgain(env, sale, "product-ended")).status).toBe(201);
+    expect((await joinAgain(env, join, "community-ended")).status).toBe(201);
+    await env.runtime.close();
+  });
+
+  it("holds a refund until its payment is recorded, but not for ever", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "one_time");
+    const early = stripeEvent("charge.refunded", {
+      ...stripeCharge({ paymentIntent: "pi_1", invoice: null, amount: 2500 }),
+      metadata: sale.metadata,
+    });
+    expect((await env.deliver(early)).status).toBe(400);
+    await pay(env, sale.metadata, "one_time", "1");
+    // Stripe's retry finds the payment.
+    expectProcessed(await env.deliver(early));
+    const state = await productState(env, sale.productId);
+    expect(state.payments[0]).toMatchObject({
+      status: "refunded",
+      refundedAmountMinor: 2500,
+    });
+    expect(state.membership?.status).toBe("expired");
+
+    const unknown = {
+      ...stripeCharge({ paymentIntent: "pi_unknown", invoice: null, amount: 2500 }),
+      metadata: sale.metadata,
+    };
+    expect(
+      await env.deliver({
+        ...stripeEvent("charge.refunded", unknown),
+        created: NOW_SECONDS - 25 * 60 * 60,
+      }),
+    ).toMatchObject({ status: 200, body: { status: "ignored" } });
+    // The school's, but not for one of our checkouts.
+    expect(
+      await env.deliver(
+        stripeEvent("charge.refunded", {
+          ...unknown,
+          metadata: { courselit_school_id: env.world.schoolA.publicId },
+        }),
+      ),
+    ).toMatchObject({ status: 200, body: { status: "ignored" } });
+    await env.runtime.close();
+  });
+
+  it("holds an early Razorpay refund, which names only the order", async () => {
+    const env = await setup("razorpay");
+    const sale = await buyProduct(env, "one_time");
+    const early = await env.deliver({
+      entity: "event",
+      event: "refund.processed",
+      created_at: NOW_SECONDS,
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_early",
+            order_id: sale.razorpayId,
+            amount: 2500,
+            amount_refunded: 2500,
+            refund_status: "full",
+            currency: "USD",
+          },
+        },
+        refund: { entity: { id: "rfnd_early", payment_id: "pay_early", amount: 2500 } },
+      },
+    });
+    expect(early.status).toBe(400);
+    await env.runtime.close();
+  });
+
+  describe("after the school switches provider or resets its settings", () => {
+    /** The settings the school keeps, with `provider` selected (null: reset). */
+    async function select(env: Env, provider: ProviderName | null) {
+      // Use the school's own settings, not the provider the test injected.
+      (env.runtime as { paymentProvider?: PaymentProvider }).paymentProvider = undefined;
+      await env.runtime.db
+        .update(schema.schools)
+        .set({
+          paymentSettingsEncrypted: encryptIntegrationSecret(
+            JSON.stringify({
+              ...(provider ? { provider } : {}),
+              stripe: {
+                secretKey: "sk_test_courselit",
+                webhookSecret: STRIPE_WEBHOOK_SECRET,
+              },
+              razorpay: {
+                keyId: "rzp_test_key",
+                keySecret: "rzp_test_secret",
+                webhookSecret: RAZORPAY_WEBHOOK_SECRET,
+              },
+            }),
+          ),
+        })
+        .where(eq(schema.schools.id, env.world.schoolA.id));
+    }
+
+    for (const provider of ["razorpay", null] as const) {
+      it(`leaves, removes and refunds with the old one (${provider ?? "reset"})`, async () => {
+        const env = await setup("stripe");
+        const join = await joinCommunity(env, "subscription");
+        await pay(env, join.metadata, "subscription", "A");
+        await select(env, provider);
+        calls = [];
+        expect(await leave(env, join)).toMatchObject({
+          status: 200,
+          body: { left: false, accessEndsAt: PERIOD_END.toISOString() },
+        });
+        expect(cancelled()).toEqual(["POST sub_A"]);
+
+        calls = [];
+        const membership = (await communityState(env, join)).membership!;
+        const removed = await dispatch(env.runtime, {
+          method: "PATCH",
+          path: `/v1/community-memberships/${membership.publicId}`,
+          headers: env.admin,
+          body: { status: "rejected", rejectionReason: "Off topic" },
+        });
+        expect(removed.status).toBe(200);
+        expect(calls.every((call) => call.url.startsWith("https://api.stripe.com/"))).toBe(
+          true,
+        );
+        expect(cancelled()).toEqual(["DELETE sub_A"]);
+        await env.runtime.close();
+      });
+    }
+
+    it("refunds a paid join request with the old one", async () => {
+      const env = await setup("stripe");
+      const join = await joinCommunity(env, "subscription");
+      await env.runtime.db
+        .update(schema.communities)
+        .set({ autoAcceptMembers: false })
+        .where(eq(schema.communities.publicId, join.communityId));
+      await pay(env, join.metadata, "subscription", "A");
+      expect((await communityState(env, join)).membership?.status).toBe("pending");
+      await select(env, "razorpay");
+      calls = [];
+      expect((await leave(env, join)).body).toMatchObject({ left: true });
+      expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+        "POST https://api.stripe.com/v1/refunds",
+        "DELETE https://api.stripe.com/v1/subscriptions/sub_A",
+      ]);
+      await env.runtime.close();
+    });
+  });
+
+  it("lets a community subscriber leave while the school is read-only", async () => {
+    const env = await setup("stripe");
+    const join = await joinCommunity(env, "subscription");
+    await pay(env, join.metadata, "subscription", "A");
+    await env.runtime.db
+      .update(schema.schools)
+      .set({ status: "read_only" })
+      .where(eq(schema.schools.id, env.world.schoolA.id));
+    calls = [];
+    expect((await leave(env, join)).status).toBe(200);
+    expect(cancelled()).toEqual(["POST sub_A"]);
     await env.runtime.close();
   });
 });

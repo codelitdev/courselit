@@ -212,12 +212,15 @@ export function subscriptionCancelledAlertText(
   subscription: Pick<TrialCheckout, "title" | "planName"> & { trialing: boolean },
   who: string,
   accessUntil: string | null,
+  ended = false,
 ): { title: string; body: string } {
   const { title, planName, trialing } = subscription;
   return {
     title: `${trialing ? "Trial" : "Subscription"} cancelled: ${title}`,
-    body: `${who} cancelled their ${trialing ? "free trial of" : "subscription to"} ${title} (${planName}). They keep access until ${
-      accessUntil ?? "the end of their current billing period"
+    body: `${who} cancelled their ${trialing ? "free trial of" : "subscription to"} ${title} (${planName}). They ${
+      ended
+        ? "had a failed payment, so it ended at once"
+        : `keep access until ${accessUntil ?? "the end of their current billing period"}`
     }, and won't be charged${trialing ? "" : " again"}.`,
   };
 }
@@ -237,6 +240,8 @@ export async function notifyProductSubscriptionCancelled(
     /** When access ends; null if the provider didn't say. */
     accessUntil: Date | null;
     trialing: boolean;
+    /** It ended at once, because its last payment had failed. */
+    ended?: boolean;
     cancelledBy: "learner" | "staff";
   },
   clock: Clock,
@@ -276,20 +281,29 @@ export async function notifyProductSubscriptionCancelled(
                     : "emails.subscriptionCancelled.body",
                   { item },
                 ),
-                input.accessUntil
-                  ? t("emails.subscriptionCancelled.accessUntil", {
-                      item,
-                      date: format.dateTime(input.accessUntil, {
-                        dateStyle: "long",
-                        timeZone: checkout.schoolTimeZone,
-                      }),
-                    })
-                  : t("emails.subscriptionCancelled.accessUntilPeriodEnd", { item }),
+                ...(input.ended
+                  ? []
+                  : [
+                      input.accessUntil
+                        ? t("emails.subscriptionCancelled.accessUntil", {
+                            item,
+                            date: format.dateTime(input.accessUntil, {
+                              dateStyle: "long",
+                              timeZone: checkout.schoolTimeZone,
+                            }),
+                          })
+                        : t("emails.subscriptionCancelled.accessUntilPeriodEnd", { item }),
+                    ]),
               ],
-              button: {
-                label: t("emails.receipt.openItem", { item }),
-                url: `${origin}/dashboard/courses/${encodeURIComponent(checkout.resourceId)}`,
-              },
+              button: input.ended
+                ? {
+                    label: t("emails.receipt.viewPurchases"),
+                    url: `${origin}/dashboard/account/purchases`,
+                  }
+                : {
+                    label: t("emails.receipt.openItem", { item }),
+                    url: `${origin}/dashboard/courses/${encodeURIComponent(checkout.resourceId)}`,
+                  },
             }),
             idempotencyKey: key,
           },
@@ -309,6 +323,7 @@ export async function notifyProductSubscriptionCancelled(
               dateStyle: "long",
               timeZone: checkout.schoolTimeZone,
             }) ?? null,
+            input.ended,
           ),
         },
         clock,

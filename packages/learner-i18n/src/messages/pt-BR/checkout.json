@@ -115,7 +115,8 @@
     "statusFailed": "Não foi possível verificar o status do pagamento.",
     "selectPlanFailed": "Não foi possível selecionar este plano.",
     "paymentsRefused": "Esta escola não pode receber pagamentos no momento. Já avisamos a escola. Tente novamente mais tarde.",
-    "subscriptionPastDue": "Seu último pagamento não foi concluído, então não é possível comprar de novo enquanto essa assinatura estiver aberta. Fale com a escola para resolver.",
+    "subscriptionPastDue": "Seu último pagamento não foi concluído, então não é possível comprar de novo enquanto essa assinatura estiver aberta. Veja Compras na sua conta ou fale com a escola para resolver.",
+    "viewPurchases": "Ver compras",
     "providerUnavailable": "Esta escola ainda não está configurada para receber pagamentos.",
     "startFailed": "Não foi possível iniciar o pagamento.",
     "continueFailed": "Não foi possível continuar."

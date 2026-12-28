@@ -85,6 +85,7 @@ describe("schoolStateAllows", () => {
         "learnerCompleteLesson",
         "updateLearnerProfile",
         "cancelLearnerProductSubscription",
+        "leaveLearnerCommunity",
       ]) {
         expect(allows("read_only", "learner", "POST", operationId)).toBe(true);
       }

@@ -150,7 +150,7 @@ export const LEARNER_COMMUNITY_DESCRIPTIONS: Readonly<Record<string, string>> = 
 
   // Joining and leaving
   leaveLearnerCommunity:
-    "Ends the signed-in learner's membership of a community, or withdraws a pending request and refunds what was paid for it. A subscription stops renewing and access stays until `accessEndsAt`, with `left` false; any other membership ends at once, cancels remaining installments and refunds nothing. Refused with `cannot_leave_linked_admin_membership` for the school's team and `cannot_leave_last_moderator` for the only moderator.",
+    "Ends the signed-in learner's membership of a community, or withdraws a pending request and refunds what was paid for it. A subscription stops renewing and access stays until `accessEndsAt`, with `left` false, unless its last payment failed, when it ends at once; any other membership ends at once, cancels remaining installments and refunds nothing. Refused with `cannot_leave_linked_admin_membership` for the school's team and `cannot_leave_last_moderator` for the only moderator.",
   listLearnerCommunityPlans:
     "Lists the plans the signed-in learner can choose to join a community, with prices and any free trial on offer. Paid plans are left out while the school can't take payments. Use a plan's id in `POST /v1/learner/communities/{communityId}/checkout`.",
   startLearnerCommunityCheckout:

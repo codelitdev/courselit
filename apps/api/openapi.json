@@ -48534,7 +48534,7 @@
     },
     "/v1/learner/products/{productId}/subscription/cancel": {
       "post": {
-        "description": "Cancels the signed-in learner's subscription for a product at the payment provider, effective at the end of the paid period or free trial. Needs a product id with a subscription from `GET /v1/learner/products`; calling it again returns the same cancelling subscription. Installment plans are refused with `installment_plan_not_cancellable`, and `provider_unavailable` means nothing was cancelled.",
+        "description": "Cancels the signed-in learner's subscription for a product at the payment provider, effective at the end of the paid period or free trial, or at once when the last payment failed. Needs a product id with a subscription from `GET /v1/learner/products`; calling it again returns the same cancelling subscription. Installment plans are refused with `installment_plan_not_cancellable`, and `provider_unavailable` means nothing was cancelled.",
         "summary": "Stop renewing the learner's subscription for a product. Access continues until the paid period ends.",
         "tags": [
           "Learners"
@@ -48821,7 +48821,7 @@
     },
     "/v1/learner/communities/{communityId}/leave": {
       "post": {
-        "description": "Ends the signed-in learner's membership of a community, or withdraws a pending request and refunds what was paid for it. A subscription stops renewing and access stays until `accessEndsAt`, with `left` false; any other membership ends at once, cancels remaining installments and refunds nothing. Refused with `cannot_leave_linked_admin_membership` for the school's team and `cannot_leave_last_moderator` for the only moderator.",
+        "description": "Ends the signed-in learner's membership of a community, or withdraws a pending request and refunds what was paid for it. A subscription stops renewing and access stays until `accessEndsAt`, with `left` false, unless its last payment failed, when it ends at once; any other membership ends at once, cancels remaining installments and refunds nothing. Refused with `cannot_leave_linked_admin_membership` for the school's team and `cannot_leave_last_moderator` for the only moderator.",
         "summary": "Leave learner community",
         "tags": [
           "Learners"
@@ -103379,6 +103379,7 @@
                                 "enum": [
                                   "active",
                                   "cancelling",
+                                  "past_due",
                                   "ended"
                                 ]
                               },
@@ -136992,7 +136993,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/emails/{emailId}": {
       "patch": {
-        "description": "Changes an email in a sequence: subject, body or delay.",
+        "description": "Changes an email in a sequence: subject, body or delay. In a running sequence, contacts get the change straight away.",
         "summary": "Update an email of a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"

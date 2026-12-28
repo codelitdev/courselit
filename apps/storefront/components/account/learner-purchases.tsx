@@ -5,7 +5,7 @@ import { formatPrice } from "@/lib/price";
 import type { learnerPurchaseSchema } from "@courselit/api-contract";
 import { formatMoney } from "@courselit/api-contract/money";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { LearnerAccountTabs } from "@/components/account/learner-account-tabs";
@@ -18,6 +18,7 @@ import { usePriceText } from "@/components/use-price-text";
 import { LearnerShell } from "@/components/layout/learner-shell";
 import {
   cancellationNote,
+  cancelOverduePath,
   gotForFree,
   latestOfEachOrder,
   manageSubscriptionLink,
@@ -27,6 +28,14 @@ import {
   trialEnded,
 } from "@/lib/purchase-actions";
 import {
+  LearnerAlertDialog,
+  LearnerAlertDialogAction,
+  LearnerAlertDialogCancel,
+  LearnerAlertDialogContent,
+  LearnerAlertDialogDescription,
+  LearnerAlertDialogFooter,
+  LearnerAlertDialogHeader,
+  LearnerAlertDialogTitle,
   LearnerBadge,
   LearnerButton,
   LearnerCard,
@@ -51,12 +60,88 @@ function purchaseHref(purchase: Purchase) {
   return `/dashboard/courses/${encodeURIComponent(purchase.resourceId)}`;
 }
 
-function PurchaseCard({
+/** Stops a subscription whose renewal failed, once the learner confirms. */
+function CancelOverdue({
+  purchase,
+  path,
+  onCancelled,
+}: {
+  purchase: Purchase;
+  path: string;
+  onCancelled: () => Promise<void>;
+}) {
+  const t = useTranslations("account.purchases");
+  const tSubscription = useTranslations("dashboard.subscription");
+  const errorText = useLearnerErrorMessage();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function cancel() {
+    setCancelling(true);
+    setError(null);
+    try {
+      await requestJson(path, { method: "POST", body: JSON.stringify({}) });
+      await onCancelled();
+    } catch (caught) {
+      setError(errorText(caught, tSubscription("cancelError")));
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  return (
+    <>
+      <LearnerButton
+        size="sm"
+        variant="outline"
+        disabled={cancelling}
+        onClick={() => setConfirmOpen(true)}
+      >
+        {cancelling ? tSubscription("cancellingButton") : tSubscription("cancel")}
+      </LearnerButton>
+      {error ? (
+        <LearnerText2 className="text-destructive" role="alert">
+          {error}
+        </LearnerText2>
+      ) : null}
+      <LearnerAlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <LearnerAlertDialogContent>
+          <LearnerAlertDialogHeader>
+            <LearnerAlertDialogTitle>{tSubscription("confirmTitle")}</LearnerAlertDialogTitle>
+            <LearnerAlertDialogDescription>
+              {t("cancelPastDueBody", { item: purchase.title })}
+            </LearnerAlertDialogDescription>
+          </LearnerAlertDialogHeader>
+          <LearnerAlertDialogFooter>
+            <LearnerButton asChild variant="outline">
+              <LearnerAlertDialogCancel>{tSubscription("keep")}</LearnerAlertDialogCancel>
+            </LearnerButton>
+            <LearnerButton asChild variant="destructive">
+              <LearnerAlertDialogAction
+                onClick={() => {
+                  setConfirmOpen(false);
+                  void cancel();
+                }}
+              >
+                {tSubscription("cancel")}
+              </LearnerAlertDialogAction>
+            </LearnerButton>
+          </LearnerAlertDialogFooter>
+        </LearnerAlertDialogContent>
+      </LearnerAlertDialog>
+    </>
+  );
+}
+
+export function PurchaseCard({
   purchase,
   latestOfOrder,
+  onCancelled,
 }: {
   purchase: Purchase;
   latestOfOrder: boolean;
+  onCancelled: () => Promise<void>;
 }) {
   const t = useTranslations("account.purchases");
   const format = useFormatter();
@@ -68,6 +153,7 @@ function PurchaseCard({
   const trial = purchase.status === "trialing";
   const ended = trialEnded(purchase);
   const note = latestOfOrder ? cancellationNote(purchase) : null;
+  const overduePath = latestOfOrder ? cancelOverduePath(purchase) : null;
   return (
     <LearnerCard>
       <LearnerCardContent className="flex flex-wrap items-start justify-between gap-4">
@@ -162,6 +248,13 @@ function PurchaseCard({
               <Link href={manage.href}>{manage.label}</Link>
             </LearnerButton>
           ) : null}
+          {overduePath ? (
+            <CancelOverdue
+              purchase={purchase}
+              path={overduePath}
+              onCancelled={onCancelled}
+            />
+          ) : null}
         </div>
       </LearnerCardContent>
     </LearnerCard>
@@ -176,6 +269,11 @@ export function LearnerPurchases() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    const body = await requestJson<{ items: Purchase[] }>("/api/v1/learner/purchases");
+    setPurchases(body.items);
+  }, []);
 
   useEffect(() => {
     if (!learner) return;
@@ -247,6 +345,7 @@ export function LearnerPurchases() {
                 key={purchase.id}
                 purchase={purchase}
                 latestOfOrder={latest.has(purchase.id)}
+                onCancelled={reload}
               />
             ))}
           </section>

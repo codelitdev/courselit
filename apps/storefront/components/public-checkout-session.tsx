@@ -502,6 +502,8 @@ export function PublicCheckoutSession({
   const [paymentSubmitted, setPaymentSubmitted] = useState(returnedAfterPaying);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The refusal was for a failed payment, which the learner can see in Purchases. */
+  const [pastDue, setPastDue] = useState(false);
   // Where to start again once the session has expired (#1203).
   const [expiredRestartPath, setExpiredRestartPath] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1069,6 +1071,7 @@ export function PublicCheckoutSession({
     if (!learner || !session || !selectedPlan || couponBusy || bumpBusy) return;
     setBusy(true);
     setError(null);
+    setPastDue(false);
     setNotice(null);
     try {
       const activeSession =
@@ -1147,6 +1150,7 @@ export function PublicCheckoutSession({
           throw new Error(t("errors.paymentsRefused"));
         }
         if (body?.details?.reason === "subscription_past_due") {
+          setPastDue(true);
           throw new Error(t("errors.subscriptionPastDue"));
         }
         if (body?.details?.reason === "provider_unavailable") {
@@ -1738,6 +1742,13 @@ export function PublicCheckoutSession({
           <Text2 theme={theme} className="text-destructive">
             {error}
           </Text2>
+        ) : null}
+        {error && pastDue ? (
+          <Link href="/dashboard/account/purchases">
+            <Button theme={theme} type="button" variant="outline">
+              {t("errors.viewPurchases")}
+            </Button>
+          </Link>
         ) : null}
         <Button
           theme={theme}

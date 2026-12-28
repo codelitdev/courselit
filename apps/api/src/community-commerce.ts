@@ -81,8 +81,10 @@ import {
   notifyTrialEnded,
   notifyTrialStarted,
 } from "./purchase-notifications.js";
+import { standingPurchase, standingStatus } from "./standing-purchases.js";
 import {
   getPaymentProvider,
+  getPurchasePaymentProvider,
   type PaymentCheckoutResult,
   type PaymentProvider,
   type PaymentWebhookScope,
@@ -928,6 +930,23 @@ export async function startLearnerCommunityCheckout(
   if (selected.plan.kind !== "free" && !paymentProvider && !input.couponCode?.trim()) {
     return error("conflict", { reason: "provider_unavailable" });
   }
+  // A subscription whose renewal failed stays open at the provider, which keeps
+  // retrying it: joining again beside it would charge the learner twice once a
+  // retry goes through. Leaving the community cancels it.
+  if (existingLearnerMembership && planChange !== "allowed") {
+    const billing = await replacedCommunitySubscriptions(db, {
+      schoolId: context.schoolId,
+      membershipId: existingLearnerMembership.id,
+    });
+    if (
+      billing.some(
+        ({ subscription }) =>
+          subscription.status === "past_due" && !subscription.supersededByCheckoutId,
+      )
+    ) {
+      return error("conflict", { reason: "subscription_past_due" });
+    }
+  }
   // A move off a plan that still bills is possible only when the school's
   // gateway can cancel that billing once the new plan is paid; a subscription
   // started on a gateway the school no longer uses can't be.
@@ -979,11 +998,17 @@ export async function startLearnerCommunityCheckout(
         };
       }
     }
+    const billedBy = await getPurchasePaymentProvider(
+      db,
+      context.schoolId,
+      existingLearnerMembership.subscriptionMethod,
+      paymentProviderOverride,
+    );
     if (
       (selected.plan.kind === "subscription" || selected.plan.kind === "installment") &&
       existingLearnerMembership.subscriptionId &&
-      paymentProvider?.validateSubscription &&
-      (await paymentProvider.validateSubscription(existingLearnerMembership.subscriptionId))
+      (!billedBy?.validateSubscription ||
+        (await billedBy.validateSubscription(existingLearnerMembership.subscriptionId)))
     ) {
       return {
         ok: true,
@@ -1818,7 +1843,9 @@ export async function revokeCommunityAccess(
   const owned = attempt.membershipId
     ? (await membershipSessionId(tx, attempt.membershipId)) === attempt.publicId
     : true;
-  if (attempt.membershipId && owned) {
+  const passedOn =
+    owned && status === "expired" && (await passOnCommunityMembership(tx, attempt, clock));
+  if (attempt.membershipId && owned && !passedOn) {
     // A join request still waiting for staff stays a request when a payment
     // fails: marking it `payment_failed` would read as a member staff had
     // let in, and a recovered payment would then let it in unapproved. One
@@ -1832,12 +1859,12 @@ export async function revokeCommunityAccess(
   }
   await revokeAddOn(
     tx,
-    { checkout: "community", attemptId: attempt.id, attemptPublicId: attempt.publicId },
+    { checkout: "community", attempt },
     status,
     clock,
   );
   // An erased learner has no included-product access left to revoke.
-  if (owned && attempt.schoolAccountId) {
+  if (owned && !passedOn && attempt.schoolAccountId) {
     await revokeIncludedProductAccess(
       tx,
       attempt.schoolId,
@@ -1848,6 +1875,56 @@ export async function revokeCommunityAccess(
       options,
     );
   }
+}
+
+/**
+ * Passes a membership whose purchase ended to another purchase of the same
+ * community the learner still has, with that plan's products. Returns false
+ * when there is none, and the membership ends.
+ */
+async function passOnCommunityMembership(
+  tx: AppDb,
+  attempt: CommunityCheckoutRow,
+  clock: Clock,
+): Promise<boolean> {
+  if (!attempt.membershipId) return false;
+  const [membership] = await tx
+    .select()
+    .from(schema.learnerMemberships)
+    .where(eq(schema.learnerMemberships.id, attempt.membershipId))
+    .limit(1);
+  const status = membership && standingStatus(membership);
+  // A membership that ended or was rejected isn't brought back.
+  if (status !== "active" && status !== "payment_failed" && status !== "pending") {
+    return false;
+  }
+  const standing = await standingPurchase(
+    tx,
+    { type: "community", id: attempt.communityId },
+    attempt,
+  );
+  if (!standing) return false;
+  const passed = await upsertLearnerMembership(
+    tx,
+    {
+      schoolId: membership!.schoolId,
+      schoolAccountId: membership!.schoolAccountId,
+      entityType: "community",
+      entityId: membership!.entityId,
+      paymentPlanId: standing.plan.publicId,
+      // A join request keeps waiting for staff.
+      status: status === "pending" ? "pending" : "active",
+      sessionId: standing.sessionId,
+      subscriptionId: standing.subscriptionId,
+      subscriptionMethod: standing.subscriptionMethod,
+    },
+    clock,
+  );
+  if (passed.status === "active") {
+    await grantIncludedProducts(tx, passed, standing.plan, passed, clock);
+    await revokeReplacedPlanProducts(tx, passed.id, standing.plan.publicId, clock);
+  }
+  return true;
 }
 
 async function membershipSessionId(db: AppDb, membershipId: string): Promise<string | null> {
@@ -1893,8 +1970,7 @@ async function standingMembershipStatus(
     .from(schema.learnerMemberships)
     .where(eq(schema.learnerMemberships.id, membershipId))
     .limit(1);
-  if (!row) return null;
-  return row.status === "banned" ? (row.statusBeforeBan ?? row.status) : row.status;
+  return row ? standingStatus(row) : null;
 }
 
 async function membershipStatus(
@@ -2771,6 +2847,12 @@ export async function processCommunityPaymentEvent(
           .where(eq(schema.communitySubscriptions.checkoutId, current.id))
       ).filter((row) => row.status !== "cancelled" && row.status !== "expired");
       if (liveSubscriptions.length > 0) {
+        // By their own ids: another purchase may own the membership by now,
+        // and the refunded subscription must stop charging all the same.
+        if (!paymentProvider?.cancelSubscription) throw new Error("provider_unavailable");
+        for (const subscription of liveSubscriptions) {
+          await paymentProvider.cancelSubscription(subscription.providerSubscriptionId);
+        }
         await tx
           .update(schema.communitySubscriptions)
           .set({ status: "cancelled", cancelAt: now, updatedAt: now })
@@ -2818,7 +2900,7 @@ export async function processCommunityPaymentEvent(
           )[0]!,
         clock,
         "expired",
-        { paymentProvider, cancelSubscription: liveSubscriptions.length > 0 },
+        { cancelSubscription: false },
       );
     });
     if (status === "refunded") {

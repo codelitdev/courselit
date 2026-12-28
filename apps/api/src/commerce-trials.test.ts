@@ -61,6 +61,8 @@ let refuseCheckouts = false;
 let duringCall: ((call: ProviderCall) => Promise<void>) | null = null;
 /** Provider calls to these URLs fail. */
 let failingUrl: RegExp | null = null;
+/** What Stripe last said about each subscription in an event; asking it says the same. */
+const reportedStatuses = new Map<string, string>();
 const originalFetch = globalThis.fetch;
 
 function providerResponse(method: string, url: string): unknown {
@@ -84,7 +86,8 @@ function providerResponse(method: string, url: string): unknown {
     return {
       id,
       object: "subscription",
-      status: method === "DELETE" ? "canceled" : "active",
+      status:
+        method === "DELETE" ? "canceled" : (reportedStatuses.get(id) ?? "active"),
     };
   }
   if (url === "https://api.razorpay.com/v1/plans") return { id: `plan_rzp_${n}` };
@@ -98,6 +101,7 @@ function providerResponse(method: string, url: string): unknown {
 }
 
 beforeEach(() => {
+  reportedStatuses.clear();
   calls = [];
   refuseCheckouts = false;
   duringCall = null;
@@ -401,6 +405,7 @@ function stripeSubscription(
   status: string,
   extra: Record<string, unknown> = {},
 ) {
+  reportedStatuses.set(id, status);
   return {
     id,
     object: "subscription",

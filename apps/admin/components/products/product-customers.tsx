@@ -233,7 +233,9 @@ export function ProductCustomers({ productId }: { productId: string }) {
       );
       toast.success(
         kind === "cancel"
-          ? "Subscription will end at the close of the current billing period."
+          ? customer.subscription?.status === "past_due"
+            ? "Subscription cancelled."
+            : "Subscription will end at the close of the current billing period."
           : "Access removed.",
       );
       setPendingAction(null);
@@ -584,7 +586,9 @@ export function ProductCustomers({ productId }: { productId: string }) {
               <DialogDescription>
                 {pendingAction
                   ? pendingAction.kind === "cancel"
-                    ? `${pendingAction.customer.name || pendingAction.customer.email} won’t be charged again and keeps access until the end of the current billing period.`
+                    ? pendingAction.customer.subscription?.status === "past_due"
+                      ? `${pendingAction.customer.name || pendingAction.customer.email} won’t be charged again. The last payment failed, so the subscription ends now.`
+                      : `${pendingAction.customer.name || pendingAction.customer.email} won’t be charged again and keeps access until the end of the current billing period.`
                     : pendingAction.customer.subscription &&
                         (pendingAction.customer.subscription.status === "active" ||
                           pendingAction.customer.subscription.status === "cancelling" ||
