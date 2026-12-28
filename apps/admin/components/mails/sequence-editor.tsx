@@ -61,6 +61,7 @@ import { MARKETING_EMAIL_BLOCKS } from "@/lib/email-editor-blocks";
 import { sequenceReadinessMessage } from "@/lib/email-readiness";
 import { isEmailNotReadyError, isMailingAddressRequiredError } from "@/lib/mail-errors";
 import { hasSchoolPermission } from "@/lib/school-permissions";
+import { emailActionBody, savedEmailAction } from "@/lib/sequence-email-action";
 import { truncateText } from "@/lib/truncate";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
 
@@ -84,11 +85,14 @@ type SequenceDocument = {
   filter: ContactFilterWithAggregator;
   excludeFilter: ContactFilterWithAggregator;
   emailsOrder: string[];
-  emails: SequenceEmail[];
+  emails: EditorEmail[];
   viewInBrowser: boolean;
 };
 
-type ApiSequenceEmail = Partial<SequenceEmail> & {
+/** `hasUnpublishedChanges`: contacts still get an earlier version. */
+type EditorEmail = SequenceEmail & { hasUnpublishedChanges: boolean };
+
+type ApiSequenceEmail = Partial<EditorEmail> & {
   id?: string;
   emailId?: string;
   content?: unknown;
@@ -245,7 +249,7 @@ async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
-function normalizeEmail(raw: ApiSequenceEmail, fallbackContent?: Email): SequenceEmail {
+function normalizeEmail(raw: ApiSequenceEmail, fallbackContent?: Email): EditorEmail {
   const emailId = raw.emailId || raw.id || "";
   return {
     emailId,
@@ -256,8 +260,8 @@ function normalizeEmail(raw: ApiSequenceEmail, fallbackContent?: Email): Sequenc
     delayInMillis: Number.isFinite(raw.delayInMillis) ? Number(raw.delayInMillis) : 0,
     published: raw.published === true,
     templateId: raw.templateId ?? null,
-    actionType: raw.actionType ?? null,
-    actionData: raw.actionData ?? null,
+    ...savedEmailAction(raw),
+    hasUnpublishedChanges: raw.hasUnpublishedChanges === true,
     createdAt: raw.createdAt || "",
     updatedAt: raw.updatedAt || "",
   };
@@ -542,18 +546,25 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
                 content: email.content,
                 delayInMillis: email.delayInMillis,
                 published: email.published,
-                ...(email.actionType
-                  ? {
-                      actionType: email.actionType,
-                      ...(email.actionData ? { actionData: email.actionData } : {}),
-                    }
-                  : {}),
+                ...emailActionBody(email),
               }),
             },
           ),
         );
       }
       await Promise.all(updates);
+      const latest = sequenceRef.current;
+      if (latest && emailIds.length > 0) {
+        // Saving also sends the edits to contacts.
+        replaceSequence({
+          ...latest,
+          emails: latest.emails.map((email) =>
+            emailIds.includes(email.emailId)
+              ? { ...email, hasUnpublishedChanges: false }
+              : email,
+          ),
+        });
+      }
       if (revision === revisionRef.current) {
         dirtyMetadataRef.current = false;
         emailIds.forEach((emailId) => dirtyEmailsRef.current.delete(emailId));
@@ -1017,6 +1028,32 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
                 </div>
               </div>
               <div className="space-y-5 p-4 sm:p-5">
+                {canWrite &&
+                sequence.status === "active" &&
+                selectedEmail.published &&
+                selectedEmail.hasUnpublishedChanges ? (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                  >
+                    <p className="min-w-0 flex-1">
+                      Contacts still get an earlier version of this email, without the
+                      latest changes shown here.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={saving}
+                      onClick={() => {
+                        updateEmail(selectedEmail.emailId, {});
+                        void saveChanges();
+                      }}
+                    >
+                      Send the latest version
+                    </Button>
+                  </div>
+                ) : null}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="sequence-email-subject">Subject</Label>

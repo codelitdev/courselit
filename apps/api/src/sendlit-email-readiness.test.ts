@@ -8,11 +8,14 @@ import { seedWorld } from "./seed.js";
 import {
   addSequenceEmail,
   assertSequenceEmailsReady,
+  createTemplate,
   emailDelayInMillis,
+  getSequence,
   isCompleteOrder,
   startSequence,
   updateSequence,
   updateSequenceEmail,
+  updateTemplate,
 } from "./sendlit-service.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 import { jsonResponse } from "./sendlit-test-support.js";
@@ -422,6 +425,241 @@ describe("sending through the service", () => {
         subject: " ",
       });
       expect(noSubject.ok).toBe(false);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  /** A mail service that keeps edits to an active sequence as a draft until
+   * they are published, as the real one does. */
+  function mockDraftingService(options: {
+    status: string;
+    type?: "sequence" | "broadcast";
+    email?: Partial<Email>;
+    draft?: { subject: string; content: unknown };
+    publishStatus?: number;
+  }) {
+    const live = email(options.email);
+    let draft = options.draft ?? null;
+    let status = options.status;
+    let title = live.subject;
+    const calls: string[] = [];
+    const sequence = () => ({
+      sequenceId: "seq_1",
+      type: options.type ?? "sequence",
+      title,
+      status,
+      emailsOrder: ["e1"],
+      emails: [{ ...live, draft, hasUnpublishedChanges: draft !== null }],
+    });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { pathname } = new URL(String(input));
+      const method = init?.method ?? "GET";
+      if (pathname.endsWith("/settings/general")) {
+        return jsonResponse({ postalAddress: { line1: "12 Sprite Lane", country: "US" } });
+      }
+      if (method !== "GET") calls.push(`${method} ${pathname}`);
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      const edit = (change: { subject?: string; content?: unknown }) => {
+        const next = { ...(draft ?? { subject: live.subject, content: live.content }), ...change };
+        if (status === "active") {
+          draft =
+            next.subject === live.subject &&
+            JSON.stringify(next.content) === JSON.stringify(live.content)
+              ? null
+              : next;
+        } else {
+          Object.assign(live, next);
+          draft = null;
+        }
+      };
+      if (pathname.endsWith("/publish-changes")) {
+        if (options.publishStatus) return jsonResponse({ error: "Unavailable" }, options.publishStatus);
+        if (draft) Object.assign(live, draft);
+        title = live.subject;
+        draft = null;
+      } else if (pathname.endsWith("/start")) {
+        status = "active";
+      } else if (pathname.endsWith("/emails/e1")) {
+        const { subject, content, ...rest } = body;
+        Object.assign(live, rest);
+        if (subject !== undefined || content !== undefined) {
+          edit({
+            ...(subject !== undefined ? { subject } : {}),
+            ...(content !== undefined ? { content } : {}),
+          });
+        }
+      } else if (body.title !== undefined) {
+        edit({ subject: body.title });
+      }
+      return jsonResponse(sequence());
+    }) as typeof fetch;
+    return { live, calls };
+  }
+  const PUBLISH = "POST /sequences/seq_1/publish-changes";
+  const newWords = { content: [text("Corrected words")] };
+
+  it("sends an edit to a running sequence's email to contacts, not just to a draft", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      const { live, calls } = mockDraftingService({ status: "active" });
+      const saved = await updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", {
+        subject: "Corrected",
+        content: newWords,
+      });
+      expect(live).toMatchObject({ subject: "Corrected", content: newWords });
+      expect(saved.ok && saved.value).toMatchObject({ subject: "Corrected", content: newWords });
+      expect(calls).toContain(PUBLISH);
+
+      // Edits to a paused sequence are saved directly.
+      const paused = mockDraftingService({ status: "paused" });
+      await updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", { content: newWords });
+      expect(paused.live).toMatchObject({ content: newWords });
+      expect(paused.calls).not.toContain(PUBLISH);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("fails when an edit to a running sequence was saved but not published", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      mockDraftingService({ status: "active", publishStatus: 503 });
+      const saved = await updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", {
+        content: newWords,
+      });
+      expect(saved.ok).toBe(false);
+      if (!saved.ok) expect(String(saved.error.safeDetails?.reason)).toContain("Try again");
+      // The email shows the saved edit, marked as not live.
+      const read = await getSequence(runtime.db, schoolId, clock, "seq_1");
+      expect(read.ok && read.value.emails[0]).toMatchObject({
+        content: newWords,
+        hasUnpublishedChanges: true,
+      });
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("turns an email on in a running sequence only once its text is live", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      const off = { published: false, content: placeholder };
+      const save = () =>
+        updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", {
+          subject: "Hello",
+          content: newWords,
+          published: true,
+        });
+      // Otherwise contacts would get the starter text it was added with.
+      const failing = mockDraftingService({ status: "active", email: off, publishStatus: 503 });
+      expect((await save()).ok).toBe(false);
+      expect(failing.live.published).toBe(false);
+
+      const { live } = mockDraftingService({ status: "active", email: off });
+      const saved = await save();
+      expect(live).toMatchObject({ published: true, content: newWords });
+      expect(saved.ok && saved.value).toMatchObject({ published: true, content: newWords });
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("checks an edit to an email a running sequence already sends", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      const { calls } = mockDraftingService({ status: "active" });
+      // As the content editor sends it: with no `published`.
+      const refused = await updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", {
+        subject: "Hello",
+        content: placeholder,
+      });
+      expect(refused.ok ? null : refused.error.safeDetails).toMatchObject({
+        problem: "body_placeholder",
+        emailId: "e1",
+      });
+      expect(calls).toHaveLength(0);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("doesn't recheck an unchanged email when only its delay changes", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      // Went live before its leftover starter line was refused.
+      const { live } = mockDraftingService({ status: "active", email: { content: placeholder } });
+      const update = (input: Parameters<typeof updateSequenceEmail>[5]) =>
+        updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", input);
+      // The sequence page always sends the whole email.
+      const saved = await update({
+        subject: "Hello",
+        content: structuredClone(placeholder),
+        delayInMillis: 5,
+        published: true,
+      });
+      expect(saved.ok).toBe(true);
+      expect(live.delayInMillis).toBe(5);
+      expect((await update({ delayHours: 1 })).ok).toBe(true);
+      expect((await update({ content: { content: [...placeholder.content, text("More")] } })).ok).toBe(false);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("publishes edits left as a draft before a paused sequence starts again", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      const draft = { subject: "Corrected", content: newWords };
+      const { live, calls } = mockDraftingService({ status: "paused", draft });
+      expect((await startSequence(runtime.db, schoolId, clock, "seq_1")).ok).toBe(true);
+      expect(live).toMatchObject(draft);
+      expect(calls).toEqual([PUBLISH, "POST /sequences/seq_1/start"]);
+
+      // What would go out is the draft, so the draft is what's checked.
+      const unready = mockDraftingService({
+        status: "paused",
+        draft: { subject: "Corrected", content: placeholder },
+      });
+      expect((await startSequence(runtime.db, schoolId, clock, "seq_1")).ok).toBe(false);
+      expect(unready.calls).toHaveLength(0);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("changes a scheduled broadcast's subject, not only its draft", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      const { live } = mockDraftingService({ status: "active", type: "broadcast" });
+      const saved = await updateSequence(runtime.db, schoolId, clock, "seq_1", { title: "New subject" });
+      expect(live.subject).toBe("New subject");
+      expect(saved.ok && saved.value.title).toBe("New subject");
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("names a half-finished block that can't be saved, in emails and templates", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    try {
+      const { calls } = mockDraftingService({ status: "draft" });
+      const content = {
+        style: {},
+        meta: {},
+        content: [{ blockType: "link", settings: { text: "Go", url: "" } }],
+      };
+      for (const refused of [
+        await updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", { content }),
+        await updateTemplate(runtime.db, schoolId, clock, "tmpl_1", { content: content as never }),
+        await createTemplate(runtime.db, schoolId, clock, { title: "T", content: content as never }),
+      ]) {
+        expect(refused.ok ? null : refused.error).toMatchObject({
+          code: "validation_failed",
+          safeDetails: { reason: expect.stringContaining("button or link") },
+        });
+      }
+      expect(calls).toHaveLength(0);
     } finally {
       await runtime.close();
     }

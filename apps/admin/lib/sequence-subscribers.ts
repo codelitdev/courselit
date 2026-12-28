@@ -1,5 +1,7 @@
 export type SequenceSubscriber = {
   contactId: string;
+  /** The id its contact page opens with; null when there is no such page. */
+  accountId: string | null;
   email: string | null;
   name: string | null;
   subscribed: boolean | null;

@@ -4,7 +4,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueSendLitContactSync } from "./contacts.js";
 import { dispatch } from "./dispatch.js";
-import { oldestPerLearner, processDripEmails } from "./drip-emails.js";
+import {
+  notifySectionUnlocked,
+  oldestPerLearner,
+  processDripEmails,
+} from "./drip-emails.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
   processNextIntegrationJob,
@@ -592,6 +596,29 @@ describe("section unlock notifications", () => {
 
     expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
     expect(await unlockNotifications(runtime)).toHaveLength(1);
+    await runtime.close();
+  });
+
+  it("saves the claim, the notification and its email together", async () => {
+    const { runtime, adminHeaders, productId } = await setUp();
+    await dripSection(runtime, adminHeaders, productId);
+    await grantMembership(runtime, adminHeaders, productId);
+    const before = (await queuedEmails(runtime)).length;
+
+    // Stopped right after the email was queued: nothing of it stays behind.
+    await processDripEmails(runtime.db, afterUnlock(), {
+      notify: async (...args) => {
+        await notifySectionUnlocked(...args);
+        throw new Error("worker stopped");
+      },
+    }).catch(() => undefined);
+    expect(await unlockNotifications(runtime)).toHaveLength(0);
+    expect(await queuedEmails(runtime)).toHaveLength(before);
+    expect(await runtime.db.select().from(schema.sectionDripEmailDeliveries)).toHaveLength(0);
+
+    expect(await processDripEmails(runtime.db, afterUnlock())).toBe(1);
+    expect(await unlockNotifications(runtime)).toHaveLength(1);
+    expect(await queuedEmails(runtime)).toHaveLength(before + 1);
     await runtime.close();
   });
 

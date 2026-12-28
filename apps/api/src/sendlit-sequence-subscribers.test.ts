@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
+import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
@@ -126,7 +127,7 @@ describe("listSequenceSubscribers", () => {
       expect(result.value.page).toBe(2);
       expect(result.value.limit).toBe(2);
       expect(result.value.items).toEqual([
-        { contactId: "c_3", email: null, name: null, subscribed: null },
+        { contactId: "c_3", accountId: null, email: null, name: null, subscribed: null },
       ]);
       expect(ctx.calls.some((c) => c.url.includes("subscribers?page=2&limit=2"))).toBe(true);
     } finally {
@@ -148,9 +149,49 @@ describe("listSequenceSubscribers", () => {
       expect(result.value.page).toBe(1);
       expect(result.value.limit).toBe(25);
       expect(result.value.items).toEqual([
-        { contactId: "c_1", email: "a@test.com", name: "Ada", subscribed: true },
-        { contactId: "c_2", email: "b@test.com", name: null, subscribed: false },
+        { contactId: "c_1", accountId: null, email: "a@test.com", name: "Ada", subscribed: true },
+        { contactId: "c_2", accountId: null, email: "b@test.com", name: null, subscribed: false },
       ]);
+    } finally {
+      await ctx.restore();
+    }
+  });
+
+  it("gives the id the contact's page opens with, for this school's contacts only", async () => {
+    const ctx = await setup(sendLitFake);
+    try {
+      const { db } = ctx.runtime;
+      const link = async (schoolId: string, contactId: string) => {
+        const [account] = await db
+          .select()
+          .from(schema.schoolAccounts)
+          .where(eq(schema.schoolAccounts.schoolId, schoolId))
+          .limit(1);
+        await db
+          .update(schema.schoolAccounts)
+          .set({ sendlitContactId: contactId, contactActivatedAt: ctx.clock.now() })
+          .where(eq(schema.schoolAccounts.id, account!.id));
+        return account!.publicId;
+      };
+      const ada = await link(ctx.world.schoolA.id, "c_1");
+      await link(ctx.world.schoolB.id, "c_2");
+      const headers = {
+        cookie: ctx.world.owner.sessionCookie,
+        "x-school-id": ctx.world.schoolA.publicId,
+      };
+      const page = await dispatch(ctx.runtime, {
+        method: "GET",
+        path: "/v1/school/mails/sequences/seq_1/subscribers",
+        headers,
+      });
+      const { items } = page.body as { items: { accountId: string | null }[] };
+      expect(items.map((item) => item.accountId)).toEqual([ada, null]);
+      const contact = await dispatch(ctx.runtime, {
+        method: "GET",
+        path: `/v1/contacts/${items[0]!.accountId}`,
+        headers,
+      });
+      expect(contact.status).toBe(200);
     } finally {
       await ctx.restore();
     }

@@ -6,6 +6,7 @@ import {
   emailBodyProblem,
   emailReadinessProblem,
 } from "@courselit/api-contract/email-readiness";
+import { defaultTemplateEmail } from "@sendlit/email-blocks";
 import * as editorBlocks from "@sendlit/email-editor/blocks";
 import {
   emailReadinessMessage,
@@ -93,6 +94,21 @@ describe("the templates and blocks creators start from", () => {
         template.templateId === "system:blank" ? "body_placeholder" : "template_text",
       );
     }
+  });
+
+  it("refuses the sample email the installed editor falls back to", () => {
+    expect(emailBodyProblem(defaultTemplateEmail)).toBe("template_text");
+  });
+
+  it("knows the installed Blank starter's heading, even beside real words", () => {
+    const blankTemplate = BUILTIN_SYSTEM_TEMPLATES.find(
+      (template) => template.templateId === "system:blank",
+    )!;
+    const [starter, ...rest] = blankTemplate.content.content;
+    const heading = String(starter!.settings.content).split("\n")[0]!;
+    expect(emailBodyProblem(body(text(`${heading}\n\nReal words`), ...rest))).toBe(
+      "body_placeholder",
+    );
   });
 
   // Reads the installed editor, so a new block or new sample text fails here.

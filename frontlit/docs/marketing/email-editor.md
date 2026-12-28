@@ -39,12 +39,10 @@ Type `{{` while writing to insert a merge tag. CourseLit replaces each tag with 
 | `{{ subscriber.email }}` | The subscriber's email address |
 | `{{ subscriber.name }}` | The subscriber's name |
 | `{{ subscriber.tags }}` | The subscriber's assigned tags |
-| `{{ address }}` | Your school's mailing address |
-| `{{ unsubscribe_link }}` | The mandatory unsubscribe link |
 
 ## The managed footer
 
-Every marketing email carries a footer with your mailing address and an unsubscribe link, filled in when the email is sent. Keep it in the email. See [Subscriptions and unsubscribing](/docs/marketing/subscriptions-and-unsubscribing) and [Marketing settings](/docs/marketing/marketing-settings).
+Every marketing email carries a footer with your mailing address and an unsubscribe link, filled in when the email is sent. Keep it in the email: the address and the unsubscribe link can't be typed anywhere else. See [Subscriptions and unsubscribing](/docs/marketing/subscriptions-and-unsubscribing) and [Marketing settings](/docs/marketing/marketing-settings).
 
 ## Before you send
 
@@ -52,9 +50,11 @@ The editor checks your email before sending. An email can't be sent or activated
 
 - It has no subject.
 - Its body is empty.
-- It still has the starter text "Start writing here" or "Add your message, links, and call to action." and nothing else.
+- It still has the starter text "Start writing here" or "Add your message, links, and call to action.", even next to your own words.
 - It still has a template's sample text, such as "Why this template works", or a block still has the text it was added with.
 - An image hasn't been chosen.
 - A button or link has no address.
+
+An email with a button or link whose address was cleared, or an image that hasn't been chosen, can't be saved either. The message at the top says which one to fix.
 
 Use **Send test** to look at the real email in your inbox. The test looks like the real email, with `[Test]` added to the subject.

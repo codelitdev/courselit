@@ -49,7 +49,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   bulkUpdateCommunityMembers:
     "Approves, rejects or removes community members, each exactly as update_community_membership would, and returns a result per member. Name up to 100 members with membershipIds, or pass match (the list's status and search filters) to act on every matching member: each match call handles up to 100 and returns nextCursor, so call again with it as cursor until it is null. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing. Confirm with the user first.",
   inviteCommunityMember:
-    "Invites a person to a community by email. They receive an invitation.",
+    "Invites a person to a community by email. They receive an invitation. Confirm with the user first.",
   updateCommunityMembership:
     "Changes a member's role or status in a community: approve or reject a join request, or remove or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. A banned member's status can't be changed here (member_banned): use unban_community_member. Needs the membershipId from list_community_members.",
   banCommunityMember:
@@ -353,7 +353,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Starts a sequence, which begins emailing real contacts. Confirm with the user first.",
   pauseMailSequence: "Pauses a running sequence. Emails already sent are not recalled.",
   createMailSequenceEmail: "Adds an email to a sequence.",
-  updateMailSequenceEmail: "Changes an email in a sequence: subject, body or delay.",
+  updateMailSequenceEmail:
+    "Changes an email in a sequence: subject, body or delay. In a running sequence, contacts get the change straight away. Confirm with the user first.",
   deleteMailSequenceEmail:
     "Removes an email from a sequence. Confirm with the user first.",
   sendMailSequenceTestEmail:

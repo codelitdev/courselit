@@ -5,12 +5,18 @@
  * before the creator tries.
  */
 
-/** The Blank starter's sample lines. An email that has nothing but these
- * (and the footer) is unedited. */
-const PLACEHOLDER_LINES = new Set([
-  "start writing here",
-  "add your message, links, and call to action.",
-]);
+/** Lines of the Blank starter that tell the creator what to write. Left in,
+ * one is enough to refuse the email. */
+const STARTER_LINES = new Set(["add your message, links, and call to action."]);
+
+/** The starters' headings, exactly as the templates write them. Written any
+ * other way ("Start writing here" in a writing course's email) they can be
+ * the creator's own words. */
+const BLANK_STARTER_HEADING = "# Start writing here";
+const FALLBACK_SAMPLE_HEADING = "# Your Company Name";
+
+/** An email that has nothing but these (and the footer) is unedited. */
+const PLACEHOLDER_LINES = new Set(["start writing here", ...STARTER_LINES]);
 
 /**
  * Text in the built-in starter templates (Announcement, Newsletter and so on)
@@ -38,6 +44,8 @@ const TEMPLATE_INSTRUCTION_LINES = new Set([
   "plenty of room for benefits, pricing, or testimonials.",
   "a quick tip or takeaway.",
   "one resource worth sharing.",
+  // The sample the editors show for an email whose content can't be read.
+  "this is some paragraph text.",
 ]);
 
 /** A line without markdown heading, quote or bullet markers, spacing or case. */
@@ -61,7 +69,7 @@ export const EMAIL_READINESS_MESSAGES: Record<EmailReadinessProblem, string> = {
   subject_empty: "Add a subject before sending this email.",
   body_empty: "Write the email's content before sending it.",
   body_placeholder:
-    'This email still has the "Start writing here" placeholder. Replace it with your message before sending.',
+    'This email still has starter text: "Start writing here" or "Add your message, links, and call to action." Replace it with your message, or remove it, before sending.',
   template_text:
     "This email still has the template's sample text. Replace it with your message before sending.",
   button_link_missing:
@@ -143,19 +151,25 @@ export function emailBodyProblem(
   if (!blocks) return "body_empty";
   let hasContent = false;
   let hasPlaceholder = false;
+  let hasStarterText = false;
   let hasTemplateText = false;
   let hasDeadLink = false;
   let hasEmptyImage = false;
 
-  // The starter's own lines don't count; anything the creator wrote does,
-  // including an edited version of a starter line.
+  // The starter's own lines don't count as content; anything else does.
   const readMarkdown = (markdown: string) => {
     if (DEAD_MARKDOWN_LINK.test(markdown.replace(UNSUBSCRIBE_LINK, ""))) hasDeadLink = true;
     const written = markdown
       .split(/\r?\n/)
       .filter((line) => {
         const normalized = normalizeLine(line);
-        if (TEMPLATE_INSTRUCTION_LINES.has(normalized)) hasTemplateText = true;
+        const heading = line.trim();
+        if (TEMPLATE_INSTRUCTION_LINES.has(normalized) || heading === FALLBACK_SAMPLE_HEADING) {
+          hasTemplateText = true;
+        }
+        if (STARTER_LINES.has(normalized) || heading === BLANK_STARTER_HEADING) {
+          hasStarterText = true;
+        }
         const isPlaceholder = PLACEHOLDER_LINES.has(normalized);
         if (isPlaceholder) hasPlaceholder = true;
         return !isPlaceholder;
@@ -195,6 +209,7 @@ export function emailBodyProblem(
     }
   }
   if (hasTemplateText) return "template_text";
+  if (hasStarterText) return "body_placeholder";
   if (!hasContent) return hasPlaceholder ? "body_placeholder" : "body_empty";
   if (hasEmptyImage) return "image_missing";
   return hasDeadLink ? "button_link_missing" : null;
@@ -206,4 +221,26 @@ export function emailReadinessProblem(email: {
 }): EmailReadinessProblem | null {
   if (typeof email.subject !== "string" || !email.subject.trim()) return "subject_empty";
   return emailBodyProblem(email.content);
+}
+
+/**
+ * Says which half-finished block keeps an email from being saved, even as a
+ * draft: the mail service refuses a link without an address and an image
+ * without a file. Null when it can be saved.
+ */
+export function unfinishedBlockMessage(content: unknown): string | null {
+  for (const block of blocksOf(content) ?? []) {
+    if (!block || typeof block !== "object") continue;
+    const { blockType, settings } = block as {
+      blockType?: unknown;
+      settings?: { url?: unknown; src?: unknown } | null;
+    };
+    if (blockType === "link" && !settings?.url) {
+      return "A button or link in this email has no address. Add its address, or remove it, to save the email.";
+    }
+    if (blockType === "image" && !settings?.src) {
+      return "An image in this email hasn't been chosen. Choose one, or remove it, to save the email.";
+    }
+  }
+  return null;
 }

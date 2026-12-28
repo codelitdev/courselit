@@ -84,12 +84,14 @@ The **On send, tag contact** setting adds or removes one tag on the contact when
 
 Edits are not saved in the background. Click **Save** to keep them. If you try to leave with unsaved changes, you are asked first, and some actions such as **Activate** and **Edit content** save them for you.
 
+Changes to the emails of an active sequence are live as soon as you save them: everyone who hasn't received that email yet gets the new version. A published email in an active sequence has to stay ready to send, so saving it with an empty body or starter text is refused.
+
 Click **Activate** to start the sequence. Click **Pause** to stop it. While it is paused, nobody new enters.
 
 Before a sequence can start:
 
 - At least one email must be published. If none is, clicking **Activate** tells you so.
-- Every published email needs a subject and a body that is not empty or still sample text, its images need to be chosen, and its buttons and links need an address. Until then **Activate** is disabled, with the reason shown.
+- Every published email needs a subject and a body that is not empty and has no starter or sample text left in it, its images need to be chosen, and its buttons and links need an address. Until then **Activate** is disabled, with the reason shown.
 - You must have added your [mailing address](/docs/marketing/marketing-settings). If it is missing, clicking **Activate** opens a dialog that sends you to **Open mail settings**.
 
 ## Watch the results

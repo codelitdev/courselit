@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { emailBodyProblem, emailReadinessProblem } from "./email-readiness.js";
+import {
+  EMAIL_READINESS_MESSAGES,
+  emailBodyProblem,
+  emailReadinessProblem,
+  unfinishedBlockMessage,
+} from "./email-readiness.js";
 
 const text = (content: string) => ({ blockType: "text", settings: { content } });
 const footer = text("{{address}}\n\n[Unsubscribe]({{unsubscribe_link}})");
@@ -37,21 +42,42 @@ describe("emailBodyProblem", () => {
     ).toBe("body_placeholder");
   });
 
-  it("accepts an email the creator wrote, even if a starter line is left in", () => {
-    // An edited starter heading is the creator's own text.
-    expect(
-      emailBodyProblem(
-        body(text("# Start writing here 2\n\nAdd your message, links, and call to action."), footer),
-      ),
-    ).toBeNull();
-    // The starter heading kept above the creator's own words.
-    expect(emailBodyProblem(body(text("# Start writing here\n\nOur next sprint starts Monday.")))).toBeNull();
-    // Their own block after an untouched starter block.
-    expect(
-      emailBodyProblem(
-        body(text("# Start writing here\n\nAdd your message, links, and call to action."), text("## Header 2\n\n- Orange")),
-      ),
-    ).toBeNull();
+  it("refuses a starter line left beside the creator's own words", () => {
+    const starter = text("# Start writing here\n\nAdd your message, links, and call to action.");
+    for (const left of [
+      body(text("# Start writing here\n\nOur next sprint starts Monday.")),
+      body(text("# Big news\n\nAdd your message, links, and call to action."), footer),
+      body(starter, text("## Header 2\n\n- Orange")),
+      body(text("# Start writing here 2\n\nAdd your message, links, and call to action."), footer),
+    ]) {
+      expect(emailBodyProblem(left)).toBe("body_placeholder");
+    }
+    expect(EMAIL_READINESS_MESSAGES.body_placeholder).toContain("Start writing here");
+    expect(EMAIL_READINESS_MESSAGES.body_placeholder).toContain(
+      "Add your message, links, and call to action.",
+    );
+  });
+
+  it("accepts the short starter line as real copy once it isn't the starter's heading", () => {
+    for (const copy of [
+      "# Lesson one\n\nStart writing here",
+      "# Lesson one\n\n## Start writing here\n\nOpen the notebook.",
+      "- Start writing here\n- Then share it",
+      "# Start writing here, today",
+    ]) {
+      expect(emailBodyProblem(body(text(copy), footer))).toBeNull();
+    }
+  });
+
+  it("refuses the sample email the editors fall back to", () => {
+    for (const sample of [
+      "# Your Company Name\n\nThis is some paragraph text.",
+      "# Your Company Name\n\nWe launched.",
+      "# We launched\n\nThis is some paragraph text.",
+    ]) {
+      expect(emailBodyProblem(body(text(sample), footer))).toBe("template_text");
+    }
+    expect(emailBodyProblem(body(text("Reply with:\n\n- Your company name"), footer))).toBeNull();
   });
 
   it("accepts a body the creator wrote", () => {
@@ -186,5 +212,24 @@ describe("blocks as the editor adds them", () => {
     expect(emailBodyProblem(body(text("Read [the post](https://example.com).")))).toBeNull();
     expect(emailBodyProblem(body(text("Read [your page]({{ page_url }}).")))).toBeNull();
     expect(emailBodyProblem(body(written, text("[Unsubscribe]()")))).toBeNull();
+  });
+});
+
+describe("unfinishedBlockMessage", () => {
+  const block = (blockType: string, settings: unknown) => ({ blockType, settings });
+
+  it("names an emptied address or an unchosen image, which can't be saved", () => {
+    expect(unfinishedBlockMessage(body(text("Hi"), block("link", { text: "Go", url: "" })))).toContain(
+      "button or link",
+    );
+    expect(unfinishedBlockMessage(body(block("image", { src: "" }), footer))).toContain("image");
+    expect(unfinishedBlockMessage(body(block("image", {})))).toContain("image");
+  });
+
+  it("lets every other draft be saved", () => {
+    expect(unfinishedBlockMessage(body(block("link", { text: "Go", url: "#" })))).toBeNull();
+    expect(unfinishedBlockMessage(body(block("link", { text: "Go", url: "https://" })))).toBeNull();
+    expect(unfinishedBlockMessage(body(text(""), block("separator", {}), footer))).toBeNull();
+    expect(unfinishedBlockMessage(undefined)).toBeNull();
   });
 });

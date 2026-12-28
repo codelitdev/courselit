@@ -28,6 +28,7 @@ import {
   type ProvisionedTeamUsage,
   type ProvisionTeamInput,
   type ProvisionTeamResponse,
+  type PublishSequenceChangesInput,
   type RemoveTagResult,
   type RenameTagInput,
   type RenameTagResult,
@@ -695,6 +696,18 @@ export async function updateSendLitSequenceEmail(
     s.sequences.updateEmail(sequenceId, emailId, input),
   );
   return emailFromSequence(sequence, emailId);
+}
+
+/** While a sequence is active, `updateSendLitSequenceEmail` only saves subject
+ * and content as a draft; this makes the drafts what contacts get. Without
+ * `emailIds`, every draft of the sequence is published. */
+export async function publishSendLitSequenceChanges(
+  teamApiKey: string,
+  sequenceId: string,
+  input: PublishSequenceChangesInput = {},
+  options: SendLitClientOptions = {},
+): Promise<SendLitSequence> {
+  return team(teamApiKey, options, (s) => s.sequences.publishChanges(sequenceId, input));
 }
 
 export async function deleteSendLitSequenceEmail(
