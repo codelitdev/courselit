@@ -31,6 +31,7 @@ import {
   type PaymentKeyField,
   paymentSettingsChanged,
 } from "@/lib/payment-keys";
+import { NETWORK_ERROR_MESSAGE, responseMessage } from "@/lib/response-message";
 import { errorReason, RECENT_AUTHENTICATION_REASON } from "@/lib/sso";
 import { RecentSignInDialog } from "@/components/settings/recent-sign-in-dialog";
 import {
@@ -42,6 +43,7 @@ import {
 } from "@courselit/components-library";
 import { InlineLoadingScope } from "@/components/loading";
 import { ShallowLink } from "@/components/shallow-link";
+import { toast } from "sonner";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
@@ -223,6 +225,8 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
     Partial<Record<PaymentKeyField, string>>
   >({});
   const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 
 
   const [schoolId, setSchoolId] = useState<string | null>(null);
@@ -323,6 +327,9 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       });
       if (response.ok) setPaymentSettings((await response.json()) as SchoolPaymentSettings);
       else if (await needsRecentSignIn(response)) setPaymentReauthOpen(true);
+      else toast.error(await responseMessage(response, "Unable to connect the webhook."));
+    } catch {
+      toast.error(NETWORK_ERROR_MESSAGE);
     } finally {
       setWebhookRetrying(false);
     }
@@ -404,22 +411,36 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   }
 
   async function resetPaymentMethod() {
-    if (!schoolId) return;
-    const response = await fetch("/api/v1/school/payment-settings", {
-      method: "PATCH",
-      credentials: "include",
-      headers: { "content-type": "application/json", "x-school-id": schoolId },
-      body: JSON.stringify({ provider: null }),
-    });
-    if (await needsRecentSignIn(response)) {
+    if (!schoolId || resetting) return;
+    setResetting(true);
+    setResetError(null);
+    try {
+      const response = await fetch("/api/v1/school/payment-settings", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "content-type": "application/json", "x-school-id": schoolId },
+        body: JSON.stringify({ provider: null }),
+      });
+      if (await needsRecentSignIn(response)) {
+        setResetOpen(false);
+        setPaymentReauthOpen(true);
+        return;
+      }
+      if (!response.ok) {
+        setResetError(
+          await responseMessage(response, "Unable to reset the payment method."),
+        );
+        return;
+      }
+      setPaymentSettings((await response.json()) as SchoolPaymentSettings);
+      setPaymentMethod("");
       setResetOpen(false);
-      setPaymentReauthOpen(true);
-      return;
+    } catch {
+      setResetError(NETWORK_ERROR_MESSAGE);
+    } finally {
+      setResetting(false);
     }
-    setPaymentMethod("");
-    setResetOpen(false);
   }
-
 
   // On a narrow screen, /settings lists the sections and a URL that names one
   // opens it. The section routes (/settings/team) name one too.
@@ -920,7 +941,14 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           onOpenChange={setPaymentReauthOpen}
           description="Changing how your school takes payments needs a recent sign-in. Sign in again, then repeat the change."
         />
-        <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <Dialog
+          open={resetOpen}
+          onOpenChange={(open) => {
+            if (resetting) return;
+            setResetError(null);
+            setResetOpen(open);
+          }}
+        >
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Reset payment method?</DialogTitle>
@@ -929,19 +957,29 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                 an error. Free plans will keep on working.
               </DialogDescription>
             </DialogHeader>
+            {resetError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {resetError}
+              </p>
+            ) : null}
             <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setResetOpen(false)}
+                disabled={resetting}
+                onClick={() => {
+                  setResetError(null);
+                  setResetOpen(false);
+                }}
               >
                 Cancel
               </Button>
               <Button
                 type="button"
+                disabled={resetting}
                 onClick={() => void resetPaymentMethod()}
               >
-                Reset
+                {resetting ? "Resetting…" : "Reset"}
               </Button>
             </DialogFooter>
           </DialogContent>

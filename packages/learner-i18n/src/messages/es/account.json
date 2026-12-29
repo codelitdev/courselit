@@ -141,6 +141,8 @@
     "cancelledUntil": "Cancelada, acceso hasta el {date}",
     "cancelledPeriodEnd": "Cancelada, acceso hasta el final del período de facturación",
     "subscriptionEnded": "Suscripción terminada",
+    "pastDue": "Tu último pago falló, así que ahora mismo no tienes acceso. Se volverá a intentar el cobro.",
+    "cancelPastDueBody": "{item} termina ahora y no se te volverá a cobrar. Puedes comprarlo de nuevo cuando quieras.",
     "itemsLabel": "Artículos de este pedido",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (complemento): {amount}"

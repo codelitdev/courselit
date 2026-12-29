@@ -20,7 +20,8 @@ function purchaseStatus(
 type PurchaseSubscription = NonNullable<LearnerPurchaseDto["subscription"]>;
 
 /**
- * Whether a subscription still renews, for the learner's purchases. A trial
+ * Whether a subscription still renews, for the learner's purchases, or its
+ * renewal failed and the provider is retrying it. A trial
  * the learner cancelled keeps its access until it ends, even when the provider
  * (Razorpay) has already cancelled it.
  */
@@ -38,6 +39,9 @@ export function purchaseSubscription(
   },
   now: Date,
 ): PurchaseSubscription {
+  if (row.status === "past_due" && !row.replaced) {
+    return { status: "past_due", accessUntil: null };
+  }
   const ended = row.status === "cancelled" || row.status === "expired";
   const runsOut =
     !row.replaced &&
@@ -307,15 +311,25 @@ export async function listLearnerPurchases(
     .orderBy(desc(schema.communitySubscriptions.createdAt))
     .limit(MAX_PURCHASES);
 
-  // Installment plans can't be cancelled, so only subscriptions say whether
-  // they still renew.
   const subscriptionCheckouts = (
     rows: Array<{ attempt: { id: string }; plan: { kind: string } }>,
   ) => [
     ...new Set(
-      rows.filter((row) => row.plan.kind === "subscription").map((row) => row.attempt.id),
+      rows
+        .filter((row) => row.plan.kind === "subscription" || row.plan.kind === "installment")
+        .map((row) => row.attempt.id),
     ),
   ];
+  // Installments don't renew, so they only say when a payment is overdue.
+  const subscriptionOf = (
+    subscriptions: Map<string, PurchaseSubscription>,
+    row: { attempt: { id: string }; plan: { kind: string } },
+  ) => {
+    const subscription = subscriptions.get(row.attempt.id) ?? null;
+    return row.plan.kind === "installment" && subscription?.status !== "past_due"
+      ? null
+      : subscription;
+  };
   const [productSubscriptions, communitySubscriptions] = await Promise.all([
     subscriptionsOfCheckouts(
       db,
@@ -349,7 +363,7 @@ export async function listLearnerPurchases(
       productKind: row.product.kind,
       productSlug: row.product.slug,
       items: productLines.get(row.attempt.id) ?? [],
-      subscription: productSubscriptions.get(row.attempt.id) ?? null,
+      subscription: subscriptionOf(productSubscriptions, row),
       planName: row.plan.name,
       planKind: row.plan.kind,
       amountMinor: row.payment.amountMinor,
@@ -373,7 +387,7 @@ export async function listLearnerPurchases(
       productKind: null,
       productSlug: null,
       items: communityLines.get(row.attempt.id) ?? [],
-      subscription: communitySubscriptions.get(row.attempt.id) ?? null,
+      subscription: subscriptionOf(communitySubscriptions, row),
       planName: row.plan.name,
       planKind: row.plan.kind,
       amountMinor: row.payment.amountMinor,
@@ -395,7 +409,7 @@ export async function listLearnerPurchases(
       productKind: row.product.kind,
       productSlug: row.product.slug,
       items: productLines.get(row.attempt.id) ?? [],
-      subscription: productSubscriptions.get(row.attempt.id) ?? null,
+      subscription: subscriptionOf(productSubscriptions, row),
     })),
     ...communityTrials.map((row) => ({
       ...trialPurchase(row.subscription, row.attempt, row.plan, row.membership),
@@ -405,7 +419,7 @@ export async function listLearnerPurchases(
       productKind: null,
       productSlug: null,
       items: communityLines.get(row.attempt.id) ?? [],
-      subscription: communitySubscriptions.get(row.attempt.id) ?? null,
+      subscription: subscriptionOf(communitySubscriptions, row),
     })),
   ];
   return items

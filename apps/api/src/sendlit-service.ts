@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   type Clock,
   type PlatformError,
@@ -12,7 +13,7 @@ import { withSendLitSetupLock } from "./sendlit-setup-lock.js";
 export type Result<T, E = PlatformError> =
   | { ok: true; value: T }
   | { ok: false; error: E };
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
   SendLitApiError,
@@ -42,6 +43,7 @@ import {
   listSendLitTemplates,
   pauseSendLitSequence,
   provisionSendLitTeam,
+  publishSendLitSequenceChanges,
   removeSendLitContactTag,
   rotateSendLitTeamKey,
   sendLitConfig,
@@ -74,6 +76,7 @@ import {
 import {
   EMAIL_READINESS_MESSAGES,
   emailReadinessProblem,
+  unfinishedBlockMessage,
   type EmailReadinessProblem,
 } from "@courselit/api-contract/email-readiness";
 import { fromSendLitTrigger, toSendLitTrigger } from "./mail-triggers.js";
@@ -123,6 +126,19 @@ class EmailNotReadyError extends Error {
 /** Raised when a change to a sequence can't be saved as it was sent. */
 class SequenceChangeError extends Error {}
 
+/** Raised when an edit was saved but contacts still get the previous version. */
+class ChangesNotPublishedError extends Error {
+  constructor(readonly publishError: unknown) {
+    super("changes_not_published");
+  }
+}
+
+/** Refuses content the mail service won't store, naming the block. */
+function assertBlocksFinished(content: unknown): void {
+  const message = unfinishedBlockMessage(content);
+  if (message) throw new SequenceChangeError(message);
+}
+
 /** Whether `order` lists every one of `ids` exactly once and nothing else. */
 export function isCompleteOrder(order: readonly string[], ids: readonly string[]): boolean {
   const listed = new Set(order);
@@ -148,9 +164,41 @@ export function emailDelayInMillis(delayHours: number): number {
 const MAILING_ADDRESS_REQUIRED =
   "Add your mailing address in Marketing → Settings before sending email.";
 
+/** An email with its latest edits. SendLit keeps edits that contacts don't get
+ * yet in `draft`; `hasUnpublishedChanges` still tells them apart. */
+function withLatestEdits(email: SendLitSequenceEmail): SendLitSequenceEmail {
+  const { draft, ...live } = email;
+  return draft ? { ...live, subject: draft.subject, content: draft.content } : live;
+}
+
 /** A SendLit broadcast or sequence in CourseLit's vocabulary. */
 function fromSendLitSequence(sequence: SendLitSequence): SendLitSequence {
-  return fromSendLitAudience(fromSendLitTrigger(sequence));
+  return fromSendLitAudience(
+    fromSendLitTrigger(
+      sequence.emails
+        ? { ...sequence, emails: sequence.emails.map(withLatestEdits) }
+        : sequence,
+    ),
+  );
+}
+
+/** Makes saved edits what contacts get. */
+async function publishEdits(
+  teamApiKey: string,
+  sequenceId: string,
+  emailIds: string[],
+  config: SendLitConfig,
+): Promise<SendLitSequence> {
+  try {
+    return await publishSendLitSequenceChanges(
+      teamApiKey,
+      sequenceId,
+      { emailIds },
+      { config },
+    );
+  } catch (error) {
+    throw new ChangesNotPublishedError(error);
+  }
 }
 
 // Creators see the service's own explanation for request errors, and a
@@ -166,6 +214,17 @@ function mapSendLitError(error: unknown): PlatformError {
     return createPlatformError("validation_failed", {
       safeDetails: { reason: error.message },
       cause: error,
+    });
+  }
+  if (error instanceof ChangesNotPublishedError) {
+    const cause = mapSendLitError(error.publishError);
+    const detail =
+      cause.code === "validation_failed" ? ` ${String(cause.safeDetails?.reason ?? "")}` : "";
+    return createPlatformError(cause.code, {
+      safeDetails: {
+        reason: `Your changes are saved, but contacts still get the previous version. Try again to update it.${detail}`,
+      },
+      cause: error.publishError,
     });
   }
   if (error instanceof EmailNotReadyError) {
@@ -943,14 +1002,31 @@ export async function updateSequence(
           );
         }
       }
+      const updated = await updateSendLitSequence(
+        auth.teamApiKey,
+        sequenceId,
+        toSendLitTrigger({ ...input, ...audience }) as SendLitUpdateSequenceInput,
+        {
+          config: cfg,
+        },
+      );
+      // A broadcast's title is its subject, which is an edit to its email.
+      const drafted = updated.emails?.filter((email) => email.draft) ?? [];
+      if (
+        input.title === undefined ||
+        updated.type !== "broadcast" ||
+        updated.status !== "active" ||
+        drafted.length === 0
+      ) {
+        return fromSendLitSequence(updated);
+      }
+      assertSequenceEmailsReady({ type: "broadcast", emails: drafted.map(withLatestEdits) });
       return fromSendLitSequence(
-        await updateSendLitSequence(
+        await publishEdits(
           auth.teamApiKey,
           sequenceId,
-          toSendLitTrigger({ ...input, ...audience }) as SendLitUpdateSequenceInput,
-          {
-            config: cfg,
-          },
+          drafted.map((email) => email.emailId),
+          cfg,
         ),
       );
     },
@@ -988,16 +1064,18 @@ export async function addSequenceEmail(
     clock,
     async (auth, cfg) => {
       const { delayHours, ...email } = input;
-      return addSendLitSequenceEmail(
-        auth.teamApiKey,
-        sequenceId,
-        {
-          ...email,
-          ...(delayHours !== undefined
-            ? { delayInMillis: emailDelayInMillis(delayHours) }
-            : {}),
-        },
-        { config: cfg },
+      return withLatestEdits(
+        await addSendLitSequenceEmail(
+          auth.teamApiKey,
+          sequenceId,
+          {
+            ...email,
+            ...(delayHours !== undefined
+              ? { delayInMillis: emailDelayInMillis(delayHours) }
+              : {}),
+          },
+          { config: cfg },
+        ),
       );
     },
     config,
@@ -1048,13 +1126,17 @@ export async function updateSequenceEmail(
     schoolId,
     clock,
     async (auth, cfg) => {
-      const { delayHours, ...rest } = input;
-      const update = { ...rest };
+      assertBlocksFinished(input.content);
+      const { delayHours, ...change } = input;
+      const update = { ...change };
       // `delayInMillis` wins when both are sent, as it does for a new email.
       const setsDelay = delayHours !== undefined && input.delayInMillis === undefined;
       if (setsDelay) update.delayInMillis = emailDelayInMillis(delayHours);
+      // Saving or publishing an email makes its edits live in a running sequence.
+      const goesLive =
+        input.subject !== undefined || input.content !== undefined || input.published === true;
       const sequence =
-        setsDelay || input.published === true
+        setsDelay || goesLive
           ? await getSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg })
           : null;
       if (setsDelay && sequence?.type === "broadcast") {
@@ -1063,21 +1145,45 @@ export async function updateSequenceEmail(
           "delayHours is for the emails of a sequence. A broadcast has a send time instead.",
         );
       }
-      // Publishing into a sequence that is already sending would mail the
-      // email straight away, so it has to be ready. Drafts may stay rough.
-      if (sequence && input.published === true) {
-        const existing = sequence.emails?.find((item) => item.emailId === emailId);
-        if (sequence.status === "active" && existing) {
-          const problem = emailReadinessProblem({
-            subject: input.subject ?? existing.subject,
-            content: input.content ?? existing.content,
-          });
+      const existing = sequence?.emails?.find((item) => item.emailId === emailId);
+      const running = goesLive && sequence?.status === "active";
+      // A published email of a running sequence is sent as saved, so it has to
+      // be ready. Unpublished ones may stay rough, and one whose text isn't
+      // changing isn't rechecked, so its delay can always be changed.
+      if (running && existing && (input.published ?? existing.published)) {
+        const current = withLatestEdits(existing);
+        const next = {
+          subject: input.subject ?? current.subject,
+          content: input.content ?? current.content,
+        };
+        const live = { subject: existing.subject, content: existing.content };
+        if (!existing.published || !isDeepStrictEqual(next, live)) {
+          const problem = emailReadinessProblem(next);
           if (problem) throw new EmailNotReadyError(problem, emailId, null);
         }
       }
-      return updateSendLitSequenceEmail(auth.teamApiKey, sequenceId, emailId, update as SendLitUpdateSequenceEmailInput, {
-        config: cfg,
-      });
+      const save = (fields: typeof update) =>
+        updateSendLitSequenceEmail(
+          auth.teamApiKey,
+          sequenceId,
+          emailId,
+          fields as SendLitUpdateSequenceEmailInput,
+          { config: cfg },
+        );
+      if (!running) return withLatestEdits(await save(update));
+      // Turned on last: were its new text not published, contacts would get
+      // the text it had before.
+      const { published: _published, ...rest } = update;
+      const turnsOn = input.published === true && existing?.published === false;
+      let saved =
+        turnsOn && Object.keys(rest).length === 0
+          ? existing
+          : await save(turnsOn ? rest : update);
+      if (saved.draft) {
+        const sequenceNow = await publishEdits(auth.teamApiKey, sequenceId, [emailId], cfg);
+        saved = sequenceNow.emails.find((item) => item.emailId === emailId) ?? saved;
+      }
+      return withLatestEdits(turnsOn ? await save({ published: true }) : saved);
     },
     config,
   );
@@ -1164,9 +1270,22 @@ export async function startSequence(
         config: cfg,
       });
       if (!settings.postalAddress) throw new MailingAddressRequiredError();
-      assertSequenceEmailsReady(
-        await getSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg }),
-      );
+      const sequence = await getSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg });
+      assertSequenceEmailsReady({
+        type: sequence.type,
+        emails: sequence.emails?.map(withLatestEdits),
+      });
+      // Starting sends the published version, so edits still kept as a draft
+      // from when it last ran have to be published first.
+      const drafted = sequence.emails?.filter((email) => email.draft) ?? [];
+      if (drafted.length > 0) {
+        await publishEdits(
+          auth.teamApiKey,
+          sequenceId,
+          drafted.map((email) => email.emailId),
+          cfg,
+        );
+      }
       return fromSendLitSequence(
         await startSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg }),
       );
@@ -1212,7 +1331,11 @@ export async function getSequenceStats(
 }
 
 export type SequenceSubscriber = {
+  /** The mailing service's id. */
   contactId: string;
+  /** The id CourseLit's contact pages and API use; null when it has no such
+   * contact. */
+  accountId: string | null;
   email: string | null;
   name: string | null;
   subscribed: boolean | null;
@@ -1250,14 +1373,33 @@ export async function listSequenceSubscribers(
         ),
         getSendLitSequenceStats(auth.teamApiKey, sequenceId, { config: cfg }),
       ]);
+      const accounts = ids.length
+        ? await db
+            .select({
+              publicId: schema.schoolAccounts.publicId,
+              contactId: schema.schoolAccounts.sendlitContactId,
+            })
+            .from(schema.schoolAccounts)
+            .where(
+              and(
+                eq(schema.schoolAccounts.schoolId, schoolId),
+                inArray(schema.schoolAccounts.sendlitContactId, ids),
+                // Their contact page no longer opens.
+                ne(schema.schoolAccounts.status, "deletion_pending"),
+              ),
+            )
+        : [];
+      const accountIds = new Map(accounts.map((row) => [row.contactId, row.publicId]));
       const items = await Promise.all(
         ids.map(async (contactId): Promise<SequenceSubscriber> => {
+          const accountId = accountIds.get(contactId) ?? null;
           try {
             const contact = await getSendLitContact(auth.teamApiKey, contactId, {
               config: cfg,
             });
             return {
               contactId,
+              accountId,
               email: contact.email ?? null,
               name: contact.name ?? null,
               subscribed:
@@ -1267,7 +1409,7 @@ export async function listSequenceSubscribers(
             // Only a contact deleted since is shown as such; any other
             // failure fails the page rather than mislabelling the row.
             if (error instanceof SendLitApiError && error.status === 404) {
-              return { contactId, email: null, name: null, subscribed: null };
+              return { contactId, accountId, email: null, name: null, subscribed: null };
             }
             throw error;
           }
@@ -1372,8 +1514,9 @@ export async function createTemplate(
     db,
     schoolId,
     clock,
-    async (auth, cfg) =>
-      createSendLitTemplate(
+    async (auth, cfg) => {
+      assertBlocksFinished(input.content);
+      return createSendLitTemplate(
         auth.teamApiKey,
         {
           title: input.title ?? input.name ?? "Untitled Template",
@@ -1385,7 +1528,8 @@ export async function createTemplate(
           purpose: input.purpose,
         },
         { config: cfg },
-      ),
+      );
+    },
     config,
   );
 }
@@ -1424,8 +1568,9 @@ export async function updateTemplate(
     db,
     schoolId,
     clock,
-    (auth, cfg) =>
-      updateSendLitTemplate(
+    async (auth, cfg) => {
+      assertBlocksFinished(input.content);
+      return updateSendLitTemplate(
         auth.teamApiKey,
         templateId,
         {
@@ -1433,7 +1578,8 @@ export async function updateTemplate(
           content: input.content as SendLitTemplateContent | undefined,
         },
         { config: cfg },
-      ),
+      );
+    },
     config,
   );
 }

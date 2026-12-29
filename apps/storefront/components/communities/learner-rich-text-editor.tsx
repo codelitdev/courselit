@@ -7,7 +7,7 @@ import {
   ImagePickerContextProvider,
   type PickedImage,
 } from "@frontlit/text-editor";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useMediaUploaderLabels, useTextEditorLabels } from "@/components/frontlit-labels";
 import { LearnerText2 } from "@/components/themed-page-builder";
@@ -59,7 +59,7 @@ function annotateOwnedImages(
   return visit(document as RichTextNode) as Parameters<EditorProps["onChange"]>[0];
 }
 
-type LearnerRichTextEditorProps = Omit<EditorProps, "onError"> & {
+type LearnerRichTextEditorProps = Omit<EditorProps, "onError" | "onFlushChangeReady"> & {
   onError?: EditorProps["onError"];
   /** Offer the @ picker to mention people. On by default. */
   mentions?: boolean;
@@ -141,16 +141,33 @@ export function LearnerRichTextEditor({
     onError?.(message);
   }
 
+  // The editor reports typing after a pause. Every learner editor has a send or
+  // save button beside it, which must have the last words typed.
+  const flushChange = useRef<(() => void) | null>(null);
+  const onFlushChangeReady = useCallback((flush: () => void) => {
+    flushChange.current = flush;
+  }, []);
+  const { editable } = editorProps;
+  // Locking the editor counts as a change too. Reported later, when sending has
+  // emptied the box, it would bring the sent text back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the lock changes.
+  useEffect(() => {
+    flushChange.current?.();
+  }, [editable]);
+
   function handleChange(document: Parameters<EditorProps["onChange"]>[0]) {
     editorProps.onChange(annotateOwnedImages(document, selectedMediaByUrl.current));
   }
 
   return (
-    <div className="space-y-2">
+    // biome-ignore lint/a11y/noStaticElementInteractions: only listens for the editor losing focus.
+    <div className="space-y-2" onBlur={() => flushChange.current?.()}>
       <ImagePickerContextProvider pickImage={pickImage}>
         <Editor
           labels={textEditorLabels}
+          debounceMs={200}
           {...editorProps}
+          onFlushChangeReady={onFlushChangeReady}
           profile={profile}
           onChange={handleChange}
           onError={handleError}

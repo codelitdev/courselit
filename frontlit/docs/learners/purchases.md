@@ -12,7 +12,7 @@ A learner starts checkout from a product page with **Buy now**, or from your com
 
 - **Personal Information**: the signed-in learner's email and name. A learner who is not signed in uses the same sign-in form described in [Learner sign-in](/docs/learners/sign-in), so they can sign in without leaving checkout.
 - **Select Your Plan**: each plan with its name, description, price and the products it includes.
-- A question for the learner, only on free community plans where you approve members yourself.
+- A question for the learner, on every plan of a community where you approve members yourself.
 - An offer to add another product, when the plan has an [order bump](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump). Ticking it adds the product to the order.
 - An **Order summary** with the item, the plan and the **Total**. With an add-on ticked, it lists both items.
 
@@ -57,6 +57,7 @@ Learners open **Purchases** from the menu at the bottom of the dashboard sidebar
 - A status: **Paid**, **Refunded**, **Disputed**, **Failed**, **Partly refunded** or **Free trial**.
 - A button to **Open course**, **Open download** or **Go to the community**, shown for paid purchases.
 - **Manage subscription** or **Manage membership** for paid subscriptions that still renew.
+- For a subscription whose last payment failed, a note that says so and a **Cancel subscription** button, so the learner can stop it and buy again. Installment plans for a product don't have the button.
 - For a cancelled subscription or trial, "Cancelled, access until" and the date. Once it's over, the card says "Subscription ended".
 
 The order number is the reference your learners can quote when they contact you. A learner with no purchases sees "No purchases yet" and a **Browse products** button.
@@ -67,7 +68,7 @@ The order number is the reference your learners can quote when they contact you.
 | --- | --- |
 | Subscription to a product | On **Products**, the card shows "Subscription active, renews on" and a date. **Cancel subscription** stops future charges and keeps access until the end of the paid period, then access ends. |
 | Installments | The card shows how many installments are paid, for example "2 of 6 installments paid". Installment plans cannot be cancelled by the learner. Remaining installments are charged automatically, and once all are paid the learner has lifetime access. |
-| Community subscription | Leaving the community cancels the billing and ends access right away. See [What members see](/docs/communities/member-experience). |
+| Community subscription | Leaving the community stops future charges and keeps access until the end of the paid period, then access ends. If the last payment failed, or the plan is paid in installments, leaving ends it right away. See [What members see](/docs/communities/member-experience). |
 
 You can also cancel a customer's subscription yourself, or remove access, from the product's [Customers](/docs/learners/product-customers) screen.
 

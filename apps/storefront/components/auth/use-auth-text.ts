@@ -7,6 +7,7 @@ import type { AuthText } from "@/lib/login-methods";
 /** Sign-in messages in the school's language, for the React-free sign-in helpers. */
 export function useAuthText(): AuthText {
   const t = useTranslations("auth");
+  const tErrors = useTranslations("errors");
   return useMemo(
     () => ({
       signInWithProvider: (name: string) => t("signInWithProvider", { name }),
@@ -23,8 +24,9 @@ export function useAuthText(): AuthText {
       sendCodeFailed: t("sendCodeFailed"),
       invalidCode: t("invalidCode"),
       accountDeactivated: t("accountDeactivated"),
+      signInMethodDisabled: tErrors("reasons.sign_in_method_disabled"),
       saveNameFailed: t("nameStep.saveFailed"),
     }),
-    [t],
+    [t, tErrors],
   );
 }

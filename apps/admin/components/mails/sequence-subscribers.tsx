@@ -103,10 +103,10 @@ export function SequenceSubscribers({
                 ) : null}
               </>
             );
-            return subscriber.email ? (
+            return subscriber.accountId ? (
               <Link
                 key={subscriber.contactId}
-                href={`/contacts/${encodeURIComponent(subscriber.contactId)}`}
+                href={`/contacts/${encodeURIComponent(subscriber.accountId)}`}
                 className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/50"
               >
                 {row}

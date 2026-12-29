@@ -8,6 +8,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/loading";
 import { CourseLitEmailEditor } from "@/components/mails/courselit-email-editor";
+import {
+  AllowanceNote,
+  useMarketingAllowance,
+} from "@/components/mails/marketing-allowance";
 import { SendTestEmailButton } from "@/components/mails/send-test-email-dialog";
 import {
   EditorBackButton,
@@ -33,7 +37,9 @@ import {
   getFutureBroadcastDeliveryDate,
   isBroadcastScheduled,
 } from "@/lib/broadcast-status";
+import { saveEmailContent } from "@/lib/email-content-save";
 import { emailReadinessMessage } from "@/lib/email-readiness";
+import { broadcastAllowanceWarning } from "@/lib/marketing-allowance";
 import { loadSelectedSchool } from "@/lib/school-api";
 
 type BroadcastEmail = {
@@ -103,7 +109,8 @@ export default function EmailBroadcastEditorPage({
   const isSequenceEmailEditor = Boolean(sequenceEmailId);
 
   /** The email's own school, even when another tab made a different one active. */
-  const [schoolId, setSchoolId] = useState<string | null>(null);
+  const [school, setSchool] = useState<{ id: string; isOwner?: boolean } | null>(null);
+  const schoolId = school?.id;
   const schoolIdRef = useRef<string | null>(null);
   const schoolFetch = useCallback((path: string, init: RequestInit = {}) => {
     if (!schoolIdRef.current) throw new Error("The school isn't loaded yet.");
@@ -140,6 +147,9 @@ export default function EmailBroadcastEditorPage({
   // Explains why Send and Schedule are off; the API enforces the same rule.
   const unreadyReason = emailReadinessMessage({ subject, content: emailBody });
 
+  const allowance = useMarketingAllowance(isSequenceEmailEditor ? null : school);
+  const scheduleTime = parseBroadcastScheduleTime(scheduleDateTime);
+
   // Load sequence & email
   useEffect(() => {
     let cancelled = false;
@@ -149,10 +159,10 @@ export default function EmailBroadcastEditorPage({
 
     async function loadData() {
       try {
-        const school = await loadSelectedSchool();
+        const school = await loadSelectedSchool<{ id: string; isOwner?: boolean }>();
         if (cancelled) return;
         schoolIdRef.current = school.id;
-        setSchoolId(school.id);
+        setSchool(school);
         const res = await schoolFetch(`/api/v1/school/mails/sequences/${broadcastId}`, {
           credentials: "include",
           cache: "no-store",
@@ -262,33 +272,17 @@ export default function EmailBroadcastEditorPage({
       setError(null);
 
       try {
-        // 1. Update the email content and subject
-        const emailRes = await schoolFetch(
-          `/api/v1/school/mails/sequences/${broadcastId}/emails/${emailId}`,
-          {
-            method: "PATCH",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              subject: currentSubject,
-              content: bodyRef.current,
-              ...(!isSequenceEmailEditor ? { published: true } : {}),
-            }),
-          },
-        );
-
-        if (!emailRes.ok) {
-          throw new Error("Failed to save email content.");
-        }
-
-        // 2. Also update sequence title if changed
-        if (!isSequenceEmailEditor && sequence?.title !== currentSubject) {
-          await schoolFetch(`/api/v1/school/mails/sequences/${broadcastId}`, {
-            method: "PATCH",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: currentSubject }),
-          });
+        await saveEmailContent(schoolFetch, {
+          type: isSequenceEmailEditor ? "sequence" : "broadcast",
+          sequenceId: broadcastId,
+          emailId,
+          subject: currentSubject,
+          content: bodyRef.current,
+        });
+        if (!isSequenceEmailEditor) {
+          setSequence((current) =>
+            current ? { ...current, title: currentSubject } : current,
+          );
         }
 
         lastSavedPayload.current = payloadString;
@@ -334,9 +328,10 @@ export default function EmailBroadcastEditorPage({
     setSending(true);
     setError(null);
     try {
-      const savedOk = await save(true);
-      if (!savedOk) {
-        throw new Error("Could not save changes before sending.");
+      // A failed save has set the reason; the dialog would cover it.
+      if (!(await save(true))) {
+        setSendConfirmOpen(false);
+        return;
       }
 
       if (!emailId) {
@@ -376,6 +371,7 @@ export default function EmailBroadcastEditorPage({
       setSendConfirmOpen(false);
       router.push(`/marketing/broadcasts/${encodeURIComponent(broadcastId)}/edit`);
     } catch (err) {
+      setSendConfirmOpen(false);
       setError(err instanceof Error ? err.message : "Failed to send broadcast.");
     } finally {
       setSending(false);
@@ -399,7 +395,8 @@ export default function EmailBroadcastEditorPage({
     setScheduleError(null);
     try {
       if (!(await save(true))) {
-        throw new Error("Could not save changes before scheduling.");
+        setScheduleConfirmOpen(false);
+        return;
       }
 
       const emailResponse = await schoolFetch(
@@ -565,7 +562,7 @@ export default function EmailBroadcastEditorPage({
 
           {emailId ? (
             <SendTestEmailButton
-              schoolId={schoolId ?? undefined}
+              schoolId={schoolId}
               sequenceId={broadcastId}
               emailId={emailId}
               disabled={saving || sending || scheduling}
@@ -705,6 +702,9 @@ export default function EmailBroadcastEditorPage({
               action cannot be undone.
             </DialogDescription>
           </DialogHeader>
+          <AllowanceNote>
+            {broadcastAllowanceWarning(allowance, { recipients: null })}
+          </AllowanceNote>
           <DialogFooter>
             <Button
               type="button"
@@ -761,6 +761,12 @@ export default function EmailBroadcastEditorPage({
                 {scheduleError}
               </p>
             ) : null}
+            <AllowanceNote>
+              {broadcastAllowanceWarning(allowance, {
+                recipients: null,
+                sendAt: scheduleTime.ok ? scheduleTime.sendAt : null,
+              })}
+            </AllowanceNote>
           </div>
           <DialogFooter>
             <Button

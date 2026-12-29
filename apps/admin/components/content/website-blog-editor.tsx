@@ -381,7 +381,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                     value={draft.slug}
                     onChange={(event) => setDraftValue("slug", event.target.value)}
                     onBlur={handleSlugSave}
-                    disabled={saving || publishing}
+                    disabled={publishing}
                   />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -415,7 +415,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                   }}
                   placeholder="A short description for blog listings."
                   className="mt-1 min-h-28"
-                  disabled={saving || publishing}
+                  disabled={publishing}
                 />
                 {excerptError ? (
                   <p
@@ -439,7 +439,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                   }}
                   placeholder="Product, engineering, launch"
                   className="mt-1"
-                  disabled={saving || publishing}
+                  disabled={publishing}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
                   Separate tags with commas.

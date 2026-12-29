@@ -1868,6 +1868,11 @@ export async function deleteMedia(
   try {
     await deleteMediaFile(client, ctx.tenantId!, row);
   } catch {
+    // The file is still there: back in the library, so it can be tried again.
+    await db
+      .update(schema.media)
+      .set({ status: "active", updatedAt: clock.now() })
+      .where(eq(schema.media.id, row.id));
     return { ok: false, error: createPlatformError("internal_error") };
   }
   await db.transaction(async (tx) => {

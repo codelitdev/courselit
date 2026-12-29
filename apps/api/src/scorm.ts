@@ -1,4 +1,5 @@
 import type { PlatformRequestContext } from "@codelitdev/platform";
+import { SCORM_MAX_UPDATES } from "@courselit/api-contract/scorm";
 import {
   type Clock,
   createPlatformError,
@@ -16,7 +17,6 @@ import type { AppDb } from "./types.js";
 
 const DEFAULT_SCORM_STATE: Record<string, unknown> = { cmi: {} };
 const UNSAFE_PATH_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);
-const MAX_UPDATE_COUNT = 100;
 const MAX_PATH_LENGTH = 255;
 const MAX_STATE_BYTES = 256 * 1024;
 const MAX_PACKAGE_BYTES = 300 * 1024 * 1024;
@@ -243,7 +243,7 @@ export async function updateScormRuntimeState(
   { ok: true; value: ScormRuntimeStateDto } | { ok: false; error: PlatformError }
 > {
   const updateEntries = Object.entries(updates);
-  if (updateEntries.length === 0 || updateEntries.length > MAX_UPDATE_COUNT) {
+  if (updateEntries.length === 0 || updateEntries.length > SCORM_MAX_UPDATES) {
     return invalid("invalid_update_count");
   }
   if (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   cancellationNote,
+  cancelOverduePath,
   gotForFree,
   latestOfEachOrder,
   manageSubscriptionLink,
@@ -47,6 +48,35 @@ describe("manageSubscriptionLink", () => {
     expect(
       manageSubscriptionLink({ ...purchase, resourceType: "community" }, labels)?.label,
     ).toBe("Gestionar membresía");
+  });
+});
+
+describe("a failed renewal", () => {
+  const overdue = {
+    ...purchase,
+    subscription: { status: "past_due" as const, accessUntil: null },
+  };
+
+  it("says so, opens nothing and can be cancelled from the purchase", () => {
+    expect(cancellationNote(overdue)).toEqual({ key: "pastDue" });
+    expect(purchaseGivesAccess(overdue)).toBe(false);
+    expect(manageSubscriptionLink(overdue)).toBeNull();
+    expect(cancelOverduePath(overdue)).toBe(
+      "/api/v1/learner/products/prd_1/subscription/cancel",
+    );
+  });
+
+  it("leaves the community, for installments too", () => {
+    const community = { ...overdue, resourceType: "community" as const, resourceId: "com_1" };
+    const path = "/api/v1/learner/communities/com_1/leave";
+    expect(cancelOverduePath(community)).toBe(path);
+    expect(cancelOverduePath({ ...community, planKind: "installment" })).toBe(path);
+  });
+
+  it("offers no cancellation learners don't have, or no longer need", () => {
+    expect(cancelOverduePath({ ...overdue, planKind: "installment" })).toBeNull();
+    expect(cancelOverduePath({ ...overdue, status: "refunded" })).toBeNull();
+    expect(cancelOverduePath(purchase)).toBeNull();
   });
 });
 

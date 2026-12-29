@@ -237,6 +237,8 @@ describe.serial("one MCP tool per operation", () => {
       "delete_section",
       "publish_school_website_page",
       "start_mail_sequence",
+      "update_mail_sequence_email",
+      "invite_community_member",
       "update_school_code_injection",
     ]) {
       expect(tools.get(name)?.annotations?.destructiveHint).toBe(true);

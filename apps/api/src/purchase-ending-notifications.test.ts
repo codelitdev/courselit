@@ -243,6 +243,15 @@ describe("purchaseSubscription", () => {
     expect(purchaseSubscription({ ...trial, cancelAt: now }, now).status).toBe("ended");
   });
 
+  it("is overdue while a failed renewal is retried, whatever was scheduled", () => {
+    const overdue = { ...running, status: "past_due" as const, cancelScheduled: true };
+    expect(purchaseSubscription(overdue, now)).toEqual({
+      status: "past_due",
+      accessUntil: null,
+    });
+    expect(purchaseSubscription({ ...overdue, replaced: true }, now).status).toBe("ended");
+  });
+
   it("has ended once cancelled, expired or replaced by another plan", () => {
     expect(purchaseSubscription({ ...running, status: "cancelled" }, now).status).toBe("ended");
     expect(purchaseSubscription({ ...running, status: "expired" }, now).status).toBe("ended");

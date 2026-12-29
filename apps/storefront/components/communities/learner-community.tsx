@@ -460,6 +460,11 @@ function MediaAttachments({
 
 export { requestJson } from "@/lib/request-json";
 
+/** Each post's comment box and each reply box keeps a draft of its own. */
+function commentDraftKey(postId: string, parentCommentId: string | null) {
+  return parentCommentId ? `${postId}:${parentCommentId}` : postId;
+}
+
 export function useLearnerSession(_nextPath = "/communities") {
   const { learner, checking } = useLearnerSessionState();
   return { learner: learner as Learner | null, checking };
@@ -898,7 +903,7 @@ export function LearnerCommunity({
 
   function selectPostEditMedia(selected: SelectedMedia<LearnerCommunityMedia>) {
     if (!selected.media) {
-      setError(t("media.selectFirst"));
+      toast.error(t("media.selectFirst"));
       return;
     }
     const media = selected.media;
@@ -907,7 +912,7 @@ export function LearnerCommunity({
       media.id,
     ];
     if (nextIds.length > 10) {
-      setError(t("media.discussionLimit", { max: 10 }));
+      toast.error(t("media.discussionLimit", { max: 10 }));
       return;
     }
     postEditMediaIdsRef.current = nextIds;
@@ -915,7 +920,6 @@ export function LearnerCommunity({
       ...current.filter((item) => item.id !== media.id),
       selectedMediaToAttachment(media, untitledMedia),
     ]);
-    setError(null);
   }
 
   function removePostEditMedia(id: string) {
@@ -925,48 +929,46 @@ export function LearnerCommunity({
     setPostEditMedia((current) => current.filter((media) => media.id !== id));
   }
 
-  function updateCommentMedia(postId: string, next: LearnerCommunityMedia[]) {
-    commentMediaRefs.current = { ...commentMediaRefs.current, [postId]: next };
+  function updateCommentMedia(draftKey: string, next: LearnerCommunityMedia[]) {
+    commentMediaRefs.current = { ...commentMediaRefs.current, [draftKey]: next };
     setCommentMedia(commentMediaRefs.current);
   }
 
-  function updateCommentDraft(postId: string, value: string) {
-    commentDraftsRef.current = { ...commentDraftsRef.current, [postId]: value };
+  function updateCommentDraft(draftKey: string, value: string) {
+    commentDraftsRef.current = { ...commentDraftsRef.current, [draftKey]: value };
     setCommentDrafts(commentDraftsRef.current);
   }
 
-  function resetCommentEditor(postId: string) {
-    updateCommentDraft(postId, "");
+  function resetCommentEditor(draftKey: string) {
+    updateCommentDraft(draftKey, "");
     setCommentEditorVersions((current) => ({
       ...current,
-      [postId]: (current[postId] ?? 0) + 1,
+      [draftKey]: (current[draftKey] ?? 0) + 1,
     }));
   }
 
-  function toggleReplyTarget(postId: string, commentId: string) {
+  function toggleReplyTarget(commentId: string) {
     setReplyToCommentId((current) => (current === commentId ? null : commentId));
-    resetCommentEditor(postId);
   }
 
   function selectCommentMedia(
-    postId: string,
+    draftKey: string,
     selected: SelectedMedia<LearnerCommunityMedia>,
   ) {
     if (!selected.media) {
-      setError(t("media.selectFirst"));
+      toast.error(t("media.selectFirst"));
       return;
     }
-    const current = commentMediaRefs.current[postId] ?? [];
+    const current = commentMediaRefs.current[draftKey] ?? [];
     const next = [
       ...current.filter((item) => item.id !== selected.media?.id),
       selected.media,
     ];
     if (next.length > 10) {
-      setError(t("media.commentLimit", { max: 10 }));
+      toast.error(t("media.commentLimit", { max: 10 }));
       return;
     }
-    updateCommentMedia(postId, next);
-    setError(null);
+    updateCommentMedia(draftKey, next);
   }
 
   function requestJoin(plan: CommunityPlan) {
@@ -995,7 +997,6 @@ export function LearnerCommunity({
   async function trialCheckout(plan: CommunityPlan) {
     if (!community || joining) return;
     setJoining(true);
-    setError(null);
     try {
       const session = await requestJson<{ id?: unknown }>(
         publicApiPath(schoolId, "/checkout-sessions"),
@@ -1009,7 +1010,7 @@ export function LearnerCommunity({
       }
       window.location.assign(`/checkout?session=${encodeURIComponent(session.id)}`);
     } catch (caught) {
-      setError(errorText(caught, t("errors.join")));
+      toast.error(errorText(caught, t("errors.join")));
       setJoining(false);
     }
   }
@@ -1017,7 +1018,6 @@ export function LearnerCommunity({
   async function checkout(plan: CommunityPlan, reason = "") {
     if (!community || joining) return;
     setJoining(true);
-    setError(null);
     try {
       const checkout = await requestJson<{
         checkoutUrl: string | null;
@@ -1071,7 +1071,7 @@ export function LearnerCommunity({
       // instead of waiting for the learner to refresh the page.
       window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.join")),
       );
     } finally {
@@ -1118,7 +1118,10 @@ export function LearnerCommunity({
       }
       setExpandedPostId(postId);
     } catch (caught) {
-      setError(errorText(caught, t("errors.loadComments")));
+      const message = errorText(caught, t("errors.loadComments"));
+      // "Load more" sits far below the page's own error line.
+      if (page.cursor || page.before) toast.error(message);
+      else setError(message);
     }
   }, [t]);
 
@@ -1214,7 +1217,7 @@ export function LearnerCommunity({
     try {
       await loadComments(postId, { cursor });
     } catch {
-      // loadComments reports the request error in the shared error state.
+      // loadComments reports the request error itself.
     } finally {
       setLoadingMoreCommentsPostId(null);
     }
@@ -1232,7 +1235,8 @@ export function LearnerCommunity({
   }
 
   async function createComment(postId: string, parentCommentId: string | null) {
-    const draft = commentDraftsRef.current[postId]?.trim() ?? "";
+    const draftKey = commentDraftKey(postId, parentCommentId);
+    const draft = commentDraftsRef.current[draftKey]?.trim() ?? "";
     if (!communityDescriptionHasContent(draft) || busy) return;
     setBusy(true);
     try {
@@ -1244,14 +1248,14 @@ export function LearnerCommunity({
           body: JSON.stringify({
             content: draft,
             parentCommentId,
-            mediaIds: (commentMediaRefs.current[postId] ?? []).map((media) => media.id),
+            mediaIds: (commentMediaRefs.current[draftKey] ?? []).map((media) => media.id),
           }),
         },
       );
-      resetCommentEditor(postId);
-      updateCommentMedia(postId, []);
+      resetCommentEditor(draftKey);
+      updateCommentMedia(draftKey, []);
       announceCommunityActivity();
-      setReplyToCommentId(null);
+      setReplyToCommentId((current) => (current === parentCommentId ? null : current));
       // Shown in place (a reply under its comment), with no reload: on a long
       // thread the first page wouldn't hold it.
       setComments((current) => ({
@@ -1266,7 +1270,7 @@ export function LearnerCommunity({
         ),
       );
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.addComment")),
       );
     } finally {
@@ -1295,7 +1299,7 @@ export function LearnerCommunity({
       );
       announceCommunityActivity();
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.reactPost")),
       );
     }
@@ -1327,7 +1331,7 @@ export function LearnerCommunity({
       }));
       announceCommunityActivity();
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.reactComment")),
       );
     }
@@ -1347,7 +1351,7 @@ export function LearnerCommunity({
         return next;
       });
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.updateNotifications")),
       );
     }
@@ -1366,7 +1370,7 @@ export function LearnerCommunity({
       });
       toast.success(save ? t("toasts.postSaved") : t("toasts.postUnsaved"));
     } catch (caught) {
-      setError(errorText(caught, t("errors.savePost")));
+      toast.error(errorText(caught, t("errors.savePost")));
     }
   }
 
@@ -1416,7 +1420,7 @@ export function LearnerCommunity({
         toast.info(errorText(caught));
         return;
       }
-      setError(
+      toast.error(
         errorText(caught, t("errors.report")),
       );
     }
@@ -1436,7 +1440,7 @@ export function LearnerCommunity({
       if (onPostRemoved) onPostRemoved();
       else router.push(spaceFeedPath);
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.deletePost")),
       );
     }
@@ -1462,7 +1466,7 @@ export function LearnerCommunity({
         [postId]: removeComment(current[postId] ?? [], commentId, new Date().toISOString()),
       }));
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.deleteComment")),
       );
     }
@@ -1491,7 +1495,7 @@ export function LearnerCommunity({
       }));
       setEditingCommentId(null);
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.updateComment")),
       );
     } finally {
@@ -1546,7 +1550,7 @@ export function LearnerCommunity({
       }
       setPostableSpaces(spaces);
     } catch (caught) {
-      setError(errorText(caught, t("errors.loadSpaces")));
+      toast.error(errorText(caught, t("errors.loadSpaces")));
     }
   }
 
@@ -1603,7 +1607,7 @@ export function LearnerCommunity({
       setPostEditVideos([]);
       postEditMediaIdsRef.current = [];
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.updatePost")),
       );
     } finally {
@@ -1621,7 +1625,7 @@ export function LearnerCommunity({
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
     } catch (caught) {
-      setError(
+      toast.error(
         errorText(caught, t("errors.pinPost")),
       );
     }
@@ -1641,36 +1645,35 @@ export function LearnerCommunity({
       );
       if (updated.commentsLocked) setReplyToCommentId(null);
     } catch (caught) {
-      setError(errorText(caught, t("errors.lockComments")));
+      toast.error(errorText(caught, t("errors.lockComments")));
     }
   }
 
   function commentComposer(targetPostId: string, parentCommentId: string | null) {
     const isReply = Boolean(parentCommentId);
+    const draftKey = commentDraftKey(targetPostId, parentCommentId);
     return (
       <div className="grid gap-3">
         <MediaAttachments
-          items={(commentMedia[targetPostId] ?? []).map((media) =>
+          items={(commentMedia[draftKey] ?? []).map((media) =>
             selectedMediaToAttachment(media, untitledMedia),
           )}
           onRemove={(id) =>
             updateCommentMedia(
-              targetPostId,
-              (commentMediaRefs.current[targetPostId] ?? []).filter(
+              draftKey,
+              (commentMediaRefs.current[draftKey] ?? []).filter(
                 (media) => media.id !== id,
               ),
             )
           }
         />
         <LearnerRichTextEditor
-          key={[
-            targetPostId,
-            parentCommentId ?? "comment",
-            commentEditorVersions[targetPostId] ?? 0,
-          ].join("-")}
-          initialContent={communityEditorContent(commentDrafts[targetPostId] ?? "")}
+          key={`${draftKey}-${commentEditorVersions[draftKey] ?? 0}`}
+          // Sending empties the box, so nothing may be typed meanwhile.
+          editable={!busy}
+          initialContent={communityEditorContent(commentDrafts[draftKey] ?? "")}
           onChange={(document) =>
-            updateCommentDraft(targetPostId, JSON.stringify(document))
+            updateCommentDraft(draftKey, JSON.stringify(document))
           }
           placeholder={
             isReply ? t("comments.replyPlaceholder") : t("comments.commentPlaceholder")
@@ -1689,9 +1692,9 @@ export function LearnerCommunity({
             acceptedTypes={COMMUNITY_MEDIA_ACCEPTED_TYPES}
             allowUnsplash={false}
             maxUploadBytes={100_000_000}
-            onSelect={(selected) => selectCommentMedia(targetPostId, selected)}
+            onSelect={(selected) => selectCommentMedia(draftKey, selected)}
           >
-            <Button type="button" variant="outline" size="sm">
+            <Button type="button" variant="outline" size="sm" disabled={busy}>
               <Paperclip className="size-4" /> {t("media.attach")}
             </Button>
           </MediaUploadDialog>
@@ -1701,7 +1704,8 @@ export function LearnerCommunity({
               size="sm"
               variant="outline"
               onClick={() => {
-                resetCommentEditor(targetPostId);
+                resetCommentEditor(draftKey);
+                updateCommentMedia(draftKey, []);
                 setReplyToCommentId(null);
               }}
             >
@@ -1712,7 +1716,7 @@ export function LearnerCommunity({
             type="button"
             size="sm"
             disabled={
-              busy || !communityDescriptionHasContent(commentDrafts[targetPostId] ?? "")
+              busy || !communityDescriptionHasContent(commentDrafts[draftKey] ?? "")
             }
             onClick={() => void createComment(targetPostId, parentCommentId)}
           >
@@ -2198,6 +2202,7 @@ export function LearnerCommunity({
                                         <div className="grid gap-2">
                                           <LearnerRichTextEditor
                                             key={`comment-edit-${comment.id}`}
+                                            editable={!savingCommentEdit}
                                             initialContent={communityEditorContent(
                                               comment.content,
                                             )}
@@ -2254,7 +2259,7 @@ export function LearnerCommunity({
                                         }
                                         onReply={
                                           composerAcceptsComments(composerFor(post))
-                                            ? () => toggleReplyTarget(post.id, comment.id)
+                                            ? () => toggleReplyTarget(comment.id)
                                             : undefined
                                         }
                                         readOnly={muted}

@@ -28,6 +28,7 @@ import {
 } from "./school-trials.js";
 import { createSchool, schoolCreationRefusal } from "./schools.js";
 import { seedWorld } from "./seed.js";
+import { refuseNewJobs } from "./test-refuse-jobs.js";
 import { ssoEnforcementApplies } from "./sign-in-policy.js";
 import { importSchool, removeImportedSchool, suspendSchool, unsuspendSchool } from "./staff.js";
 
@@ -357,6 +358,26 @@ describe("evaluateSchoolLifecycle", () => {
     await t.runtime.close();
   });
 
+  it("still tells the owner when the worker stopped before queueing the notice", async () => {
+    const t = await setup();
+    const school = await cardlessTrialSchool(t, "crash-school");
+    const later = {
+      ...t.deps,
+      clock: at(new Date(START.getTime() + (TRIAL_DAYS + 1) * DAY)),
+    };
+    const allowJobs = await refuseNewJobs(t.runtime.db);
+    try {
+      await expect(evaluateSchoolLifecycle(later, school.id)).rejects.toThrow();
+    } finally {
+      await allowJobs();
+    }
+    expect((await status(t, school.id)).status).toBe("active");
+
+    expect(await evaluateSchoolLifecycle(later, school.id)).toBe("read_only");
+    expect(await ownerNotices(t, school.id)).toHaveLength(1);
+    await t.runtime.close();
+  });
+
   it("warns the owner 7 days and 1 day before deletion, once each", async () => {
     const t = await setup();
     const school = await cardlessTrialSchool(t, "warn-school");
@@ -408,6 +429,18 @@ describe("evaluateSchoolLifecycle", () => {
     const pending = await newSchool(t, "pending-school");
     expect(await evaluateSchoolLifecycle(t.deps, pending.id)).toBe("unchanged");
     const late = { ...t.deps, clock: at(new Date(START.getTime() + PENDING_CHECKOUT_DAYS * DAY)) };
+    // Not while its owner may be paying.
+    const paying = {
+      ...late,
+      billing: {
+        commercialState: async (id: string) => ({
+          ...(await t.deps.billing.commercialState(id)),
+          pendingCheckout: true,
+        }),
+      },
+    };
+    expect(await evaluateSchoolLifecycle(paying, pending.id)).toBe("unchanged");
+    expect((await status(t, pending.id)).status).toBe("pending_checkout");
     expect(await evaluateSchoolLifecycle(late, pending.id)).toBe("expired_pending");
     expect((await status(t, pending.id)).status).toBe("deleted");
     await t.runtime.close();

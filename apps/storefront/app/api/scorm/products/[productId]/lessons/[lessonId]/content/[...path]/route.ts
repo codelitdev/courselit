@@ -1,7 +1,8 @@
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { type ByteRange, parseByteRange } from "@/lib/byte-range";
 import { forwardedForHeaders } from "@/lib/forwarded-for";
 import { resolveSchoolForRequest } from "@/lib/school-resolution";
 import { extractZip } from "@/lib/scorm-extract";
@@ -50,21 +51,31 @@ function safeRequestedPath(value: string): string | null {
 }
 
 async function findFileCaseInsensitive(baseDir: string, requestedPath: string) {
-  let currentDir = baseDir;
-  for (const [index, segment] of requestedPath.split("/").entries()) {
-    const entries = await readdir(currentDir);
+  let current = baseDir;
+  for (const segment of requestedPath.split("/")) {
+    const entries = await readdir(current);
     const match = entries.find((entry) => entry.toLowerCase() === segment.toLowerCase());
     if (!match) return null;
-    currentDir = path.join(currentDir, match);
-    if (index === requestedPath.split("/").length - 1) {
-      try {
-        return await readFile(currentDir);
-      } catch {
-        return null;
-      }
-    }
+    current = path.join(current, match);
   }
-  return null;
+  const info = await stat(current).catch(() => null);
+  return info?.isFile() ? { path: current, size: info.size } : null;
+}
+
+async function readRange(filePath: string, { start, end }: ByteRange) {
+  const file = await open(filePath);
+  try {
+    const bytes = new Uint8Array(end - start + 1);
+    let read = 0;
+    while (read < bytes.length) {
+      const { bytesRead } = await file.read(bytes, read, bytes.length - read, start + read);
+      if (bytesRead === 0) throw new Error("scorm_file_truncated");
+      read += bytesRead;
+    }
+    return bytes;
+  } finally {
+    await file.close();
+  }
 }
 
 async function extractPackage(mediaId: string, url: string): Promise<void> {
@@ -167,12 +178,41 @@ export async function GET(
     const file = await findFileCaseInsensitive(path.join(CACHE_ROOT, media.id), requestedPath);
     if (!file) return NextResponse.json({ message: "File not found in SCORM package" }, { status: 404 });
     const contentType = MIME_TYPES[path.extname(requestedPath).toLowerCase()] ?? "application/octet-stream";
-    return new NextResponse(file, {
+    const headers = {
+      "content-type": contentType,
+      "cache-control": "private, max-age=3600",
+      "content-disposition": "inline",
+      "x-content-type-options": "nosniff",
+      "accept-ranges": "bytes",
+    };
+    // Safari only plays video from servers that answer byte ranges. If-Range
+    // names a version of the file, and we give out none, so it never matches.
+    const range = request.headers.has("if-range")
+      ? null
+      : parseByteRange(request.headers.get("range"), file.size);
+    if (range === "unsatisfiable") {
+      return new NextResponse(null, {
+        status: 416,
+        headers: {
+          "accept-ranges": "bytes",
+          "cache-control": "no-store",
+          "content-range": `bytes */${file.size}`,
+        },
+      });
+    }
+    const sent = range ?? { start: 0, end: file.size - 1 };
+    return new NextResponse(await readRange(file.path, sent), {
+      status: range ? 206 : 200,
       headers: {
-        "content-type": contentType,
-        "cache-control": "private, max-age=3600",
-        "content-disposition": "inline",
-        "x-content-type-options": "nosniff",
+        ...headers,
+        "content-length": String(sent.end - sent.start + 1),
+        ...(range
+          ? {
+              "content-range": `bytes ${sent.start}-${sent.end}/${file.size}`,
+              // Compressing part of a file would break the byte positions.
+              "cache-control": "private, max-age=3600, no-transform",
+            }
+          : {}),
       },
     });
   } catch (error) {

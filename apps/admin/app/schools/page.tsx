@@ -2,11 +2,13 @@
 
 import { Building2, Check, ExternalLink, Globe, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
 import { DocsResources } from "@/components/docs-resources";
 import { CourseLitLoading } from "@/components/loading";
 import Link from "next/link";
 import { Button } from "@/components/ui/codelit/button";
+import { NETWORK_ERROR_MESSAGE, responseMessage } from "@/lib/response-message";
 import { storefrontUrl } from "@/lib/storefront-url";
 
 type SchoolItem = {
@@ -67,7 +69,11 @@ export default function SchoolsPage() {
       });
       if (response.ok) {
         window.location.reload();
+      } else {
+        toast.error(await responseMessage(response, "Unable to switch schools."));
       }
+    } catch {
+      toast.error(NETWORK_ERROR_MESSAGE);
     } finally {
       setSwitching(null);
     }

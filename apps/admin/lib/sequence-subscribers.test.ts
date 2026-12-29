@@ -7,7 +7,7 @@ import {
   totalPages,
 } from "./sequence-subscribers";
 
-const base = { contactId: "c", email: "a@test.com", name: "Ada", subscribed: true };
+const base = { contactId: "c", accountId: "u", email: "a@test.com", name: "Ada", subscribed: true };
 
 describe("sequence subscribers helpers", () => {
   it("labels by name, then email, then a placeholder", () => {

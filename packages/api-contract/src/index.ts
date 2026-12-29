@@ -4,7 +4,7 @@ import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
 import { MAX_TRIAL_DAYS } from "./payment-trials.js";
 import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
-import { SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
+import { SCORM_MAX_UPDATES, SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
@@ -308,12 +308,14 @@ export const learnerPurchaseSchema = z.object({
   /**
    * For a subscription or its free trial, whether it still renews: `active`;
    * `cancelling` when it was cancelled and access lasts until `accessUntil`
-   * (null when the payment provider didn't say); or `ended`. Every payment of
-   * the subscription carries the same value. Null for other purchases.
+   * (null when the payment provider didn't say); `past_due` when the last
+   * payment failed and is being retried, without access meanwhile; or `ended`.
+   * Every payment of the subscription carries the same value. Installments
+   * report only `past_due`. Null for other purchases.
    */
   subscription: z
     .object({
-      status: z.enum(["active", "cancelling", "ended"]),
+      status: z.enum(["active", "cancelling", "past_due", "ended"]),
       accessUntil: z.string().nullable(),
     })
     .nullable(),
@@ -2401,7 +2403,7 @@ export const scormRuntimeUpdateBodySchema = z.union([
       .record(z.string().min(1).max(255), z.string().max(SCORM_VALUE_MAX_LENGTH))
       .refine(
         (updates) =>
-          Object.keys(updates).length > 0 && Object.keys(updates).length <= 100,
+          Object.keys(updates).length > 0 && Object.keys(updates).length <= SCORM_MAX_UPDATES,
       ),
   }),
   z.object({

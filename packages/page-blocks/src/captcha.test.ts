@@ -57,6 +57,25 @@ async function widget() {
   return rendered;
 }
 
+// Runs first: a loaded config is kept for the rest of the visit.
+describe("captcha config", () => {
+  it("asks again after the server failed to answer", async () => {
+    const ok = globalThis.fetch;
+    globalThis.fetch = mock(
+      async () => new Response("", { status: 502 }),
+    ) as unknown as typeof fetch;
+    // The API has the last word, so a form can still be sent.
+    expect(await captchaHeaders("login")).toEqual({});
+    globalThis.fetch = ok;
+
+    const headers = captchaHeaders("login");
+    const shown = await Promise.race([widget(), Bun.sleep(200).then(() => null)]);
+    expect(shown).not.toBeNull();
+    shown!.options.callback("token");
+    expect(await headers).toEqual({ "x-captcha-response": "token" });
+  });
+});
+
 describe("captcha placement", () => {
   beforeEach(() => {
     rendered = null;

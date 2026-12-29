@@ -53,6 +53,21 @@ describe("login errors", () => {
     expect(loginErrorFromQuery(null)).toBeNull();
   });
 
+  it("says why the school refused a finished Google sign-in", () => {
+    const text = ENGLISH_AUTH_TEXT;
+    expect(loginErrorFromQuery("google", text, "account_deactivated")).toBe(
+      text.accountDeactivated,
+    );
+    expect(loginErrorFromQuery("google", text, "sso_required")).toBe(text.ssoRequired);
+    expect(loginErrorFromQuery("google", text, "sso_unavailable")).toBe(text.ssoUnavailable);
+    expect(loginErrorFromQuery("google", text, "sign_in_method_disabled")).toBe(
+      text.signInMethodDisabled,
+    );
+    // Anything else in the address is ignored.
+    expect(loginErrorFromQuery("google", text, "constructor")).toBe(text.googleFailed);
+    expect(loginErrorFromQuery(null, text, "account_deactivated")).toBeNull();
+  });
+
   it("recognises an SSO-required refusal", () => {
     expect(isSsoRequired(new SignInRefusedError("sso_required", "x"))).toBe(true);
     expect(isSsoRequired(new SignInRefusedError("sign_in_method_disabled", "x"))).toBe(false);

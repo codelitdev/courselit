@@ -11,7 +11,12 @@ import {
 import { createPgliteRuntime } from "./runtime.js";
 import { queueSchoolEmail } from "./school-emails.js";
 import { seedWorld } from "./seed.js";
-import type { MailStream, SystemMailMessage } from "./system-mail.js";
+import { SendLitApiError } from "./sendlit-client.js";
+import {
+  type MailStream,
+  SystemMailDeliveryError,
+  type SystemMailMessage,
+} from "./system-mail.js";
 
 const NOW = new Date("2026-03-01T10:00:00.000Z");
 
@@ -194,6 +199,170 @@ describe("platform email queue", () => {
       .where(eq(schema.integrationOutboxJobs.type, "send_system_email"));
     expect(job!.status).toBe("done");
     await close();
+  });
+});
+
+const MINUTE = 60_000;
+
+describe("mail the provider doesn't take right away", () => {
+  type Setup = Awaited<ReturnType<typeof setup>>;
+  const jobsOf = ({ runtime }: Setup) =>
+    runtime.db.select().from(schema.integrationOutboxJobs);
+
+  /** Runs the worker's drain every `stepMs` for `forMs` of the test's time. */
+  async function work(
+    { runtime, clock }: Setup,
+    send: (message: SystemMailMessage) => Promise<"console">,
+    forMs: number,
+    stepMs = 5_000,
+  ) {
+    const paused = new Map<string, Date>();
+    for (let spent = 0; spent < forMs; spent += stepMs) {
+      await drainSystemEmailQueue(runtime.db, clock, runtime.logger, { send, paused });
+      clock.set(new Date(clock.now().getTime() + stepMs));
+    }
+  }
+
+  /** A provider that takes `limit` emails of `stream` a minute. */
+  function limitedSender(clock: Setup["clock"], limit: number, stream: MailStream) {
+    const sent: Array<{ to: string; stream: string; at: number }> = [];
+    let refused = 0;
+    let window = -1;
+    let used = 0;
+    const send = async (message: SystemMailMessage) => {
+      const now = clock.now().getTime();
+      if (message.stream === stream) {
+        const current = Math.floor(now / MINUTE);
+        if (current !== window) {
+          window = current;
+          used = 0;
+        }
+        if (used >= limit) {
+          refused += 1;
+          throw new SendLitApiError("Too many requests", 429, true);
+        }
+        used += 1;
+      }
+      sent.push({ to: message.to, stream: message.stream ?? "", at: now });
+      return "console" as const;
+    };
+    return { sent, send, refused: () => refused };
+  }
+
+  it("sends all of a burst far over the provider's rate limit", async () => {
+    const test = await setup();
+    for (let n = 0; n < 100; n += 1) await test.queue(n, "notifications");
+    const provider = limitedSender(test.clock, 10, "notifications");
+    await work(test, provider.send, 12 * MINUTE);
+    expect(provider.sent).toHaveLength(100);
+    expect(new Set(provider.sent.map((message) => message.to)).size).toBe(100);
+    // Once told to slow down, the rest wait instead of being refused in turn.
+    expect(provider.refused()).toBeLessThan(100);
+    const jobs = await jobsOf(test);
+    expect(jobs.every((job) => job.status === "done" && job.attempts === 0)).toBe(true);
+    await test.close();
+  }, 30_000);
+
+  it("keeps sending the other streams while one is limited", async () => {
+    const test = await setup();
+    for (let n = 0; n < 30; n += 1) await test.queue(n, "transactional");
+    for (let n = 100; n < 105; n += 1) await test.queue(n, "notifications");
+    await test.queue(200, "sign_in");
+    const provider = limitedSender(test.clock, 2, "transactional");
+    await work(test, provider.send, 5_000);
+    const streams = provider.sent.map((message) => message.stream);
+    expect(streams.filter((stream) => stream === "notifications")).toHaveLength(5);
+    expect(streams.filter((stream) => stream === "sign_in")).toHaveLength(1);
+    expect(streams.filter((stream) => stream === "transactional")).toHaveLength(2);
+    // At most one refusal per parallel send, not one per waiting email.
+    expect(provider.refused()).toBeLessThanOrEqual(DEFAULT_SYSTEM_EMAIL_CONCURRENCY);
+    await test.close();
+  });
+
+  it("delivers after an outage of hours, soon after it ends", async () => {
+    const test = await setup();
+    await test.queue(1, "transactional");
+    let down = true;
+    const sent: number[] = [];
+    const send = async () => {
+      if (down) throw new SendLitApiError("Service unavailable", 503, true);
+      sent.push(test.clock.now().getTime());
+      return "console" as const;
+    };
+    await work(test, send, 6 * 60 * MINUTE, MINUTE);
+    expect((await jobsOf(test))[0]).toMatchObject({ status: "pending" });
+    down = false;
+    const back = test.clock.now().getTime();
+    await work(test, send, 11 * MINUTE, MINUTE);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]! - back).toBeLessThanOrEqual(10 * MINUTE);
+    await test.close();
+  }, 30_000);
+
+  it("gives up a day after the first failure, not a day after it was queued", async () => {
+    const test = await setup();
+    await test.queue(1, "transactional");
+    // The worker itself was off for two days first.
+    test.clock.set(new Date(NOW.getTime() + 48 * 60 * MINUTE));
+    const send = async (): Promise<"console"> => {
+      throw new Error("provider down");
+    };
+    await work(test, send, 23 * 60 * MINUTE, 10 * MINUTE);
+    expect((await jobsOf(test))[0]).toMatchObject({ status: "pending" });
+    await work(test, send, 2 * 60 * MINUTE, 10 * MINUTE);
+    expect((await jobsOf(test))[0]).toMatchObject({ status: "failed" });
+    await test.close();
+  }, 30_000);
+
+  it("fails at once when the message is refused, and waits when the account is", async () => {
+    const outcome = async (error: Error) => {
+      const test = await setup();
+      await test.queue(1, "transactional");
+      await work(
+        test,
+        async () => {
+          throw error;
+        },
+        5_000,
+      );
+      const [job] = await jobsOf(test);
+      await test.close();
+      return job!.status;
+    };
+    const smtp = (code: string, responseCode: number) =>
+      new SystemMailDeliveryError(
+        "refused",
+        Object.assign(new Error("refused"), { code, responseCode }),
+      );
+    expect(await outcome(new SendLitApiError("Invalid recipient", 422, false))).toBe("failed");
+    expect(await outcome(new SendLitApiError("Invalid body", 400, false))).toBe("failed");
+    expect(await outcome(smtp("EENVELOPE", 550))).toBe("failed");
+
+    expect(await outcome(new SendLitApiError("Bad key", 401, false))).toBe("pending");
+    expect(
+      await outcome(new SendLitApiError("Conflict", 409, false, "Team sending is suspended")),
+    ).toBe("pending");
+    expect(await outcome(smtp("EENVELOPE", 451))).toBe("pending");
+    expect(await outcome(smtp("EAUTH", 535))).toBe("pending");
+  }, 30_000);
+
+  it("drops a sign-in code that would arrive too late to use", async () => {
+    const test = await setup();
+    await test.queue(1, "sign_in");
+    const sent: string[] = [];
+    let down = true;
+    const send = async (message: SystemMailMessage) => {
+      if (down) throw new SendLitApiError("Service unavailable", 503, true);
+      sent.push(message.to);
+      return "console" as const;
+    };
+    await work(test, send, 9 * MINUTE);
+    down = false;
+    await test.queue(2, "sign_in");
+    await work(test, send, 11 * MINUTE, MINUTE);
+    expect(sent).toEqual(["learner2@example.com"]);
+    expect((await jobsOf(test)).map((job) => job.lastError)).toContain("expired");
+    await test.close();
   });
 });
 

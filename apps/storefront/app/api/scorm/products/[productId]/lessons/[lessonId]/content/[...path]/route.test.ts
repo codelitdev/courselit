@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { NextRequest } from "next/server";
 import { schoolHostCache } from "@/lib/school-resolution";
 import { GET } from "./route";
@@ -96,5 +99,92 @@ describe("SCORM content lesson type", () => {
     expect((await opensPackage("scorm")).downloaded).toBe(true);
     // An API of the previous version doesn't say the lesson's type.
     expect((await opensPackage()).downloaded).toBe(true);
+  });
+});
+
+describe("SCORM content byte ranges", () => {
+  const mediaId = `med_test_${crypto.randomUUID()}`;
+  const packageDir = path.join(
+    process.env.SCORM_CACHE_DIR?.trim() || path.join(os.tmpdir(), "courselit-scorm"),
+    mediaId,
+  );
+
+  beforeEach(async () => {
+    await mkdir(path.join(packageDir, "media"), { recursive: true });
+    await writeFile(path.join(packageDir, "media", "Intro.mp4"), "0123456789");
+    await writeFile(path.join(packageDir, ".extracted"), "");
+  });
+
+  afterEach(() => rm(packageDir, { recursive: true, force: true }));
+
+  async function video(headers: Record<string, string> = {}, mediaStatus = 200) {
+    globalThis.fetch = (async (input) =>
+      new URL(input.toString()).pathname === "/v1/public/resolve-host"
+        ? Response.json({ schoolId: "sch_school", subdomain: "s", name: "S" })
+        : Response.json(
+            { id: mediaId, url: "https://cdn.example/p.zip", lessonType: "scorm" },
+            { status: mediaStatus },
+          )) as typeof fetch;
+    const response = await GET(
+      new NextRequest("https://school.example/api/scorm/x", {
+        headers: { host: "school.example", ...headers },
+      }),
+      {
+        params: Promise.resolve({
+          productId: "p1",
+          lessonId: "l1",
+          path: ["media", "intro.mp4"],
+        }),
+      },
+    );
+    return {
+      status: response.status,
+      range: response.headers.get("content-range"),
+      length: response.headers.get("content-length"),
+      type: response.headers.get("content-type"),
+      accepts: response.headers.get("accept-ranges"),
+      body: await response.text(),
+    };
+  }
+
+  it("serves the whole file, and says ranges work", async () => {
+    expect(await video()).toEqual({
+      status: 200,
+      range: null,
+      length: "10",
+      type: "video/mp4",
+      accepts: "bytes",
+      body: "0123456789",
+    });
+  });
+
+  it("serves one range as 206", async () => {
+    expect(await video({ range: "bytes=2-5" })).toEqual({
+      status: 206,
+      range: "bytes 2-5/10",
+      length: "4",
+      type: "video/mp4",
+      accepts: "bytes",
+      body: "2345",
+    });
+    expect((await video({ range: "bytes=0-" })).body).toBe("0123456789");
+    expect((await video({ range: "bytes=-3" })).body).toBe("789");
+  });
+
+  it("answers 416 with the size for a range past the end", async () => {
+    expect(await video({ range: "bytes=10-" })).toMatchObject({
+      status: 416,
+      range: "bytes */10",
+      body: "",
+    });
+  });
+
+  it("serves the whole file when a condition on the range can't be checked", async () => {
+    const response = await video({ range: "bytes=2-5", "if-range": '"tag"' });
+    expect(response).toMatchObject({ status: 200, body: "0123456789" });
+  });
+
+  it("checks access before looking at the range", async () => {
+    expect((await video({ range: "bytes=2-5" }, 403)).status).toBe(404);
   });
 });

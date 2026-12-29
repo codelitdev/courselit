@@ -118,29 +118,33 @@ async function sendNotice(
 ): Promise<boolean> {
   const to = await ownerEmail(deps.db, school.id);
   if (!to) return false;
-  await deps.db.insert(schema.rateLimitEvents).values({
-    id: uuidv7(deps.clock),
-    schoolId: school.id,
-    userId: "system",
-    scope: NOTICE_SCOPE,
-    action,
-    subjectId: school.id,
-    fingerprint: null,
-    createdAt: deps.clock.now(),
-  });
   const rendered = renderSchoolEmail({
     schoolName: school.name,
     paragraphs: lines,
     button: { label: "See your plan", url: `${adminOrigin()}/account/billing` },
     footer: { text: "You're receiving this because you own this school." },
   });
-  await queueSchoolEmail(
-    deps.db,
-    school.id,
-    { to, subject, ...rendered, idempotencyKey: `usage:${action}:${school.id}:${deps.clock.now().toISOString().slice(0, 10)}` },
-    deps.clock,
-    "staff",
-  );
+  // Together, so a crash can't record a notice that was never queued.
+  await deps.db.transaction(async (transaction) => {
+    const tx = transaction as unknown as AppDb;
+    await tx.insert(schema.rateLimitEvents).values({
+      id: uuidv7(deps.clock),
+      schoolId: school.id,
+      userId: "system",
+      scope: NOTICE_SCOPE,
+      action,
+      subjectId: school.id,
+      fingerprint: null,
+      createdAt: deps.clock.now(),
+    });
+    await queueSchoolEmail(
+      tx,
+      school.id,
+      { to, subject, ...rendered, idempotencyKey: `usage:${action}:${school.id}:${deps.clock.now().toISOString().slice(0, 10)}` },
+      deps.clock,
+      "staff",
+    );
+  });
   return true;
 }
 
@@ -179,7 +183,7 @@ export async function warnUsage(
           await sendNotice(deps, school, "storage", `${school.name} has used ${percent}% of its storage`, [
             `${school.name} has used ${percent}% of the storage on its CourseLit plan.`,
             "When it's full, new uploads are refused. Nothing you've uploaded is deleted.",
-            "Delete files you don't need, or move to a bigger plan.",
+            "Delete files you don't need, or contact us about a bigger plan.",
           ])
         ) {
           sent.push("storage");
@@ -196,7 +200,7 @@ export async function warnUsage(
       await sendNotice(deps, school, action, `${school.name} has sent ${percent}% of this month's marketing email`, [
         `${school.name} has sent ${percent}% of the marketing email its CourseLit plan includes this month.`,
         "When it runs out, broadcasts, sequences and drip emails wait until next month. Sign-in codes and receipts still go out.",
-        "Move to a bigger plan to send more.",
+        "Contact us about a bigger plan to send more.",
       ])
     ) {
       sent.push(action);

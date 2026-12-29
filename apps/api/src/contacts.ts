@@ -155,7 +155,13 @@ export type SyncSendLitContactPayload = {
   reason?: string;
 };
 
-function mergeContactSyncPayload(
+/** The subscription a contact sync asks for, or undefined when it asks for none. */
+export function contactSyncChoice(payload: Record<string, unknown>): boolean | undefined {
+  if (typeof payload.subscribed === "boolean") return payload.subscribed;
+  return payload.ensureSubscribed === true ? true : undefined;
+}
+
+export function mergeContactSyncPayload(
   existing: Record<string, unknown>,
   input: {
     schoolAccountId: string;
@@ -173,6 +179,7 @@ function mergeContactSyncPayload(
   };
   // The consent travels with the choice it describes: the latest choice's.
   if (input.consent) next.consent = input.consent;
+  else if (typeof input.subscribed === "boolean") delete next.consent;
   // A tag list replaces the whole list, so the latest one wins. A sync
   // without one keeps the list already waiting.
   if (input.tags) next.tags = input.tags;
@@ -216,116 +223,102 @@ export async function queueSendLitContactSync(
   },
 ): Promise<void> {
   const now = input.clock.now();
-  const existing = await db
-    .select({
-      id: schema.integrationOutboxJobs.id,
-      revision: schema.integrationOutboxJobs.revision,
-      payload: schema.integrationOutboxJobs.payload,
-    })
-    .from(schema.integrationOutboxJobs)
-    .where(
-      and(
-        eq(schema.integrationOutboxJobs.schoolId, input.schoolId),
-        eq(schema.integrationOutboxJobs.provider, "sendlit"),
-        eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
-        eq(schema.integrationOutboxJobs.status, "pending"),
-        sql`(${schema.integrationOutboxJobs.payload}->>'schoolAccountId') = ${input.schoolAccountId}`,
-      ),
-    )
-    .limit(1);
-
-  if (existing[0]) {
-    const existingPayload = (existing[0].payload ?? {}) as Record<string, unknown>;
-    await db
-      .update(schema.integrationOutboxJobs)
-      .set({
-        revision: existing[0].revision + 1,
-        payload: mergeContactSyncPayload(existingPayload, input),
-        nextAttemptAt: now,
-        updatedAt: now,
-      })
-      .where(eq(schema.integrationOutboxJobs.id, existing[0].id));
-  } else {
-    const inserted = await db
-      .insert(schema.integrationOutboxJobs)
-      .values({
-        id: uuidv7(input.clock),
-        schoolId: input.schoolId,
-        provider: "sendlit",
-        type: "sync_sendlit_contact",
-        payload: {
-          schoolAccountId: input.schoolAccountId,
-          ensureSubscribed: input.ensureSubscribed,
-          ...(typeof input.subscribed === "boolean"
-            ? { subscribed: input.subscribed }
-            : {}),
-          ...(input.tags ? { tags: input.tags } : {}),
-          ...(input.consent ? { consent: input.consent } : {}),
-          reason: input.reason,
-        },
-        status: "pending",
-        attempts: 0,
-        revision: 1,
-        nextAttemptAt: now,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoNothing()
-      .returning({ id: schema.integrationOutboxJobs.id });
-    if (inserted.length === 0) {
-      // Another request queued one first. A failed insert would abort the
-      // transaction this runs in, so the conflict is skipped, not thrown.
-      const conflict = await db
-        .select({
-          id: schema.integrationOutboxJobs.id,
-          revision: schema.integrationOutboxJobs.revision,
-          payload: schema.integrationOutboxJobs.payload,
-        })
-        .from(schema.integrationOutboxJobs)
-        .where(
-          and(
-            eq(schema.integrationOutboxJobs.schoolId, input.schoolId),
-            eq(schema.integrationOutboxJobs.provider, "sendlit"),
-            eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
-            eq(schema.integrationOutboxJobs.status, "pending"),
-            sql`(${schema.integrationOutboxJobs.payload}->>'schoolAccountId') = ${input.schoolAccountId}`,
-          ),
-        )
-        .limit(1);
-      if (conflict[0]) {
-        const existingPayload = (conflict[0].payload ?? {}) as Record<string, unknown>;
-        await db
-          .update(schema.integrationOutboxJobs)
+  const jobs = schema.integrationOutboxJobs;
+  // The waiting sync can be claimed by a worker, or changed by another request,
+  // between reading and updating it. Then this starts over: a change written to
+  // a sync that is already running would never be sent.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const [existing] = await db
+      .select({ id: jobs.id, revision: jobs.revision, payload: jobs.payload })
+      .from(jobs)
+      .where(
+        and(
+          eq(jobs.schoolId, input.schoolId),
+          eq(jobs.provider, "sendlit"),
+          eq(jobs.type, "sync_sendlit_contact"),
+          eq(jobs.status, "pending"),
+          sql`(${jobs.payload}->>'schoolAccountId') = ${input.schoolAccountId}`,
+        ),
+      )
+      .limit(1);
+    const saved = existing
+      ? await db
+          .update(jobs)
           .set({
-            revision: conflict[0].revision + 1,
-            payload: mergeContactSyncPayload(existingPayload, input),
+            revision: existing.revision + 1,
+            payload: mergeContactSyncPayload(existing.payload ?? {}, input),
             nextAttemptAt: now,
             updatedAt: now,
           })
-          .where(eq(schema.integrationOutboxJobs.id, conflict[0].id));
-      }
-    }
+          .where(
+            and(
+              eq(jobs.id, existing.id),
+              eq(jobs.status, "pending"),
+              eq(jobs.revision, existing.revision),
+            ),
+          )
+          .returning({ id: jobs.id })
+      : await db
+          .insert(jobs)
+          .values({
+            id: uuidv7(input.clock),
+            schoolId: input.schoolId,
+            provider: "sendlit",
+            type: "sync_sendlit_contact",
+            payload: {
+              schoolAccountId: input.schoolAccountId,
+              ensureSubscribed: input.ensureSubscribed,
+              ...(typeof input.subscribed === "boolean"
+                ? { subscribed: input.subscribed }
+                : {}),
+              ...(input.tags ? { tags: input.tags } : {}),
+              ...(input.consent ? { consent: input.consent } : {}),
+              reason: input.reason,
+            },
+            status: "pending",
+            attempts: 0,
+            revision: 1,
+            nextAttemptAt: now,
+            createdAt: now,
+            updatedAt: now,
+          })
+          // A failed insert would abort the transaction this runs in, so the
+          // conflict with another request's sync is skipped, not thrown.
+          .onConflictDoNothing()
+          .returning({ id: jobs.id });
+    if (saved.length > 0) return;
   }
+  throw new Error("contact_sync_not_queued");
 }
 
 /**
- * Drops the tag list from a contact's waiting sync. Called once newer tags
- * reached the mailing service directly, so a retried sync can't undo them.
+ * Takes tags or a subscription choice out of a contact's unfinished sync.
+ * Called once newer ones reached the mailing service directly, so a retried
+ * sync can't undo them, least of all by subscribing someone who opted out.
  */
-async function dropQueuedContactTags(
+async function dropReplacedContactChanges(
   db: AppDb,
   schoolId: string,
   schoolAccountId: string,
+  replaced: { tags: boolean; subscription: boolean },
 ): Promise<void> {
+  const keys = [
+    ...(replaced.tags ? ["tags"] : []),
+    ...(replaced.subscription ? ["subscribed", "ensureSubscribed", "consent"] : []),
+  ];
+  if (keys.length === 0) return;
+  let payload = sql`${schema.integrationOutboxJobs.payload}`;
+  for (const key of keys) payload = sql`${payload} - ${key}::text`;
   await db
     .update(schema.integrationOutboxJobs)
-    .set({ payload: sql`${schema.integrationOutboxJobs.payload} - 'tags'` })
+    .set({ payload })
     .where(
       and(
         eq(schema.integrationOutboxJobs.schoolId, schoolId),
         eq(schema.integrationOutboxJobs.provider, "sendlit"),
         eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
-        eq(schema.integrationOutboxJobs.status, "pending"),
+        // A running one too: it goes back in the queue if it fails.
+        inArray(schema.integrationOutboxJobs.status, ["pending", "processing"]),
         sql`(${schema.integrationOutboxJobs.payload}->>'schoolAccountId') = ${schoolAccountId}`,
       ),
     );
@@ -1778,9 +1771,10 @@ export async function setContactMarketingSubscription(
         },
         { config: cfg },
       );
-      if (input.tags) {
-        await dropQueuedContactTags(db, input.schoolId, input.account.id);
-      }
+      await dropReplacedContactChanges(db, input.schoolId, input.account.id, {
+        tags: input.tags !== undefined,
+        subscription: typeof input.subscribed === "boolean",
+      });
       return {
         ok: true,
         value: {

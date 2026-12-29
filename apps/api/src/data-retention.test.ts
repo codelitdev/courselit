@@ -158,6 +158,7 @@ describe("data retention", () => {
       await addJob({ type: "send_system_email", status: "pending", updatedAt: daysAgo(90) }),
       await addJob({ type: "track_sendlit_event", status: "processing", updatedAt: daysAgo(90) }),
       await addJob({ type: "erase_sendlit_contact", status: "failed", updatedAt: daysAgo(90) }),
+      await addJob({ type: "delete_media_asset", status: "failed", updatedAt: daysAgo(90) }),
     ];
     // School B's provisioning record, long finished.
     await runtime.db

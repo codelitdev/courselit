@@ -141,6 +141,8 @@
     "cancelledUntil": "Annulé, accès jusqu’au {date}",
     "cancelledPeriodEnd": "Annulé, accès jusqu’à la fin de la période de facturation",
     "subscriptionEnded": "Abonnement terminé",
+    "pastDue": "Votre dernier paiement a échoué : vous n'avez pas accès pour le moment. Le paiement sera retenté.",
+    "cancelPastDueBody": "{item} se termine maintenant et vous ne serez plus débité. Vous pourrez l'acheter à nouveau quand vous voudrez.",
     "itemsLabel": "Articles de cette commande",
     "itemLine": "{title} : {amount}",
     "addOnItemLine": "{title} (option) : {amount}"

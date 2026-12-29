@@ -7,7 +7,7 @@ export const LEARNER_ACCOUNT_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listLearnerProducts:
     "Lists the published products the signed-in learner has active access to, sorted by title. Each item has the learner's completed lesson count, certificate id, whether they have downloaded it, and their subscription, if any.",
   cancelLearnerProductSubscription:
-    "Cancels the signed-in learner's subscription for a product at the payment provider, effective at the end of the paid period or free trial. Needs a product id with a subscription from `GET /v1/learner/products`; calling it again returns the same cancelling subscription. Installment plans are refused with `installment_plan_not_cancellable`, and `provider_unavailable` means nothing was cancelled.",
+    "Cancels the signed-in learner's subscription for a product at the payment provider, effective at the end of the paid period or free trial, or at once when the last payment failed. Needs a product id with a subscription from `GET /v1/learner/products`; calling it again returns the same cancelling subscription. Installment plans are refused with `installment_plan_not_cancellable`, and `provider_unavailable` means nothing was cancelled.",
   listPublicProducts:
     "Lists a school's published public products, most recently updated first, with the price shown in the catalog. Products hidden from the catalog are left out but can still be read by id. Filter with `kind` (`course` or `download`), and pass `nextCursor` as `cursor` for the next page.",
   getCaptchaConfig:

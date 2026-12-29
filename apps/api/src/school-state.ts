@@ -42,6 +42,8 @@ const READ_ONLY_LEARNER_WRITES: ReadonlySet<string> = new Set([
   "updateLearnerCommunityProfile",
   "updateLearnerCommunityWelcome",
   "cancelLearnerProductSubscription",
+  // Leaving stops the community subscription's billing.
+  "leaveLearnerCommunity",
   "learnerCompleteLesson",
   "evaluateLearnerQuiz",
   "updateLearnerScormRuntime",

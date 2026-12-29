@@ -188,6 +188,12 @@ export type PaymentProvider = {
     providerSubscriptionId: string,
     options?: CancelSubscriptionOptions,
   ): Promise<CancelSubscriptionResult | void>;
+  /**
+   * Whether a subscription still runs, a failed renewal being retried
+   * included. False only when the provider says it is over: one that can't
+   * answer counts as still running, or its outage would end a paying
+   * learner's access and let them subscribe twice.
+   */
   validateSubscription?(providerSubscriptionId: string): Promise<boolean>;
   /**
    * Whether the provider still runs a subscription CourseLit has recorded as
@@ -475,6 +481,23 @@ export function stripeCheckoutSessionParams(
   };
 }
 
+/** Statuses in which the provider takes no further payment for a subscription. */
+const STRIPE_ENDED_STATUSES = new Set([
+  "canceled",
+  "unpaid",
+  "paused",
+  "incomplete",
+  "incomplete_expired",
+]);
+const RAZORPAY_ENDED_STATUSES = new Set([
+  "cancelled",
+  "completed",
+  "expired",
+  "halted",
+  "paused",
+  "created",
+]);
+
 /** A provider answer worth asking again for, rather than a definite "no". */
 function isTemporaryFailure(status: number): boolean {
   return status === 429 || status >= 500;
@@ -576,7 +599,16 @@ class StripePayment implements PaymentProvider {
           body: form({ cancel_at_period_end: true }),
         })
       : await fetch(url, { method: "DELETE", headers: { authorization } });
-    if (!response.ok) throw new Error(`stripe_subscription_cancel_failed_${response.status}`);
+    if (!response.ok) {
+      // Cancelled before, in the dashboard or by an earlier try. Stripe then
+      // answers "not found", as it does for another account's, so it is asked.
+      if (!options.atPeriodEnd) {
+        const current = await fetch(url, { headers: { authorization } });
+        const status = current.ok ? objectValue(await current.json()).status : null;
+        if (status === "canceled" || status === "incomplete_expired") return { endsAt: null };
+      }
+      throw new Error(`stripe_subscription_cancel_failed_${response.status}`);
+    }
     const body = objectValue(await response.json().catch(() => ({})));
     return {
       endsAt: options.atPeriodEnd
@@ -608,11 +640,11 @@ class StripePayment implements PaymentProvider {
       const response = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}`, {
         headers: { authorization: basicAuth(required(this.settings.secretKey, "stripe_secret_key")) },
       });
-      if (!response.ok) return false;
+      if (!response.ok) return true;
       const body = objectValue(await response.json());
-      return body.status === "active" || body.status === "trialing";
+      return !STRIPE_ENDED_STATUSES.has(stringValue(body.status) ?? "");
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -890,7 +922,13 @@ class RazorpayPayment implements PaymentProvider {
         body: JSON.stringify({ cancel_at_cycle_end: atCycleEnd ? 1 : 0 }),
       });
     if (!options.atPeriodEnd) {
-      await cancel(false);
+      try {
+        await cancel(false);
+      } catch (caught) {
+        // Razorpay refuses to cancel one that is already over.
+        const current = await this.request(path, { method: "GET" }).catch(() => null);
+        if (!["cancelled", "completed", "expired"].includes(String(current?.status))) throw caught;
+      }
       return { endsAt: null };
     }
     let subscription: Record<string, unknown>;
@@ -922,11 +960,9 @@ class RazorpayPayment implements PaymentProvider {
       const subscription = await this.request(`/subscriptions/${encodeURIComponent(providerSubscriptionId)}`, {
         method: "GET",
       });
-      // `authenticated`: the learner authorised a payment method and the
-      // first charge is still ahead, as during a free trial.
-      return subscription.status === "active" || subscription.status === "authenticated";
+      return !RAZORPAY_ENDED_STATUSES.has(stringValue(subscription.status) ?? "");
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -1184,6 +1220,20 @@ export async function getConfiguredPaymentProvider(
   // go through the old one while its credentials are kept.
   if (expectedName) return paymentProviderNamed(settings, expectedName);
   return paymentProviderFromSettings(settings);
+}
+
+/**
+ * The provider that took a purchase, by the name recorded on it (see
+ * getConfiguredPaymentProvider); null when its credentials are gone.
+ */
+export async function getPurchasePaymentProvider(
+  db: AppDb,
+  schoolId: string,
+  name: string | null,
+  override?: PaymentProvider,
+): Promise<PaymentProvider | null> {
+  if (!isPaymentProviderName(name)) return null;
+  return getConfiguredPaymentProvider(db, schoolId, name, override);
 }
 
 /** The in-page checkout of an attempt still waiting for its payment, if it has one. */
