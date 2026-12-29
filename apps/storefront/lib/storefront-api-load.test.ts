@@ -3,9 +3,11 @@ import { forwardedForHeaders } from "./forwarded-for";
 import { loadPublicJson, shareInFlight } from "./public-api-json";
 import {
   fetchResolvedHost,
+  resolveHost,
   resolveSchoolForRequest,
   schoolHostCache,
 } from "./school-resolution";
+import { storefrontHeaders } from "./storefront-identity";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -148,5 +150,31 @@ describe("host lookup", () => {
     expect(await fetchResolvedHost("a.example.com")).toBeNull();
     const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
     expect(headers["x-forwarded-for"]).toBeUndefined();
+  });
+
+  it("keeps a host's last answer while the API is down", async () => {
+    const realNow = Date.now;
+    try {
+      let down = false;
+      globalThis.fetch = mock(async () => {
+        if (down) throw new Error("down");
+        return jsonResponse(200, { schoolId: "sch_1", subdomain: "a", name: "A" });
+      }) as never;
+      await resolveHost("a.example.com");
+      down = true;
+      Date.now = () => realNow() + 10 * 60_000;
+      expect((await resolveHost("a.example.com"))?.schoolId).toBe("sch_1");
+      // A host never seen before has no answer to fall back on.
+      await expect(resolveHost("new.example.com")).rejects.toThrow("down");
+    } finally {
+      Date.now = realNow;
+    }
+  });
+});
+
+describe("storefrontHeaders", () => {
+  it("names the storefront only when a secret is configured", () => {
+    expect(storefrontHeaders("s3cret")).toEqual({ "x-courselit-storefront": "s3cret" });
+    expect(storefrontHeaders("  ")).toEqual({});
   });
 });

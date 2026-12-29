@@ -107,6 +107,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
+/** Rendered once per school and address, then served from the cache until the
+ * school changes. Nothing here may read the
+ * request. */
+export const generateStaticParams = () => [];
+
 export default async function PublicSiteCatchAllPage({ params }: Props) {
   const { schoolId, slug } = await params;
   const pageSlug = (slug ?? []).join("/");

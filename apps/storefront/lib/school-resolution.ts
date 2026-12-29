@@ -79,12 +79,15 @@ export function createHostCache(ttlMs = CACHE_TTL_MS, maxHosts = CACHE_MAX_HOSTS
   return {
     get(host: string): ResolvedSchool | null | undefined {
       const entry = cache.get(host);
-      if (!entry) return undefined;
+      if (!entry || entry.expiresAt < Date.now()) return undefined;
       cache.delete(host);
-      if (entry.expiresAt < Date.now()) return undefined;
       // Last in the map is the most recently used.
       cache.set(host, entry);
       return entry.value;
+    },
+    /** The last answer, however old: what to go by while the API is down. */
+    lastKnown(host: string): ResolvedSchool | null | undefined {
+      return cache.get(host)?.value;
     },
     set(host: string, value: ResolvedSchool | null): void {
       cache.delete(host);
@@ -150,7 +153,8 @@ export async function fetchResolvedHost(
 }
 
 /** Cached host lookup; visitors who miss the cache together share one API call.
- * Throws on API outages (which are never cached). */
+ * During an API outage a host seen before keeps its last answer, so cached
+ * pages stay up; for any other host it throws, and nothing is cached. */
 export async function resolveHost(
   host: string,
   visitorHeaders?: Pick<Headers, "get">,
@@ -159,9 +163,15 @@ export async function resolveHost(
   const cached = schoolHostCache.get(host);
   if (cached !== undefined) return cached;
   return shareInFlight(`resolve-host:${host}`, async () => {
-    const resolved = await fetchResolvedHost(host, visitorHeaders);
-    schoolHostCache.set(host, resolved);
-    return resolved;
+    try {
+      const resolved = await fetchResolvedHost(host, visitorHeaders);
+      schoolHostCache.set(host, resolved);
+      return resolved;
+    } catch (error) {
+      const lastKnown = schoolHostCache.lastKnown(host);
+      if (lastKnown) return lastKnown;
+      throw error;
+    }
   });
 }
 

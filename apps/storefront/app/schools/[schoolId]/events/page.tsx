@@ -14,6 +14,11 @@ export async function generateMetadata({
   return { title: t("events.title") };
 }
 
+/** Rendered once per school and address, then served from the cache until the
+ * school changes. Nothing here may read the
+ * request. */
+export const generateStaticParams = () => [];
+
 /** The school's public events, rendered on the server. */
 export default async function PublicEventsPage({
   params,

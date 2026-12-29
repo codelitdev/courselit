@@ -15,6 +15,11 @@ export async function generateMetadata({
   };
 }
 
+/** Rendered once per school and address, then served from the cache until the
+ * school changes. Nothing here may read the
+ * request. */
+export const generateStaticParams = () => [];
+
 export default async function PublicBlogPage({
   params,
 }: {
