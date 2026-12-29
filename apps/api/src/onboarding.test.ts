@@ -473,7 +473,7 @@ describe("reserved subdomains (S19)", () => {
     const runtime = await createPgliteRuntime({ clock });
     try {
       const world = await seedWorld(runtime, clock);
-      const checked = await checkSchoolSubdomain(runtime.db, "billing");
+      const checked = await checkSchoolSubdomain(runtime.db, "billing", "someone", new Date());
       expect(checked).toMatchObject({ available: false, reason: "taken" });
       expect(checked.suggestions.length).toBeGreaterThan(0);
       const created = await createSchool(

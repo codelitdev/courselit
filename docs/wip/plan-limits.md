@@ -1018,12 +1018,14 @@ bun run schools:cleanup --all --delete --actor <you> --reason "<why>"
   `POST /provisioning/teams/:teamId/purge` (SendLit #268) and a key with
   `teams:purge`; without them it skips the school before touching it. SendLit
   keeps its send counts and audit events, without recipient addresses.
+- It holds the school's subdomain for 90 days (S19, `held_subdomains`). Only
+  the school's owner can take it again sooner; delete the row to free it.
+  Custom domains are free at once.
 - Files moved from a v0 school need `--moved-files keep` or
   `--moved-files delete`: the v0 school may still use them.
 
 **Still open:**
 
-- The 90-day subdomain hold (S19): the script frees the subdomain at once.
 - Deletion when an owner asks, and an email to learners whose subscription is
   cancelled (S16).
 

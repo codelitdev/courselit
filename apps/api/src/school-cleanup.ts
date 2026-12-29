@@ -10,6 +10,7 @@ import {
   billingWebhookEvents,
 } from "./db/schema/billing.generated.js";
 import * as schema from "./db/schema/index.js";
+import { holdSubdomain } from "./held-subdomains.js";
 import { DELETE_MEDIA_ASSET_JOB, deleteAuthUserIfUnused } from "./learner-erasure.js";
 import type { MediaPurgeClient } from "./media-lit-client.js";
 import { getPurchasePaymentProvider, type PaymentProvider } from "./payments.js";
@@ -47,6 +48,7 @@ import type { AppDb } from "./types.js";
  * Kept on purpose:
  * - `school_trials`, so a deleted school doesn't give its owner a second free
  *   trial, and `platform_audit_events`, the record of who deleted what;
+ * - `held_subdomains`: its subdomain, kept from other accounts for 90 days;
  * - the logins of the school's team, which are CourseLit accounts, with
  *   their customer record at the billing provider;
  * - logins of learners who are in another school or use CourseLit themselves;
@@ -655,6 +657,20 @@ async function deleteSchoolRows(
     // Normally recorded when the trial began; its rows are about to go.
     if (trial) await recordCheckoutTrial(tx, { schoolId, endsAt: trial.trialEndsAt }, clock);
 
+    const [owner] = await tx
+      .select({ userId: schema.schoolAccounts.userId })
+      .from(schema.memberships)
+      .innerJoin(
+        schema.schoolAccounts,
+        eq(schema.schoolAccounts.id, schema.memberships.schoolAccountId),
+      )
+      .where(and(eq(schema.memberships.schoolId, schoolId), eq(schema.memberships.isOwner, true)))
+      .limit(1);
+    await holdSubdomain(
+      tx,
+      { subdomain: school.subdomain, ownerUserId: owner?.userId ?? null },
+      clock.now(),
+    );
     const people = await loginsOnlyHere(tx, schoolId);
     await deletePayments(tx, schoolId);
     await deleteBilling(tx, schoolId);

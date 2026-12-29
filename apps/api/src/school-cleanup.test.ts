@@ -15,6 +15,8 @@ import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime
 import { readPublicBillingCatalog, startSchoolCheckout } from "./school-billing.js";
 import { type CleanupDeps, cleanUpSchool, planSchoolCleanup } from "./school-cleanup.js";
 import { parseCleanupArgs, runCleanup } from "./school-cleanup-cli.js";
+import { checkSchoolSubdomain } from "./onboarding.js";
+import { createSchool } from "./schools.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { jsonResponse } from "./sendlit-test-support.js";
 import { createShadowUser } from "./shadow-users.js";
@@ -463,11 +465,24 @@ describe("schools:cleanup", () => {
     const events = await runtime.db.select().from(schema.platformAuditEvents);
     expect(events.every((event) => event.actor === "ops")).toBe(true);
     expect(events.some((event) => event.reason?.startsWith("deleted (lapsed)"))).toBe(true);
-    // Its subdomain is free again.
-    await runtime.db
-      .update(schema.schools)
-      .set({ subdomain: "school-a" })
-      .where(eq(schema.schools.id, world.schoolB.id));
+    // Its subdomain is held for 90 days, except from its owner.
+    const claim = (principalId: string) =>
+      createSchool(
+        runtime.db,
+        { name: "New", subdomain: "school-a", locale: "en", currency: "USD", principalId, requestId: "r" },
+        clock,
+      );
+    const isFree = async (userId: string, at = NOW) =>
+      (await checkSchoolSubdomain(runtime.db, "school-a", userId, at)).available;
+    expect(await claim(shared)).toMatchObject({
+      ok: false,
+      error: { safeDetails: { reason: "subdomain_taken" } },
+    });
+    expect(await isFree(shared)).toBe(false);
+    expect(await isFree(shared, new Date(NOW.getTime() + 90 * 86_400_000 - 1))).toBe(false);
+    expect(await isFree(shared, new Date(NOW.getTime() + 90 * 86_400_000))).toBe(true);
+    expect(await isFree(world.owner.id)).toBe(true);
+    expect((await claim(world.owner.id)).ok).toBe(true);
 
     expect(await clean()).toMatchObject({ outcome: "skipped", notes: ["it is already gone"] });
   });
@@ -724,6 +739,7 @@ describe("schools:cleanup", () => {
         "storefront_subscriptions",
         // Kept on purpose: see the top of school-cleanup.ts.
         "billing_provider_customers",
+        "held_subdomains",
         "platform_audit_events",
         "school_trials",
         // CourseLit logins; a learner's own goes with the user.
