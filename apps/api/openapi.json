@@ -51523,13 +51523,22 @@
                     },
                     "offline": {
                       "type": "boolean"
+                    },
+                    "canonicalOrigin": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "redirect": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "schoolId",
                     "subdomain",
                     "name",
-                    "offline"
+                    "offline",
+                    "canonicalOrigin",
+                    "redirect"
                   ]
                 }
               }
@@ -93558,7 +93567,8 @@
                       "community_artwork",
                       "community_content",
                       "learner_avatar",
-                      "certificate_template"
+                      "certificate_template",
+                      "email_content"
                     ]
                   },
                   "accessPolicy": {
@@ -95851,7 +95861,8 @@
                               "community_artwork",
                               "community_content",
                               "learner_avatar",
-                              "certificate_template"
+                              "certificate_template",
+                              "email_content"
                             ]
                           },
                           "resourceId": {
@@ -105336,6 +105347,9 @@
                           "blockAiTraining": {
                             "type": "boolean"
                           },
+                          "redirectDefaultDomain": {
+                            "type": "boolean"
+                          },
                           "checkoutMarketingBox": {
                             "type": "string",
                             "enum": [
@@ -105434,6 +105448,7 @@
                           "hideCourseLitBranding",
                           "hideFromSearch",
                           "blockAiTraining",
+                          "redirectDefaultDomain",
                           "checkoutMarketingBox",
                           "learnerUploadLimitBytes"
                         ]
@@ -105688,6 +105703,9 @@
                     "blockAiTraining": {
                       "type": "boolean"
                     },
+                    "redirectDefaultDomain": {
+                      "type": "boolean"
+                    },
                     "checkoutMarketingBox": {
                       "type": "string",
                       "enum": [
@@ -105789,6 +105807,7 @@
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",
+                    "redirectDefaultDomain",
                     "checkoutMarketingBox",
                     "learnerUploadLimitBytes"
                   ]
@@ -120121,7 +120140,7 @@
     },
     "/v1/schools/{schoolId}": {
       "patch": {
-        "description": "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
+        "description": "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), whether the default subdomain permanently redirects visitors to the custom domain (`redirectDefaultDomain`; needs a verified custom domain, and learners signed in on the subdomain have to sign in again on the custom domain), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
         "summary": "Update school",
         "tags": [
           "School & Team"
@@ -120173,6 +120192,9 @@
                     "type": "boolean"
                   },
                   "blockAiTraining": {
+                    "type": "boolean"
+                  },
+                  "redirectDefaultDomain": {
                     "type": "boolean"
                   },
                   "checkoutMarketingBox": {
@@ -120257,6 +120279,9 @@
                       "type": "boolean"
                     },
                     "blockAiTraining": {
+                      "type": "boolean"
+                    },
+                    "redirectDefaultDomain": {
                       "type": "boolean"
                     },
                     "checkoutMarketingBox": {
@@ -120357,6 +120382,7 @@
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",
+                    "redirectDefaultDomain",
                     "checkoutMarketingBox",
                     "learnerUploadLimitBytes"
                   ]
@@ -120885,7 +120911,7 @@
         ]
       },
       "post": {
-        "description": "Attaches a custom domain to the school and returns the DNS records to add.",
+        "description": "Attaches a custom domain to the school and returns the DNS records to add. Once verified, the default subdomain redirects to it; turn that off with `redirectDefaultDomain` in `PATCH /v1/schools/{schoolId}`.",
         "summary": "Create school host",
         "tags": [
           "School & Team"

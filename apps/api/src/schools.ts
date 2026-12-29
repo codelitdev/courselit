@@ -76,6 +76,7 @@ export type SchoolDto = {
   hideCourseLitBranding: boolean;
   hideFromSearch: boolean;
   blockAiTraining: boolean;
+  redirectDefaultDomain: boolean;
   checkoutMarketingBox: CheckoutMarketingBox;
   learnerUploadLimitBytes: number;
   permissions?: CourseLitPermission[];
@@ -129,6 +130,7 @@ export function toSchoolDto(
     hideCourseLitBranding: row.hideCourseLitBranding,
     hideFromSearch: row.hideFromSearch,
     blockAiTraining: row.blockAiTraining,
+    redirectDefaultDomain: row.redirectDefaultDomain,
     checkoutMarketingBox: checkoutMarketingBoxOf(row.checkoutMarketingBox),
     learnerUploadLimitBytes: row.learnerUploadLimitBytes,
     ...(permissions === undefined ? {} : { permissions: [...permissions] }),
@@ -276,6 +278,7 @@ export async function createSchool(
     hideCourseLitBranding: false,
     hideFromSearch: false,
     blockAiTraining: true,
+    redirectDefaultDomain: false,
     checkoutMarketingBox: "ticked",
     learnerUploadLimitBytes: LEARNER_UPLOAD_LIMIT_DEFAULT,
     graceEndsAt: null,
@@ -536,6 +539,45 @@ export async function resolveSchoolByHost(db: AppDb, rawHost: string) {
   return school ?? null;
 }
 
+/** The school's custom domain, once its DNS records are verified. */
+export async function verifiedCustomHostname(
+  db: AppDb,
+  schoolId: string,
+): Promise<string | null> {
+  const [host] = await db
+    .select({ hostname: schema.schoolHosts.hostname })
+    .from(schema.schoolHosts)
+    .where(
+      and(
+        eq(schema.schoolHosts.schoolId, schoolId),
+        eq(schema.schoolHosts.kind, "custom"),
+        eq(schema.schoolHosts.verificationStatus, "verified"),
+      ),
+    )
+    .limit(1);
+  return host?.hostname ?? null;
+}
+
+/**
+ * How `rawHost` relates to the school's main address. A verified custom domain
+ * is the main address; the default subdomain then redirects to it or, with the
+ * redirect off, still serves the site but stays out of search results.
+ */
+export async function canonicalHostState(
+  db: AppDb,
+  school: Pick<typeof schema.schools.$inferSelect, "id" | "redirectDefaultDomain">,
+  rawHost: string,
+): Promise<{ canonicalOrigin: string | null; redirect: boolean }> {
+  const custom = await verifiedCustomHostname(db, school.id);
+  if (!custom || custom === normalizeRequestHostname(rawHost)) {
+    return { canonicalOrigin: null, redirect: false };
+  }
+  return {
+    canonicalOrigin: storefrontOriginForHost(custom),
+    redirect: school.redirectDefaultDomain,
+  };
+}
+
 /**
  * Updates a school's own settings: its currency, time zone, whether to hide the
  * CourseLit badge, and how search engines and AI crawlers treat its site.
@@ -561,6 +603,7 @@ export async function updateSchool(
     hideCourseLitBranding?: boolean;
     hideFromSearch?: boolean;
     blockAiTraining?: boolean;
+    redirectDefaultDomain?: boolean;
     checkoutMarketingBox?: CheckoutMarketingBox;
     learnerUploadLimitBytes?: number;
     requestId?: string;
@@ -593,6 +636,17 @@ export async function updateSchool(
       }),
     };
   }
+  if (
+    input.redirectDefaultDomain === true &&
+    !(await verifiedCustomHostname(db, school.id))
+  ) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "verified_custom_domain_required" },
+      }),
+    };
+  }
 
   const now = clock.now();
   let updatedRow: typeof schema.schools.$inferSelect | undefined;
@@ -613,6 +667,9 @@ export async function updateSchool(
         ...(input.blockAiTraining === undefined
           ? {}
           : { blockAiTraining: input.blockAiTraining }),
+        ...(input.redirectDefaultDomain === undefined
+          ? {}
+          : { redirectDefaultDomain: input.redirectDefaultDomain }),
         ...(input.checkoutMarketingBox === undefined
           ? {}
           : { checkoutMarketingBox: input.checkoutMarketingBox }),

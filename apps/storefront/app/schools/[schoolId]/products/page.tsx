@@ -14,6 +14,11 @@ export async function generateMetadata({
   };
 }
 
+/** Rendered once per school and address, then served from the cache until the
+ * school changes. Nothing here may read the
+ * request. */
+export const generateStaticParams = () => [];
+
 /**
  * The catalog is a system-owned public surface. It is composed inside the
  * school's homepage header/footer and active theme; it is not a persisted

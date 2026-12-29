@@ -15,7 +15,7 @@
     },
     "apps/admin": {
       "name": "@courselit/admin",
-      "version": "0.80.0-alpha.9",
+      "version": "0.80.0-alpha.10",
       "dependencies": {
         "@codelitdev/design-system": "0.23.0",
         "@codelitdev/observability": "0.20.0",
@@ -27,8 +27,8 @@
         "@frontlit/media-uploader": "0.2.0",
         "@frontlit/page-builder": "0.6.1",
         "@frontlit/text-editor": "0.3.2",
-        "@sendlit/email-blocks": "0.8.0",
-        "@sendlit/email-editor": "0.3.1",
+        "@sendlit/email-blocks": "0.8.1",
+        "@sendlit/email-editor": "0.3.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "lucide-react": "^1.41.0",
@@ -58,7 +58,7 @@
     },
     "apps/api": {
       "name": "@courselit/api",
-      "version": "0.80.0-alpha.9",
+      "version": "0.80.0-alpha.10",
       "dependencies": {
         "@better-auth/cimd": "1.7.22",
         "@better-auth/core": "1.7.22",
@@ -113,7 +113,7 @@
     },
     "apps/storefront": {
       "name": "@courselit/storefront",
-      "version": "0.80.0-alpha.9",
+      "version": "0.80.0-alpha.10",
       "dependencies": {
         "@codelitdev/design-system": "0.23.0",
         "@codelitdev/observability": "0.20.0",
@@ -168,7 +168,7 @@
     },
     "packages/cli": {
       "name": "courselit",
-      "version": "0.80.0-alpha.9",
+      "version": "0.80.0-alpha.10",
       "bin": {
         "courselit": "dist/index.mjs",
       },
@@ -819,9 +819,9 @@
 
     "@selderee/plugin-htmlparser2": ["@selderee/plugin-htmlparser2@0.11.0", "", { "dependencies": { "domhandler": "^5.0.3", "selderee": "^0.11.0" } }, "sha512-P33hHGdldxGabLFjPPpaTxVolMrzrcegejx+0GxjrIb9Zv48D8yAIA/QTDR2dFl7Uz7urX8aX6+5bCZslr+gWQ=="],
 
-    "@sendlit/email-blocks": ["@sendlit/email-blocks@0.8.0", "", { "dependencies": { "@radix-ui/react-alert-dialog": "^1.1.18", "@radix-ui/react-avatar": "^1.2.1", "@radix-ui/react-dialog": "^1.1.18", "@radix-ui/react-label": "^2.1.11", "@radix-ui/react-popover": "^1.1.18", "@radix-ui/react-select": "^2.3.2", "@radix-ui/react-slider": "^1.4.2", "@radix-ui/react-slot": "^1.3.0", "@radix-ui/react-switch": "^1.3.2", "@radix-ui/react-tooltip": "^1.2.11", "@sendlit/email-editor": "0.3.1", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "cmdk": "^1.1.1", "lucide-react": "^0.577.0", "radix-ui": "^1.8.1", "tailwind-merge": "^3.6.0", "tw-animate-css": "^1.4.0" }, "peerDependencies": { "react": "^19.2.0" } }, "sha512-UplkdVJ7b7TypzNYY0Gc2eYC+M8PbPhLWsr0eo7olJAcQOqcIQmzi22N9RTr/oZJOsGHvVydrzfACR6zIS3aKQ=="],
+    "@sendlit/email-blocks": ["@sendlit/email-blocks@0.8.1", "", { "dependencies": { "@radix-ui/react-alert-dialog": "^1.1.18", "@radix-ui/react-avatar": "^1.2.1", "@radix-ui/react-dialog": "^1.1.18", "@radix-ui/react-label": "^2.1.11", "@radix-ui/react-popover": "^1.1.18", "@radix-ui/react-select": "^2.3.2", "@radix-ui/react-slider": "^1.4.2", "@radix-ui/react-slot": "^1.3.0", "@radix-ui/react-switch": "^1.3.2", "@radix-ui/react-tooltip": "^1.2.11", "@sendlit/email-editor": "0.3.2", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "cmdk": "^1.1.1", "lucide-react": "^0.577.0", "radix-ui": "^1.8.1", "tailwind-merge": "^3.6.0", "tw-animate-css": "^1.4.0" }, "peerDependencies": { "react": "^19.2.0" } }, "sha512-UaN4lur3i18vOzeXpMaISiABQEz2FLrFyK6SePc6WwGq3r0Ae2i0/S77JnLYRLeTVe3sv2lDQFE2OOAosSmQBA=="],
 
-    "@sendlit/email-editor": ["@sendlit/email-editor@0.3.1", "", { "dependencies": { "@radix-ui/react-dialog": "^1.1.18", "@radix-ui/react-label": "^2.1.11", "@radix-ui/react-popover": "^1.1.18", "@radix-ui/react-select": "^2.3.2", "@radix-ui/react-slider": "^1.4.2", "@radix-ui/react-slot": "^1.3.0", "@radix-ui/react-switch": "^1.3.2", "@radix-ui/react-tooltip": "^1.2.11", "@react-email/components": "^1.0.12", "@react-email/render": "^2.0.9", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "lucide-react": "^0.577.0", "tailwind-merge": "^3.6.0", "tw-animate-css": "^1.4.0", "uuid": "^11.1.1" }, "peerDependencies": { "react": "^19.2.0" } }, "sha512-7TewxEpV0eDkiYha/JTOF1ItUlA4UNqZDJ5UVfhkSWsOzfx8ZnYqeskDx71WO3gWt9j4VZXvD/NJR4Y0Zdb4cA=="],
+    "@sendlit/email-editor": ["@sendlit/email-editor@0.3.2", "", { "dependencies": { "@radix-ui/react-dialog": "^1.1.18", "@radix-ui/react-label": "^2.1.11", "@radix-ui/react-popover": "^1.1.18", "@radix-ui/react-select": "^2.3.2", "@radix-ui/react-slider": "^1.4.2", "@radix-ui/react-slot": "^1.3.0", "@radix-ui/react-switch": "^1.3.2", "@radix-ui/react-tooltip": "^1.2.11", "@react-email/components": "^1.0.12", "@react-email/render": "^2.0.9", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "lucide-react": "^0.577.0", "tailwind-merge": "^3.6.0", "tw-animate-css": "^1.4.0", "uuid": "^11.1.1" }, "peerDependencies": { "react": "^19.2.0" } }, "sha512-wj1A0jSPHTyuD4Ah5qx1eK8+3yNOoqHsWHlPc2Xu7KndXZEHwwGTL/FuYldzHK5fNt/TOA8DXck+dKzBNU+pKA=="],
 
     "@simple-libs/child-process-utils": ["@simple-libs/child-process-utils@2.0.0", "", { "dependencies": { "@simple-libs/stream-utils": "^2.0.0" } }, "sha512-dvNoRKLijXnD0XoJAz94pbNuB5GQgDr55UhpSPhffDkTT0Cmcqh9jSCOtwfT2d4H6MI9E7c4SgtMuJXZ6F3c6A=="],
 

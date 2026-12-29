@@ -1,0 +1,1 @@
+ALTER TABLE "schools" ADD COLUMN "redirect_default_domain" boolean DEFAULT false NOT NULL;

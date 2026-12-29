@@ -77,6 +77,7 @@ const PURPOSE_RULES: Record<MediaResourceType, PurposeRule> = {
   community_artwork: only(WEB_IMAGE),
   website_page: only(WEB_IMAGE),
   certificate_template: only(WEB_IMAGE),
+  email_content: only(WEB_IMAGE),
   learner_avatar: { ...only(AVATAR_IMAGE), maxBytes: LEARNER_AVATAR_MAX_BYTES },
   community_content: only(COMMUNITY_MEDIA),
   product_content: CONTENT,
