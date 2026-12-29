@@ -833,3 +833,67 @@ export async function confirmSendLitSignup(
 ): Promise<{ status: "confirmed" }> {
   return team(teamApiKey, options, (s) => s.forms.confirm(formId, token, clicker));
 }
+
+// ---------------------------------------------------------------------------
+// Emptying a deleted school's team (school-cleanup.ts)
+// ---------------------------------------------------------------------------
+
+/** Every broadcast or sequence of the team, archived ones included. */
+export async function listAllSendLitSequences(
+  teamApiKey: string,
+  type: SendLitListSequencesQuery["type"],
+  options: SendLitClientOptions = {},
+): Promise<SendLitSequence[]> {
+  return team(teamApiKey, options, async (s) => {
+    const all: SendLitSequence[] = [];
+    const query = { type, archived: "include" as const, itemsPerPage: 50 };
+    for await (const item of s.sequences.listAll(query)) all.push(item);
+    return all;
+  });
+}
+
+export async function listSendLitSignupForms(
+  teamApiKey: string,
+  options: SendLitClientOptions = {},
+): Promise<{ formId: string }[]> {
+  return team(teamApiKey, options, async (s) => (await s.forms.list()).items);
+}
+
+export async function deleteSendLitSignupForm(
+  teamApiKey: string,
+  formId: string,
+  options: SendLitClientOptions = {},
+): Promise<void> {
+  return team(teamApiKey, options, (s) => s.forms.remove(formId));
+}
+
+export async function listSendLitEventDefinitions(
+  teamApiKey: string,
+  options: SendLitClientOptions = {},
+): Promise<{ name: string }[]> {
+  return team(teamApiKey, options, async (s) => (await s.events.definitions.list()).items);
+}
+
+export async function deleteSendLitEventDefinition(
+  teamApiKey: string,
+  name: string,
+  options: SendLitClientOptions = {},
+): Promise<void> {
+  return team(teamApiKey, options, (s) => s.events.definitions.delete(name));
+}
+
+/** Removes the team's postal address, which its email footers show. */
+export async function clearSendLitPostalAddress(
+  teamApiKey: string,
+  options: SendLitClientOptions = {},
+): Promise<void> {
+  await team(teamApiKey, options, (s) => s.settings.general.update({ postalAddress: null }));
+}
+
+/** Stops the team for good. SendLit keeps its row; there is no unarchive. */
+export async function archiveSendLitTeam(
+  teamId: string,
+  options: SendLitClientOptions = {},
+): Promise<void> {
+  await provisioning(options, (s) => s.provisioning.archiveTeam(teamId));
+}

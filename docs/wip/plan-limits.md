@@ -21,8 +21,9 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
   in `@frontlit/page-builder`.
 - **S8:** until the billing package rejects test-mode events, keep the
   LemonSqueezy test and live webhook secrets different.
-- **Out of scope** ([section 8](#8-out-of-scope)): school deletion (expired
-  schools stay read-only until it ships), and buying more email or storage.
+- **Out of scope** ([section 8](#8-out-of-scope)): school deletion (an expired
+  school stays read-only until someone runs the script), and buying more
+  email or storage.
 
 **Before the trial is switched on in QA or production:**
 - set the six `PLAN_*` variables (section 5); in cloud mode the API won't
@@ -48,7 +49,7 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
 | Prices | Pro $29 a month or $290 a year. Business $79 a month or $790 a year. No fee on sales on either plan. (Decided 2026-11-15: Pro raised from $19 to stay under the vision's $30 with unlimited storage.) |
 | Payment provider | CourseLit's own plans are paid through Dodo. The provider is a setting (`BILLING_PROVIDER`, from `@codelitdev/billing/providers/env`), so changing it needs no code. (2026-11-17: back to Dodo from LemonSqueezy, which is winding down.) |
 | Trial | 14 days (`SCHOOL_TRIAL_DAYS`), started at checkout with a card and charged when it ends, one per account, on Pro or Business. It gets the chosen plan's features except removing branding, public code injection (the owner alone sees injected code) and priority support. No marketing email; 500 MB of storage. Until 2026-12-14 the trial was cardless and always Business. |
-| End of trial or subscription | 15 days read-only, then the school is hard-deleted. The deletion itself is a separate change. |
+| End of trial or subscription | 15 days read-only, then the school may be hard-deleted. A person does that with a script ([School deletion](#school-deletion)); nothing deletes a school by itself. |
 | Limits | Marketing email per month and storage only, set per deployment by environment variables. On courselit.app: Pro 25,000 emails a month and unlimited storage; Business 100,000 emails and unlimited storage; trial no marketing email and 500 MB. No seat limit. |
 | Business-only features | Learner SSO, SCORM, the audit log screen, priority support. |
 | Branding | A "Powered by CourseLit" badge in four places. Any paid plan or OSS can remove it; a trial can't. |
@@ -268,7 +269,7 @@ days; S17).
      during the grace period. The emails to learners (with the deletion
      change) tell them to cancel.
 2. **Hard delete** of the school and all of its data, including its SendLit
-   team and MediaLit files. This is a [separate change](#8-out-of-scope).
+   team and MediaLit files. See [School deletion](#school-deletion).
 
 The owner is emailed when the school becomes read-only, 7 days before
 deletion, and 1 day before. These emails go through the staff stream
@@ -989,22 +990,39 @@ school through a `checkoutAttemptId` made on the server.
 
 ## 8. Out of scope
 
-### School deletion (a separate change)
+### School deletion
 
-It's irreversible and touches all three products. Deleting a school when its
-owner asks will reuse it.
+`bun run schools:cleanup` (in `apps/api`, with the API's environment) deletes
+schools whose grace period is over, and schools already marked `deleted`. Only
+a person runs it: no cron, sweep or worker may. The code is
+`apps/api/src/school-cleanup.ts`; its header lists what is kept and why.
+
+```sh
+bun run schools:cleanup                       # dry run: every school it would delete
+bun run schools:cleanup <school>              # dry run: one school
+bun run schools:cleanup <school> --delete --actor <you> --reason "<why>"
+bun run schools:cleanup --all --delete --actor <you> --reason "<why>"
+```
+
+- It skips a school that is paid for, on a trial, has an open checkout or an
+  unapplied billing event, or whose billing can't be read, and checks again
+  right before it deletes. It never touches schools in other states.
+- It cancels learners' running subscriptions first, and refuses the school if
+  one can't be cancelled.
+- It then deletes the school's files and mailing data, and its rows last, so a
+  run that failed can be repeated.
+- Files moved from a v0 school need `--moved-files keep` or
+  `--moved-files delete`: the v0 school may still use them.
+
+**Still open:**
 
 - **SendLit:** an endpoint that hard-deletes a team and everything in it.
-  Today `DELETE /provisioning/teams/:teamId` only archives.
-- **MediaLit:** delete every file in a group. It can't do this today.
-- **CourseLit:**
-  - a purge job across every school-scoped table, safe to repeat and able
-    to resume after a partial failure;
-  - a dry run;
-  - a final check that the school still has no plan;
-  - an audit record that outlives the school.
-- **Also:** S16, the 90-day subdomain hold (S19), and the 12-month record
-  (S12).
+  Until then a deleted school's team is emptied and archived, but keeps its
+  sent broadcasts, its log of single emails, delivery events and suppressed
+  addresses. The team's id is in the school's `platform_audit_events` row.
+- The 90-day subdomain hold (S19): the script frees the subdomain at once.
+- Deletion when an owner asks, and an email to learners whose subscription is
+  cancelled (S16).
 
 ### Buying more email or storage (later)
 
