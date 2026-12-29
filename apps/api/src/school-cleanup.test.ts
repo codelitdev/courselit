@@ -16,7 +16,7 @@ import { readPublicBillingCatalog, startSchoolCheckout } from "./school-billing.
 import { type CleanupDeps, cleanUpSchool, planSchoolCleanup } from "./school-cleanup.js";
 import { parseCleanupArgs, runCleanup } from "./school-cleanup-cli.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
-import { jsonResponse, sendLitContact, sendLitSequence } from "./sendlit-test-support.js";
+import { jsonResponse } from "./sendlit-test-support.js";
 import { createShadowUser } from "./shadow-users.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
@@ -65,80 +65,38 @@ class FakeMedia implements MediaPurgeClient {
   }
 }
 
-/** SendLit with one set of data per team key. */
+/** SendLit's team deletion: under way for `polls` requests, then completed. */
 class FakeMail {
-  teams = new Map<string, { contacts: string[]; sequences: Map<string, string>; forms: string[]; archived: boolean }>();
+  teams = new Map<string, { externalId: string; state: "live" | "in_progress" | "completed" }>();
   calls = 0;
   down = false;
-
-  add(key: string) {
-    this.teams.set(key, {
-      contacts: Array.from({ length: 7 }, (_, i) => `c${i}`),
-      sequences: new Map([
-        ["draft", "draft"],
-        ["running", "active"],
-        ["sent", "sent"],
-      ]),
-      forms: ["form1"],
-      archived: false,
-    });
-  }
+  polls = 2;
+  /** Answers every request instead, when set. */
+  answer: (() => Response) | null = null;
 
   fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     this.calls += 1;
     if (this.down) return jsonResponse({ error: "unavailable" }, 503);
+    if (this.answer) return this.answer();
     const request = new Request(input as string, init);
-    const url = new URL(request.url);
-    const path = url.pathname;
-    const { method } = request;
-    const archive = /\/provisioning\/teams\/team_(\w+)$/.exec(path);
-    if (archive && method === "DELETE") {
-      this.teams.get(archive[1]!)!.archived = true;
-      return new Response(null, { status: 204 });
+    if (request.headers.get("authorization") !== "Bearer org") {
+      return jsonResponse({ error: "unauthorized" }, 401);
     }
-    const team = this.teams.get(request.headers.get("x-sendlit-apikey") ?? "");
-    if (!team) return jsonResponse({ error: "unauthorized" }, 401);
-    const gone = () => new Response(null, { status: 204 });
-    const [resource, id, action] = path.split("/").filter((part) => part && part !== "v1");
-    if (resource === "settings") return jsonResponse({ postalAddress: null });
-    if (resource === "contacts") {
-      if (method === "GET") {
-        return jsonResponse({
-          items: team.contacts.map((contactId) => sendLitContact({ contactId })),
-          total: team.contacts.length,
-        });
-      }
-      team.contacts = team.contacts.filter((contact) => contact !== id);
-      return gone();
+    const id = /^\/provisioning\/teams\/(\w+)\/purge$/.exec(new URL(request.url).pathname)?.[1];
+    const team = this.teams.get(id ?? "");
+    if (request.method === "GET") {
+      return !team || team.state === "live"
+        ? jsonResponse({ error: "team_purge_not_found" }, 404)
+        : jsonResponse({ status: team.state });
     }
-    if (resource === "sequences") {
-      if (method === "GET") {
-        const broadcasts = url.searchParams.get("type") === "broadcast";
-        const items = [...team.sequences.keys()].filter((key) => (key === "sent") === broadcasts);
-        return jsonResponse({
-          items: items.map((sequenceId) => sendLitSequence({ sequenceId })),
-          total: items.length,
-        });
-      }
-      if (action === "pause") {
-        team.sequences.set(id!, "paused");
-        return jsonResponse(sendLitSequence({ sequenceId: id }));
-      }
-      const status = team.sequences.get(id!);
-      if (status === "active") return jsonResponse({ error: "sequence_active" }, 409);
-      if (status === "sent") return jsonResponse({ error: "broadcast_sent" }, 409);
-      team.sequences.delete(id!);
-      return gone();
+    if (!team) return jsonResponse({ error: "team_not_found" }, 404);
+    const body = (await request.json()) as { externalId?: string };
+    if (body.externalId !== team.externalId) {
+      return jsonResponse({ error: "external_id_mismatch" }, 409);
     }
-    if (path.includes("forms")) {
-      if (method === "GET") {
-        return jsonResponse({ items: team.forms.map((formId) => ({ formId })), total: team.forms.length });
-      }
-      team.forms = [];
-      return gone();
-    }
-    // Segments and templates are plain lists.
-    return jsonResponse(path.includes("definitions") ? { items: [] } : []);
+    if (team.state === "live") team.state = "in_progress";
+    else if (team.state === "in_progress" && --this.polls <= 0) team.state = "completed";
+    return jsonResponse({ status: team.state }, team.state === "completed" ? 200 : 202);
   };
 }
 
@@ -411,7 +369,7 @@ describe("schools:cleanup", () => {
       [schoolA, "keyA"],
       [schoolB, "keyB"],
     ] as const) {
-      mail.add(key);
+      mail.teams.set(`team_${key}`, { externalId: school.id, state: "live" });
       await db.delete(schema.schoolIntegrations).where(eq(schema.schoolIntegrations.schoolId, school.id));
       await db.insert(schema.schoolIntegrations).values({
         id: uuidv7(clock),
@@ -478,7 +436,6 @@ describe("schools:cleanup", () => {
     const result = await clean();
     expect(result).toMatchObject({ outcome: "deleted" });
     expect(result.notes.join("\n")).toContain("1 files kept");
-    expect(result.notes.join("\n")).toContain("1 sent broadcasts");
 
     const after = await everyRow();
     expect(mentions(after, keptIds)).toEqual(before);
@@ -499,10 +456,8 @@ describe("schools:cleanup", () => {
 
     expect([...media.live.keys()].sort()).toEqual(["b1", "both"]);
     expect([...media.trash.keys()]).toEqual(["b-trashed"]);
-    expect(mail.teams.get("keyA")).toMatchObject({ contacts: [], forms: [], archived: true });
-    expect([...mail.teams.get("keyA")!.sequences.keys()]).toEqual(["sent"]);
-    expect(mail.teams.get("keyB")).toMatchObject({ archived: false, forms: ["form1"] });
-    expect(mail.teams.get("keyB")!.contacts).toHaveLength(7);
+    expect(mail.teams.get("team_keyA")!.state).toBe("completed");
+    expect(mail.teams.get("team_keyB")!.state).toBe("live");
     expect(provider.cancelledSubscriptions.sort()).toEqual(["sub-c-a", "sub-p-a"]);
 
     const events = await runtime.db.select().from(schema.platformAuditEvents);
@@ -553,7 +508,8 @@ describe("schools:cleanup", () => {
     };
     expect((await clean()).outcome).toBe("skipped");
     expect(await statusOf(world.schoolA.id)).toBe("active");
-    expect(media.calls + mail.calls).toBe(0);
+    expect(media.calls).toBe(0);
+    expect(mail.teams.get("team_keyA")!.state).toBe("live");
     expect(provider.cancelledSubscriptions).toEqual([]);
   });
 
@@ -606,7 +562,12 @@ describe("schools:cleanup", () => {
   for (const service of ["media", "email"] as const) {
     it(`keeps the rows when the ${service} service fails, and finishes on the next run`, async () => {
       if (service === "media") media.fail = new MediaLitRequestError(503);
-      else mail.down = true;
+      // Down once the deletion was asked for.
+      else {
+        media.onDelete = async () => {
+          mail.down = true;
+        };
+      }
       const failed = await clean();
       expect(failed.outcome).toBe("failed");
       expect(failed.notes[0]).toContain("run this again");
@@ -614,14 +575,68 @@ describe("schools:cleanup", () => {
       expect(await runtime.db.select().from(schema.media).where(eq(schema.media.schoolId, world.schoolA.id))).toHaveLength(3);
 
       media.fail = null;
+      media.onDelete = null;
       mail.down = false;
       expect((await clean()).outcome).toBe("deleted");
       expect([...media.live.keys()].sort()).toEqual(["b1", "both"]);
-      expect(mail.teams.get("keyA")!.archived).toBe(true);
+      expect(mail.teams.get("team_keyA")!.state).toBe("completed");
       // Not cancelled a second time.
       expect(provider.cancelledSubscriptions).toHaveLength(2);
     });
   }
+
+  it("touches nothing when the mailing service can't delete the team", async () => {
+    const before = await everyRow();
+    for (const [answer, outcome, note] of [
+      [() => jsonResponse({ error: "organization_scope_required" }, 403), "skipped", "teams:purge"],
+      // An older server doesn't know the route: not "already gone".
+      [() => new Response("Cannot GET /provisioning", { status: 404 }), "skipped", "upgrade it"],
+      [() => jsonResponse({ error: "unavailable" }, 503), "failed", "nothing was changed"],
+    ] as const) {
+      mail.answer = answer;
+      const result = await clean();
+      expect(result.outcome).toBe(outcome);
+      expect(result.notes[0]).toContain(note);
+    }
+    expect(await everyRow()).toEqual(before);
+    expect(media.calls).toBe(0);
+    expect(provider.cancelledSubscriptions).toEqual([]);
+  });
+
+  it("deletes a mailing team that was created while the school was being checked", async () => {
+    const { db } = runtime;
+    const mine = eq(schema.schoolIntegrations.schoolId, world.schoolA.id);
+    await db.update(schema.schoolIntegrations).set({ remoteTeamId: null }).where(mine);
+    const cancel = provider.cancelSubscription.bind(provider);
+    provider.cancelSubscription = async (id: string) => {
+      await db.update(schema.schoolIntegrations).set({ remoteTeamId: "team_keyA" }).where(mine);
+      return cancel(id);
+    };
+    expect((await clean()).outcome).toBe("deleted");
+    expect(mail.teams.get("team_keyA")!.state).toBe("completed");
+  });
+
+  it("accepts a team that is already gone, but no other refusal", async () => {
+    const team = mail.teams.get("team_keyA")!;
+    team.externalId = "someone-else";
+    const refused = await clean();
+    expect(refused.outcome).toBe("failed");
+    expect(refused.notes[0]).toContain("external_id_mismatch");
+    expect(team.state).toBe("live");
+    // Nothing irreversible happened to its files yet.
+    expect(media.live.has("a1")).toBe(true);
+
+    mail.teams.delete("team_keyA");
+    expect((await clean()).outcome).toBe("deleted");
+  });
+
+  it("gives up waiting for a deletion that never finishes, and keeps the rows", async () => {
+    mail.polls = Number.POSITIVE_INFINITY;
+    const result = await clean();
+    expect(result.outcome).toBe("failed");
+    expect(result.notes[0]).toContain("still deleting");
+    expect(await statusOf(world.schoolA.id)).toBe("deleted");
+  });
 
   it("refuses when learner subscriptions can't be cancelled, unless they were handled", async () => {
     provider.failCancellations = true;
@@ -629,7 +644,8 @@ describe("schools:cleanup", () => {
     expect(refused.outcome).toBe("skipped");
     expect(refused.notes[0]).toContain("couldn't be cancelled");
     expect(await statusOf(world.schoolA.id)).toBe("read_only");
-    expect(media.calls + mail.calls).toBe(0);
+    expect(media.calls).toBe(0);
+    expect(mail.teams.get("team_keyA")!.state).toBe("live");
 
     deps.paymentProvider = undefined;
     expect((await clean()).notes[0]).toContain("--subscriptions-handled");

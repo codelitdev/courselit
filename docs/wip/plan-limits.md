@@ -32,8 +32,9 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
 - create the Dodo products at the section 2 prices, with no trial, and a new
   `BILLING_CATALOG_REVISION`;
 - give CourseLit's SendLit organization key `teams:provision`, `teams:read`,
-  `teams:manage`, `teams:keys` and `usage:read`. Since SendLit #202, a
-  bootstrap-registered key gets them when SendLit restarts;
+  `teams:manage`, `teams:purge`, `teams:keys` and `usage:read`. Since SendLit
+  #202 (#268 for `teams:purge`), a bootstrap-registered key gets them when
+  SendLit restarts;
 - raise the team limit of CourseLit's SendLit organization, since each school
   gets its own team: `bun scripts/billing.ts set-override <org> --teams <n>`
   in SendLit (done in QA on 2026-11-17, `--teams 1000`). Without it, new
@@ -614,8 +615,9 @@ schools' marketing.
     provider until that is offered (tracker item 60a);
   - CourseLit's organization key (`SENDLIT_ORGANIZATION_API_KEY`) with
     `organization:read`, `teams:provision`, `teams:read`, `teams:manage`,
-    `teams:keys` and `usage:read`. Without `teams:manage`, the plan's quota
-    can't be written to the team.
+    `teams:purge`, `teams:keys` and `usage:read`. Without `teams:manage`, the
+    plan's quota can't be written to the team; without `teams:purge`, a lapsed
+    school with a mailing team can't be deleted.
 - **Tracking each school (S14):** this needs another generic SendLit
   feature, a tag on each message. CourseLit tags every platform email with
   its school, so bounces and complaints can be counted per school.
@@ -1009,17 +1011,18 @@ bun run schools:cleanup --all --delete --actor <you> --reason "<why>"
   right before it deletes. It never touches schools in other states.
 - It cancels learners' running subscriptions first, and refuses the school if
   one can't be cancelled.
-- It then deletes the school's files and mailing data, and its rows last, so a
+- It then deletes the school's mailing team and files, and its rows last, so a
   run that failed can be repeated.
+- SendLit deletes the team in the background and takes at least 2 minutes, so
+  the script waits for it. It needs a SendLit release with
+  `POST /provisioning/teams/:teamId/purge` (SendLit #268) and a key with
+  `teams:purge`; without them it skips the school before touching it. SendLit
+  keeps its send counts and audit events, without recipient addresses.
 - Files moved from a v0 school need `--moved-files keep` or
   `--moved-files delete`: the v0 school may still use them.
 
 **Still open:**
 
-- **SendLit:** an endpoint that hard-deletes a team and everything in it.
-  Until then a deleted school's team is emptied and archived, but keeps its
-  sent broadcasts, its log of single emails, delivery events and suppressed
-  addresses. The team's id is in the school's `platform_audit_events` row.
 - The 90-day subdomain hold (S19): the script frees the subdomain at once.
 - Deletion when an owner asks, and an email to learners whose subscription is
   cancelled (S16).

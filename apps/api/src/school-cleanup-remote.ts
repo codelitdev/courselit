@@ -1,27 +1,12 @@
 import { MediaLitRequestError, type MediaPurgeClient } from "./media-lit-client.js";
 import { isAssetOfMedia } from "./media.js";
 import {
-  archiveSendLitTeam,
-  clearSendLitPostalAddress,
-  deleteSendLitContact,
-  deleteSendLitEventDefinition,
-  deleteSendLitSegment,
-  deleteSendLitSequence,
-  deleteSendLitSignupForm,
-  deleteSendLitTemplate,
   type FetchLike,
-  listAllSendLitSequences,
-  listSendLitContacts,
-  listSendLitEventDefinitions,
-  listSendLitSegments,
-  listSendLitSignupForms,
-  listSendLitTemplates,
-  pauseSendLitSequence,
-  rotateSendLitTeamKey,
+  getSendLitTeamPurge,
+  purgeSendLitTeam,
   SendLitApiError,
   type SendLitConfig,
 } from "./sendlit-client.js";
-import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 
 /**
  * The part of a school cleanup (school-cleanup.ts) that deletes what other
@@ -189,142 +174,81 @@ export async function purgeSchoolMedia(
   return { deleted, shared: shared.size, movedKept };
 }
 
-export type EmailTeam = {
-  remoteTeamId: string | null;
-  encryptedTeamKey: string | null;
+export type EmailTeam = { remoteTeamId: string; externalId: string };
+
+type EmailOptions = {
+  config: SendLitConfig;
+  fetcher?: FetchLike;
+  sleep: (ms: number) => Promise<void>;
 };
 
-export type EmailPurgeResult = {
-  contacts: number;
-  /** Sent broadcasts, which can't be deleted yet; their text stays. */
-  sentBroadcastsLeft: number;
-};
-
-const CONTACT_CONCURRENCY = 5;
-
-const isConflict = (error: unknown, reason: string) =>
-  error instanceof SendLitApiError &&
-  error.status === 409 &&
-  (error.code === reason || error.detail === reason);
+const PURGE_POLL_MS = 10_000;
+/** 30 minutes. The mailing service itself waits 2 before it starts. */
+const PURGE_POLLS = 180;
 
 /**
- * Deletes what can be deleted in a school's mailing team, then archives it.
- * The mailing service keeps, until it can delete a whole team: sent broadcasts,
- * the log of single emails, delivery events and suppressed addresses.
+ * Why the mailing service can't delete teams for us, asked before anything of
+ * the school is touched; null when it can. Throws when it doesn't answer.
  */
-export async function purgeEmailTeam(
-  integration: EmailTeam & { remoteTeamId: string },
-  options: {
-    config: SendLitConfig;
-    fetcher?: FetchLike;
-    sleep: (ms: number) => Promise<void>;
-    log: (line: string) => void;
-  },
-): Promise<EmailPurgeResult> {
-  const { sleep } = options;
-  const teamId = integration.remoteTeamId;
-  const client = { config: options.config, fetcher: options.fetcher };
-  const request = <T>(run: () => Promise<T>) => withRetries(run, sleep);
-  const unlessGone = async (run: () => Promise<unknown>) => {
-    try {
-      await request(run);
-    } catch (error) {
-      if (statusOf(error) !== 404) throw error;
-    }
-  };
-
-  let key: string | null = null;
+export async function emailPurgeBlock(
+  team: EmailTeam,
+  options: EmailOptions,
+): Promise<string | null> {
+  const { config, fetcher, sleep } = options;
   try {
-    key = integration.encryptedTeamKey
-      ? decryptIntegrationSecret(integration.encryptedTeamKey)
-      : null;
-  } catch {
-    // Sealed with a secret that has since changed: get a new key below.
-  }
-  if (key) {
-    try {
-      const current = key;
-      await request(() => clearSendLitPostalAddress(current, client));
-    } catch (error) {
-      if (statusOf(error) !== 401) throw error;
-      key = null;
+    await withRetries(() => getSendLitTeamPurge(team.remoteTeamId, { config, fetcher }), sleep);
+    return null;
+  } catch (error) {
+    if (!(error instanceof SendLitApiError)) throw error;
+    // Nobody asked to delete it so far.
+    if (error.status === 404 && error.code === "team_purge_not_found") return null;
+    if (error.status === 404) return "this SendLit can't delete teams yet: upgrade it";
+    if (error.status === 403) {
+      return "SENDLIT_ORGANIZATION_API_KEY may not delete teams: give it the teams:purge scope";
     }
+    throw error;
   }
-  if (!key) {
-    try {
-      const created = await request(() =>
-        rotateSendLitTeamKey(teamId, { name: "courselit-integration" }, client),
-      );
-      key = created.key;
-    } catch (error) {
-      // No such team any more.
-      if (statusOf(error) === 404) return { contacts: 0, sentBroadcastsLeft: 0 };
-      throw error;
-    }
-    const fresh = key;
-    await request(() => clearSendLitPostalAddress(fresh, client));
-  }
-  const teamKey = key;
+}
 
-  // Sequences first: they stop sending, and nothing uses the rest after them.
-  let sentBroadcastsLeft = 0;
-  for (const type of ["sequence", "broadcast"] as const) {
-    for (const { sequenceId } of await request(() =>
-      listAllSendLitSequences(teamKey, type, client),
-    )) {
-      const remove = () => unlessGone(() => deleteSendLitSequence(teamKey, sequenceId, client));
-      try {
-        try {
-          await remove();
-        } catch (error) {
-          if (!isConflict(error, "sequence_active")) throw error;
-          await unlessGone(() => pauseSendLitSequence(teamKey, sequenceId, client));
-          await remove();
-        }
-      } catch (error) {
-        if (!isConflict(error, "broadcast_sent")) throw error;
-        sentBroadcastsLeft += 1;
-      }
-    }
-  }
-  for (const { formId } of await request(() => listSendLitSignupForms(teamKey, client))) {
-    await unlessGone(() => deleteSendLitSignupForm(teamKey, formId, client));
-  }
-  for (const { segmentId } of (await request(() => listSendLitSegments(teamKey, client))).items) {
-    await unlessGone(() => deleteSendLitSegment(teamKey, segmentId, client));
-  }
-  for (const { templateId } of (await request(() => listSendLitTemplates(teamKey, {}, client)))
-    .items) {
-    await unlessGone(() => deleteSendLitTemplate(teamKey, templateId, client));
-  }
-  for (const { name } of await request(() => listSendLitEventDefinitions(teamKey, client))) {
-    await unlessGone(() => deleteSendLitEventDefinition(teamKey, name, client));
-  }
-
-  let contacts = 0;
-  for (;;) {
-    // Always the first page: the contacts on it are gone by the next request.
-    const { items } = await request(() =>
-      listSendLitContacts(teamKey, { rowsPerPage: 50 }, client),
+/**
+ * Asks the mailing service to delete a school's team and all of its data. The
+ * team stops sending at once; its data goes in the background. Returns whether
+ * it is all gone. Asking again is safe.
+ */
+export async function requestEmailPurge(
+  team: EmailTeam,
+  options: EmailOptions,
+): Promise<boolean> {
+  const { config, fetcher, sleep } = options;
+  try {
+    const { status } = await withRetries(
+      () => purgeSendLitTeam(team.remoteTeamId, team.externalId, { config, fetcher }),
+      sleep,
     );
-    if (items.length === 0) break;
-    const before = contacts;
-    for (let index = 0; index < items.length; index += CONTACT_CONCURRENCY) {
-      await Promise.all(
-        items.slice(index, index + CONTACT_CONCURRENCY).map(async ({ contactId }) => {
-          try {
-            await request(() => deleteSendLitContact(teamKey, contactId, client));
-            contacts += 1;
-          } catch (error) {
-            if (statusOf(error) !== 404) throw error;
-          }
-        }),
-      );
+    return status === "completed";
+  } catch (error) {
+    // Only this 404 means the team is gone: a server without the route, or a
+    // proxy, answers 404 too.
+    if (
+      error instanceof SendLitApiError &&
+      error.status === 404 &&
+      error.code === "team_not_found"
+    ) {
+      return true;
     }
-    if (contacts === before) throw new Error("email contacts are listed but can't be deleted");
-    if (contacts % 500 === 0) options.log(`  email contacts: ${contacts} deleted`);
+    throw error;
   }
+}
 
-  await unlessGone(() => archiveSendLitTeam(teamId, client));
-  return { contacts, sentBroadcastsLeft };
+/** Waits until the data of a team given to `requestEmailPurge` is gone. */
+export async function waitForEmailPurge(
+  team: EmailTeam,
+  options: EmailOptions & { log: (line: string) => void },
+): Promise<void> {
+  for (let poll = 0; poll < PURGE_POLLS; poll += 1) {
+    if (await requestEmailPurge(team, options)) return;
+    if (poll === 0) options.log("  mailing data: waiting for it to be deleted (at least 2 minutes)");
+    await options.sleep(PURGE_POLL_MS);
+  }
+  throw new Error("the mailing service is still deleting the school's data");
 }

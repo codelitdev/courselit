@@ -14,11 +14,13 @@ import { DELETE_MEDIA_ASSET_JOB, deleteAuthUserIfUnused } from "./learner-erasur
 import type { MediaPurgeClient } from "./media-lit-client.js";
 import { getPurchasePaymentProvider, type PaymentProvider } from "./payments.js";
 import {
-  type EmailPurgeResult,
+  type EmailTeam,
+  emailPurgeBlock,
   type MediaPurgeResult,
-  purgeEmailTeam,
   purgeSchoolMedia,
   realSleep,
+  requestEmailPurge,
+  waitForEmailPurge,
 } from "./school-cleanup-remote.js";
 import { evaluateSchoolLifecycle } from "./school-lifecycle.js";
 import { recordCheckoutTrial } from "./school-trials.js";
@@ -36,7 +38,7 @@ import type { AppDb } from "./types.js";
  * 1. check that nobody pays, or is about to pay, for the school;
  * 2. mark it `deleted`, which takes it offline, and check again;
  * 3. cancel its learners' subscriptions, so nobody pays a school that is gone;
- * 4. delete its files and its mailing team's data;
+ * 4. delete its mailing team and its files;
  * 5. delete its rows in one transaction, after one more check.
  *
  * A failure in 3 or 4 leaves the school `deleted` with its rows, which hold
@@ -275,6 +277,12 @@ async function emailTeamOf(db: AppDb, schoolId: string) {
   return row ?? null;
 }
 
+function mailingTeam(row: Awaited<ReturnType<typeof emailTeamOf>>): EmailTeam | null {
+  return row?.remoteTeamId
+    ? { remoteTeamId: row.remoteTeamId, externalId: row.externalId }
+    : null;
+}
+
 async function report(deps: CleanupDeps, school: School): Promise<SchoolReport> {
   const { db } = deps;
   const [files] = await db
@@ -368,6 +376,22 @@ export async function cleanUpSchool(
     (await setupBlock(deps, school, options));
   if (blocked) return result("skipped", [blocked]);
 
+  const mailing = {
+    config: deps.sendLit,
+    fetcher: deps.sendLitFetch,
+    sleep: deps.sleep ?? realSleep,
+    log: deps.log ?? (() => undefined),
+  };
+  const known = mailingTeam(await emailTeamOf(db, schoolId));
+  if (known) {
+    try {
+      const unable = await emailPurgeBlock(known, mailing);
+      if (unable) return result("skipped", [unable]);
+    } catch (error) {
+      return result("failed", [`${messageOf(error)}; nothing was changed`]);
+    }
+  }
+
   const wasReadOnly = school.status === "read_only";
   if (wasReadOnly) {
     // Only from the state just checked, so a payment that has reactivated the
@@ -393,23 +417,23 @@ export async function cleanUpSchool(
     if (paid) throw new Refused(paid);
     const cancelled = await cancelLearnerSubscriptions(deps, schoolId, options, notes);
     await stopJobs(db, clock, schoolId);
+    // Read again: a job that was still running may have just created it.
+    const integration = await emailTeamOf(db, schoolId);
+    const team = mailingTeam(integration);
+    // Asked first, so it works while the files are deleted.
+    const emailGone = team ? await requestEmailPurge(team, mailing) : true;
     const media = await purgeFiles(deps, schoolId, options);
-    const team = await emailTeamOf(db, schoolId);
-    const email = team ? await purgeEmail(deps, team, notes) : null;
+    if (team && !emailGone) await waitForEmailPurge(team, mailing);
     if (media.shared) notes.push(`${media.shared} files kept: another school uses them`);
     if (media.movedKept) notes.push(`${media.movedKept} files moved from v0 kept`);
-    if (email?.sentBroadcastsLeft) {
-      notes.push(`${email.sentBroadcastsLeft} sent broadcasts are still in SendLit`);
-    }
-    if (team?.remoteTeamId) {
+    if (integration?.lastAttemptAt && !team) {
       notes.push(
-        `SendLit team ${team.remoteTeamId} is archived; it still holds its email logs and suppressed addresses`,
+        `SendLit may hold an empty team for ${integration.externalId}: setting it up never finished`,
       );
     }
     await deleteSchoolRows(deps, school, options, {
       cancelled,
       media,
-      email,
       teamId: team?.remoteTeamId ?? null,
     });
     return result("deleted", notes);
@@ -593,30 +617,6 @@ async function purgeFiles(
   });
 }
 
-async function purgeEmail(
-  deps: CleanupDeps,
-  team: typeof schema.schoolIntegrations.$inferSelect,
-  notes: string[],
-): Promise<EmailPurgeResult | null> {
-  if (!team.remoteTeamId) {
-    if (team.lastAttemptAt) {
-      notes.push(
-        `SendLit may hold an empty team for ${team.externalId}: setting it up never finished`,
-      );
-    }
-    return null;
-  }
-  return purgeEmailTeam(
-    { remoteTeamId: team.remoteTeamId, encryptedTeamKey: team.encryptedTeamKey },
-    {
-      config: deps.sendLit,
-      fetcher: deps.sendLitFetch,
-      sleep: deps.sleep ?? realSleep,
-      log: deps.log ?? (() => undefined),
-    },
-  );
-}
-
 /** Deletes the school's rows, all or none. */
 async function deleteSchoolRows(
   deps: CleanupDeps,
@@ -625,7 +625,6 @@ async function deleteSchoolRows(
   done: {
     cancelled: number;
     media: MediaPurgeResult;
-    email: EmailPurgeResult | null;
     teamId: string | null;
   },
 ): Promise<void> {
