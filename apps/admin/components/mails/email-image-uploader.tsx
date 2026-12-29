@@ -8,6 +8,7 @@ import {
   filterCourseLitMediaAdapters,
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
+import { rememberLibraryImage } from "@/lib/email-library-images";
 import { usePlanFeatures } from "@/lib/plan-features";
 
 /** What email apps can show; many of them can't show AVIF or SVG. */
@@ -56,7 +57,11 @@ export function EmailImageUploader({ children, onChange }: UploaderProps) {
       allowUnsplash
       metadataMode="alt"
       disabled={!schoolId}
-      onSelect={(selected) => onChange(emailImageFromSelection(selected))}
+      onSelect={(selected) => {
+        const image = emailImageFromSelection(selected);
+        if (selected.media) rememberLibraryImage(image.src, selected.media.id);
+        onChange(image);
+      }}
     >
       {children}
     </ImageUploadDialog>

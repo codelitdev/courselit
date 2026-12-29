@@ -36,7 +36,7 @@ Select a block in the preview to change its settings.
 2. Upload a JPEG, PNG, GIF or WebP file, pick one from your media library, or search Unsplash.
 3. Describe the image in the **Alt text** field. Readers see this text when their email app blocks images.
 
-To replace the picture later, select the block and click **Change image**. An uploaded image is also added to your [media library](/docs/website/media-library). It can't be deleted from there while an email or template uses it.
+To replace the picture later, select the block and click **Change image**. An uploaded image is also added to your [media library](/docs/website/media-library). It can't be deleted from there while a saved email or template uses it. If it is deleted before you save, the editor asks you to choose another image.
 
 ## Merge tags
 

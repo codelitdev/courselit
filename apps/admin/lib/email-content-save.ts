@@ -1,3 +1,5 @@
+import { assertPickedImagesExist } from "./email-library-images";
+
 /** A broadcast's subject is stored as its title, which holds this much. */
 export const BROADCAST_SUBJECT_MAX = 200;
 
@@ -41,6 +43,7 @@ export async function saveEmailContent(
   if (broadcast && email.subject.length > BROADCAST_SUBJECT_MAX) {
     throw new Error(`Keep the subject to ${BROADCAST_SUBJECT_MAX} characters or fewer.`);
   }
+  await assertPickedImagesExist(schoolFetch, email.content);
   const sequencePath = `/api/v1/school/mails/sequences/${encodeURIComponent(email.sequenceId)}`;
   await patch(
     schoolFetch,
