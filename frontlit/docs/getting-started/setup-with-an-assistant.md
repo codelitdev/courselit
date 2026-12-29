@@ -40,7 +40,7 @@ This section is for the AI assistant. The person you're helping teaches, coaches
 
 Ask whether they already have a CourseLit school.
 
-If they don't, send them to https://courselit.app to sign up. Signing up starts a short setup wizard. They only need to name their school and choose its currency. At the "Choose your first offer" step they can select **I'll decide later**, because you'll build the offer together. Wait for them to come back.
+If they don't, send them to https://dash.courselit.app to sign up. Signing up starts a short setup wizard. They only need to name their school and choose its currency. At the "Choose your first offer" step they can select **I'll decide later**, because you'll build the offer together. Wait for them to come back.
 
 ### Step 2: Connect to their school
 

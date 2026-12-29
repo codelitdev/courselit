@@ -14,7 +14,7 @@ You sign in to the CourseLit admin dashboard with your email address and a six-d
 
 ### Enter your email
 
-Open the sign-in page, type your email address in **Email** and select **Send sign-in code**. A short bot check runs when you submit the form.
+Open the sign-in page, which is https://dash.courselit.app on CourseLit Cloud or your own admin address if you self-host. Type your email address in **Email** and select **Send sign-in code**. A short bot check runs when you submit the form.
 
 To create a new account, use your work or personal email. Disposable (temporary) email addresses are refused with "Disposable or temporary email addresses can't be used to sign up. Use your work or personal email."
 

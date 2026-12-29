@@ -20,7 +20,7 @@
         "title": "Get paid *directly*, with no fee on your sales",
         "description": "Learners pay through your own payment provider account, so the money goes straight to you. CourseLit charges no transaction fee on any plan.",
         "buttonCaption": "Start free trial",
-        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": "Read the payments docs",
         "secondaryButtonAction": "/docs/settings/payments",
         "smallPrint": "Your provider's own fees still apply."
@@ -132,7 +132,7 @@
         "title": "Keep what you earn",
         "description": "Start a free trial, connect your provider and set your first price.",
         "buttonCaption": "Start free trial",
-        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": "See pricing",
         "secondaryButtonAction": "/pricing"
       }
