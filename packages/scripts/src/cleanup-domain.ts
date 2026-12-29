@@ -1,7 +1,22 @@
 /**
  * Deletes a domain and all its associated data.
  *
- * Usage: pnpm --filter @courselit/scripts domain:cleanup <domain-name>
+ * Usage: pnpm --filter @courselit/scripts domain:cleanup <domain-name> <--keep-files | --delete-files>
+ *
+ * A school that moved to the new CourseLit still uses the same files in
+ * MediaLit, so deleting them here breaks the new school for good.
+ *
+ * --keep-files    Leaves the school's files in MediaLit. Use it for every school
+ *                 that has moved.
+ * --delete-files  Deletes them too, unless the new CourseLit has a school on this
+ *                 one's subdomain or custom domain. It can't tell when a school
+ *                 moved under another name, so check that yourself.
+ *
+ * --delete-files needs two more settings in .env:
+ *   DOMAIN                the domain schools are on, e.g. courselit.app
+ *   NEW_SCHOOL_CHECK_URL  answers `GET ?host=<hostname>` with 200 when the new
+ *                         CourseLit has a school there and 404 when it doesn't,
+ *                         e.g. https://api.courselit.app/v1/public/resolve-host
  */
 import mongoose from "mongoose";
 import {
@@ -63,13 +78,75 @@ if (!process.env.DB_CONNECTION_STRING) {
     throw new Error("DB_CONNECTION_STRING is not set");
 }
 
-if (!process.argv[2]) {
-    throw new Error("Domain name is not provided");
+const USAGE =
+    "Usage: domain:cleanup <domain-name> <--keep-files | --delete-files>";
+const FILE_OPTIONS = ["--keep-files", "--delete-files"];
+
+const [domainName, fileOption, ...extraArgs] = process.argv.slice(2);
+
+if (!domainName || domainName.startsWith("--")) {
+    throw new Error(`Domain name is not provided. ${USAGE}`);
 }
+
+if (!FILE_OPTIONS.includes(fileOption) || extraArgs.length > 0) {
+    throw new Error(
+        `Say what to do with the school's files. Schools that moved to the new CourseLit still use them. ${USAGE}`,
+    );
+}
+
+if (
+    fileOption === "--delete-files" &&
+    !(process.env.DOMAIN && process.env.NEW_SCHOOL_CHECK_URL)
+) {
+    throw new Error(
+        "--delete-files needs DOMAIN and NEW_SCHOOL_CHECK_URL, to check that the school hasn't moved to the new CourseLit",
+    );
+}
+
+let keepFiles = true;
 
 mongoose.connect(process.env.DB_CONNECTION_STRING);
 
+async function isOnNewCourseLit(host: string): Promise<boolean> {
+    const url = new URL(process.env.NEW_SCHOOL_CHECK_URL!);
+    url.searchParams.set("host", host);
+    const response = await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(10000),
+    });
+    await response.body?.cancel();
+    if (response.status === 200) return true;
+    if (response.status === 404) return false;
+    throw new Error(
+        `Couldn't check if ${host} is on the new CourseLit (status ${response.status})`,
+    );
+}
+
+/** Throws when it can't tell, so files are never deleted unchecked. */
+async function shouldKeepFiles(domain: {
+    name: string;
+    customDomain?: string;
+}): Promise<boolean> {
+    if (fileOption === "--keep-files") return true;
+
+    const hosts = [`${domain.name}.${process.env.DOMAIN}`];
+    if (domain.customDomain) hosts.push(domain.customDomain);
+    for (const host of hosts) {
+        if (await isOnNewCourseLit(host.trim().toLowerCase())) {
+            console.log(
+                `⚠️ The new CourseLit has a school on ${host}. Keeping the files.`,
+            );
+            return true;
+        }
+    }
+    return false;
+}
+
 async function deleteMedia(mediaId: string) {
+    if (keepFiles) {
+        console.log("Keeping media", mediaId);
+        return;
+    }
     try {
         const medialitClient = getMediaLitClient();
         await medialitClient.delete(mediaId);
@@ -127,6 +204,9 @@ async function cleanupDomain(name: string) {
         console.log("Domain not found");
         return;
     }
+
+    // Before anything is deleted: this throws when it can't check.
+    keepFiles = await shouldKeepFiles(domain);
 
     await ActivityModel.deleteMany({ domain: domain._id });
     await InvoiceModel.deleteMany({ domain: domain._id });
@@ -373,6 +453,12 @@ async function deleteCommunity({
 }
 
 (async () => {
-    await cleanupDomain(process.argv[2]);
-    mongoose.connection.close();
+    try {
+        await cleanupDomain(domainName);
+    } catch (error) {
+        console.error(`❌ Failed to clean up ${domainName}:`, error);
+        process.exitCode = 1;
+    } finally {
+        await mongoose.connection.close();
+    }
 })();
