@@ -1,6 +1,6 @@
 import type { BillingEngine } from "@codelitdev/billing/workflows";
 import type { Clock } from "@codelitdev/platform";
-import { and, asc, eq, gt, inArray, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, ne, notExists, or, type SQL, sql } from "drizzle-orm";
 import {
   billingCheckoutAttempts,
   billingPlanChangeAttempts,
@@ -674,7 +674,7 @@ async function deleteSchoolRows(
     const people = await loginsOnlyHere(tx, schoolId);
     await deletePayments(tx, schoolId);
     await deleteBilling(tx, schoolId);
-    await tx.delete(schema.migrationMappings).where(eq(schema.migrationMappings.schoolId, schoolId));
+    await deleteImportLog(tx, schoolId);
     // Team members can use a library file as the picture of their CourseLit login.
     await tx.execute(sql`
       UPDATE "user" SET image = NULL
@@ -731,6 +731,36 @@ async function loginsOnlyHere(tx: AppDb, schoolId: string) {
       AND NOT EXISTS (SELECT 1 FROM school_trials t WHERE t.user_id = u.id)
   `)) as unknown as { rows: { id: string; email: string }[] };
   return result.rows;
+}
+
+/**
+ * What an import from v0 recorded about the school. The list of what it left
+ * out can hold learners' email addresses, and only the run links it to the
+ * school.
+ */
+async function deleteImportLog(tx: AppDb, schoolId: string): Promise<void> {
+  const mappings = schema.migrationMappings;
+  const runs = await tx
+    .selectDistinct({ id: mappings.runId })
+    .from(mappings)
+    .where(eq(mappings.schoolId, schoolId));
+  await tx.delete(mappings).where(eq(mappings.schoolId, schoolId));
+  if (runs.length === 0) return;
+  // A run another school's rows point at stays. Its rejections go with a run.
+  await tx.delete(schema.migrationRuns).where(
+    and(
+      inArray(
+        schema.migrationRuns.id,
+        runs.map((run) => run.id),
+      ),
+      notExists(
+        tx
+          .select({ one: sql`1` })
+          .from(mappings)
+          .where(eq(mappings.runId, schema.migrationRuns.id)),
+      ),
+    ),
+  );
 }
 
 /** Learner payments, and what stops their plans from being deleted. */

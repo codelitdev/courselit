@@ -487,6 +487,53 @@ describe("schools:cleanup", () => {
     expect(await clean()).toMatchObject({ outcome: "skipped", notes: ["it is already gone"] });
   });
 
+  it("deletes what the school's import from v0 recorded, but not another school's", async () => {
+    const { db } = runtime;
+    const run = async (schools: string[], email: string) => {
+      const id = uuidv7(clock);
+      await db.insert(schema.migrationRuns).values({
+        id,
+        sourceSystem: "v0",
+        scope: "users",
+        mode: "apply",
+        status: "succeeded",
+        startedAt: NOW,
+      });
+      for (const schoolId of schools) {
+        await db.insert(schema.migrationMappings).values({
+          id: uuidv7(clock),
+          sourceSystem: "v0",
+          sourceCollection: "users",
+          sourceId: uuidv7(clock),
+          targetTable: "school_accounts",
+          targetId: "x",
+          schoolId,
+          runId: id,
+          createdAt: NOW,
+        });
+      }
+      await db.insert(schema.migrationRejections).values({
+        id: uuidv7(clock),
+        runId: id,
+        sourceSystem: "v0",
+        sourceCollection: "users",
+        code: "learner_conflict",
+        details: { email },
+        createdAt: NOW,
+      });
+    };
+    await run([world.schoolA.id], "a@example.com");
+    await run([world.schoolB.id], "b@example.com");
+    await run([world.schoolA.id, world.schoolB.id], "both@example.com");
+    expect((await clean()).outcome).toBe("deleted");
+    const left = await db.select().from(schema.migrationRejections);
+    expect(left.map((row) => row.details?.email).sort()).toEqual([
+      "b@example.com",
+      "both@example.com",
+    ]);
+    expect(await db.select().from(schema.migrationMappings)).toHaveLength(2);
+  });
+
   it("leaves schools in every other state alone, even when named", async () => {
     for (const status of ["active", "pending_checkout", "imported", "suspended", "maintenance", "migrating"] as const) {
       await runtime.db.update(schema.schools).set({ status }).where(eq(schema.schools.id, world.schoolA.id));
@@ -734,6 +781,8 @@ describe("schools:cleanup", () => {
         "community_payments",
         "community_subscriptions",
         "migration_mappings",
+        "migration_rejections",
+        "migration_runs",
         "storefront_invoices",
         "storefront_payments",
         "storefront_subscriptions",
@@ -759,8 +808,6 @@ describe("schools:cleanup", () => {
         "billing_catalog_revision_items",
         "billing_catalog_revisions",
         "billing_price_entries",
-        "migration_rejections",
-        "migration_runs",
       ].sort(),
     );
   });
