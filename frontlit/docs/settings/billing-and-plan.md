@@ -55,7 +55,7 @@ If you go over a limit, nothing is deleted.
 
 ## When a trial or plan ends
 
-When a trial or a plan ends, the school becomes read-only for 15 days. Learners keep their access and can sign in, but nobody can buy, join or sign up, and your team can't change anything. As the owner, you can still choose a plan. You get an email titled "Inkwell Studio is now read-only". After the 15 days, the school is deleted.
+When a trial or a plan ends, the school becomes read-only for 15 days. Learners keep their access and can sign in, but nobody can buy, join or sign up, and your team can't change anything. As the owner, you can still choose a plan. You get an email titled "Inkwell Studio is now read-only". After the 15 days, the school can be permanently deleted at any time. Choose a plan before then to keep it.
 
 The admin shows a banner with "Inkwell Studio is read-only. Learners keep their access, but nothing can change until you pick a plan." and a **Choose a plan** link. Other team members see "Inkwell Studio is read-only until its owner picks a plan." A school that is waiting for checkout shows "Inkwell Studio isn't live yet. Pick a plan to open it to learners."
 

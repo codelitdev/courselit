@@ -276,7 +276,7 @@ The owner is emailed when the school becomes read-only, 7 days before
 deletion, and 1 day before. These emails go through the staff stream
 (section 6), and they say that learners lose access too.
 
-Until deletion ships, expired schools stay read-only. Their cost is
+Expired schools stay read-only until someone runs the deletion script. Their cost is
 bounded: at most 500 MB for a trial, or the plan's storage for a lapsed
 paid school, and no marketing email.
 

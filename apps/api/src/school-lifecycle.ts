@@ -333,7 +333,7 @@ async function applySchoolLifecycle(
         subject: `${school.name} is now read-only`,
         lines: [
           `${school.name} no longer has a CourseLit plan, so it's read-only: learners can still reach what they have, but nobody can buy or join, and nothing can be changed.`,
-          `Pick Pro or Business before ${formatDate(graceEndsAt)} to bring everything back. After that date the school and all of its data, including your learners' access, are deleted.`,
+          `Pick Pro or Business before ${formatDate(graceEndsAt)} to bring everything back. After that date the school and all of its data, including your learners' access, can be permanently deleted at any time.`,
         ],
       });
       return true;
@@ -352,11 +352,11 @@ async function applySchoolLifecycle(
         graceEndsAt: school.graceEndsAt,
         subject:
           notice === "deletion_1d"
-            ? `${school.name} will be deleted tomorrow`
-            : `${school.name} will be deleted in 7 days`,
+            ? `${school.name} can be deleted from tomorrow`
+            : `${school.name} can be deleted in 7 days`,
         lines: [
-          `${school.name} has been read-only since its plan ended. On ${formatDate(school.graceEndsAt)} it will be deleted with all of its data, and your learners will lose access.`,
-          "Pick Pro or Business to keep it.",
+          `${school.name} has been read-only since its plan ended. After ${formatDate(school.graceEndsAt)}, the school and all of its data can be permanently deleted at any time, and your learners will lose access.`,
+          "Pick Pro or Business before then to keep it.",
         ],
       });
       return sent ? "warned" : "unchanged";
