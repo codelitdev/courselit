@@ -105,6 +105,88 @@ describe.serial("school custom host lifecycle", () => {
     }
   });
 
+  it("redirects the default subdomain only while the custom domain is verified", async () => {
+    const originalPort = process.env.STOREFRONT_PORT;
+    delete process.env.STOREFRONT_PORT;
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const admin = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) =>
+        dispatch(runtime, {
+          method,
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body,
+        });
+      const setRedirect = (redirectDefaultDomain: boolean) =>
+        admin("PATCH", `/v1/schools/${world.schoolA.publicId}`, { redirectDefaultDomain });
+      const hostState = async (host: string) =>
+        (
+          (
+            await dispatch(runtime, {
+              method: "GET",
+              path: `/v1/public/resolve-host?host=${encodeURIComponent(host)}`,
+              headers: {},
+            })
+          ).body as { canonicalOrigin: string | null; redirect: boolean }
+        );
+      const setStatus = (verificationStatus: "verified" | "unverified") =>
+        runtime.db
+          .update(schema.schoolHosts)
+          .set({ verificationStatus })
+          .where(eq(schema.schoolHosts.hostname, "learn.example.com"));
+      const subdomain = "school-a.courselit.app";
+      const main = { canonicalOrigin: null, redirect: false };
+      const second = { canonicalOrigin: "https://learn.example.com", redirect: false };
+
+      // It can't be turned on without somewhere to send visitors.
+      await admin("POST", "/v1/school/hosts", { hostname: "learn.example.com" });
+      const early = await setRedirect(true);
+      expect(early.status).toBe(409);
+      expect(JSON.stringify(early.body)).toContain("verified_custom_domain_required");
+
+      // A new domain redirects as soon as it is verified, and not before.
+      expect(await hostState(subdomain)).toMatchObject(main);
+      await setStatus("verified");
+      expect(await hostState(subdomain)).toMatchObject({ ...second, redirect: true });
+      expect((await setRedirect(false)).status).toBe(200);
+      expect(await hostState(subdomain)).toMatchObject(second);
+      // Adding the same domain again keeps the school's choice.
+      await admin("POST", "/v1/school/hosts", { hostname: "learn.example.com" });
+      expect(await hostState(subdomain)).toMatchObject(second);
+      expect((await setRedirect(true)).body).toMatchObject({ redirectDefaultDomain: true });
+      expect(await hostState(subdomain)).toMatchObject({ ...second, redirect: true });
+      // The custom domain never redirects to itself, however it is written.
+      expect(await hostState("LEARN.example.com.:443")).toMatchObject(main);
+      expect(await hostState("school-b.courselit.app")).toMatchObject(main);
+
+      // A domain that lost its DNS records must not take the site down.
+      await setStatus("unverified");
+      expect(await hostState(subdomain)).toMatchObject(main);
+      await setStatus("verified");
+
+      expect((await setRedirect(false)).status).toBe(200);
+      expect(await hostState(subdomain)).toMatchObject(second);
+
+      // Removing the domain turns it off, with nowhere left to redirect to.
+      await setRedirect(true);
+      await admin("DELETE", "/v1/school/hosts/learn.example.com");
+      expect(await hostState(subdomain)).toMatchObject(main);
+      const [school] = await runtime.db
+        .select({ redirect: schema.schools.redirectDefaultDomain })
+        .from(schema.schools)
+        .where(eq(schema.schools.id, world.schoolA.id));
+      expect(school!.redirect).toBe(false);
+    } finally {
+      await runtime.close();
+      if (originalPort !== undefined) process.env.STOREFRONT_PORT = originalPort;
+    }
+  });
+
   it("adds, verifies, resolves, removes, and reuses a custom host", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

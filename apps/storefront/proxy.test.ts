@@ -126,6 +126,79 @@ describe("storefront proxy", () => {
     );
   });
 
+  it("sends a default subdomain to the custom domain, keeping path and query", async () => {
+    mockResolveHost(() =>
+      Response.json({
+        schoolId: "sch_123",
+        subdomain: "acme",
+        name: "Acme",
+        offline: false,
+        canonicalOrigin: "https://learn.example.com",
+        redirect: true,
+      }),
+    );
+    const visit = (path: string, method = "GET") =>
+      proxy(
+        new NextRequest(`http://acme.courselit.app${path}`, {
+          method,
+          headers: { host: "acme.courselit.app" },
+        }),
+      );
+
+    const response = await visit("/products/caf%C3%A9?coupon=SAVE10&x=a%26b");
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe(
+      "https://learn.example.com/products/caf%C3%A9?coupon=SAVE10&x=a%26b",
+    );
+    // Without a limit, browsers would keep it after the setting is turned off.
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+
+    const doubleSlash = await visit("//evil.example/x");
+    expect(new URL(doubleSlash.headers.get("location")!).host).toBe("learn.example.com");
+
+    // Mail providers don't follow a redirect for a one-click unsubscribe.
+    const unsubscribe = await visit("/unsubscribe/u1.abc.all.sig", "POST");
+    expect(unsubscribe.headers.get("location")).toBeNull();
+    expect(unsubscribe.headers.get("x-middleware-rewrite")).toContain(
+      "/notification-emails/unsubscribe/u1.abc.all.sig",
+    );
+  });
+
+  it("keeps a second address out of search results while it serves the site", async () => {
+    mockResolveHost((host) =>
+      Response.json({
+        schoolId: "sch_123",
+        subdomain: "acme",
+        name: "Acme",
+        offline: false,
+        canonicalOrigin:
+          host === "acme.courselit.app" ? "https://learn.example.com" : null,
+        redirect: false,
+      }),
+    );
+    const visit = (host: string) =>
+      proxy(new NextRequest(`http://${host}/products`, { headers: { host } }));
+
+    const second = await visit("acme.courselit.app");
+    expect(second.status).toBe(200);
+    expect(second.headers.get("x-middleware-rewrite")).toContain("/schools/sch_123/products");
+    expect(second.headers.get("x-robots-tag")).toBe("noindex");
+    expect((await visit("learn.example.com")).headers.get("x-robots-tag")).toBeNull();
+  });
+
+  it("asks the API once when several visitors arrive on an uncached host", async () => {
+    const calls = mockResolveHost(() => resolved("sch_123"));
+    const visit = () =>
+      proxy(
+        new NextRequest("http://busy.courselit.app/", {
+          headers: { host: "busy.courselit.app" },
+        }),
+      );
+    const responses = await Promise.all([visit(), visit(), visit()]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200, 200]);
+    expect(calls).toEqual(["busy.courselit.app"]);
+  });
+
   it("caches host resolution", async () => {
     const calls = mockResolveHost(() => resolved("sch_cached"));
     for (let i = 0; i < 3; i += 1) {

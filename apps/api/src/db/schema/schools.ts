@@ -108,6 +108,9 @@ export const schools = pgTable("schools", {
   hideFromSearch: boolean("hide_from_search").notNull().default(false),
   /** robots.txt blocks AI training crawlers; AI search crawlers stay allowed. */
   blockAiTraining: boolean("block_ai_training").notNull().default(true),
+  /** Send visitors of the default subdomain to the custom domain while that is
+   * verified. Turned on when a custom domain is added, off when it is removed. */
+  redirectDefaultDomain: boolean("redirect_default_domain").notNull().default(false),
   /** The "email me about other courses" box at checkout and on the free
    * enroll button: `ticked` (the default), `unticked`, or `hidden`. */
   checkoutMarketingBox: text("checkout_marketing_box").notNull().default("ticked"),

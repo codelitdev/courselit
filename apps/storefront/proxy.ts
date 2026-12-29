@@ -79,6 +79,16 @@ export async function proxy(request: NextRequest) {
 
   const { schoolId } = resolution;
 
+  // The school sends its default subdomain to its custom domain. Only page
+  // loads move: a POST (one-click unsubscribe, for one) still works here.
+  if (
+    resolution.canonicalOrigin &&
+    resolution.redirect &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    return redirectToOrigin(request, resolution.canonicalOrigin);
+  }
+
   // A mailbox provider's one-click unsubscribe (RFC 8058) POSTs to the same
   // link the learner opens: hand it to the API's unsubscribe operation, which
   // the site's API route forwards. A browser opening the link gets the page.
@@ -128,6 +138,9 @@ export async function proxy(request: NextRequest) {
 
   const response = NextResponse.rewrite(rewriteUrl, { request: { headers } });
   response.headers.set("x-school-id", schoolId);
+  // A subdomain that still serves next to a custom domain must not compete
+  // with it in search results. A header covers feeds and Markdown too.
+  if (resolution.canonicalOrigin) response.headers.set("X-Robots-Tag", "noindex");
   if (markdownByAccept) response.headers.set("Vary", "Accept");
   if (OWN_FRAMES_ONLY.test(pathname)) {
     response.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
@@ -144,6 +157,20 @@ export async function proxy(request: NextRequest) {
     });
   }
   return response;
+}
+
+/** The same page on another origin. Browsers remember it for an hour, which
+ * saves returning visitors a round trip. Without a limit they would keep it
+ * after the school turned the redirect off. */
+function redirectToOrigin(request: NextRequest, origin: string): NextResponse {
+  // Set part by part: a path like `//example.com` must not become the host.
+  const target = new URL(origin);
+  target.pathname = request.nextUrl.pathname;
+  target.search = request.nextUrl.search;
+  return NextResponse.redirect(target, {
+    status: 301,
+    headers: { "Cache-Control": "public, max-age=3600" },
+  });
 }
 
 /** Readable by checkout's script, which applies the code. */
