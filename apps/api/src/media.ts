@@ -59,6 +59,7 @@ export const MEDIA_RESOURCE_TYPES = [
   "community_content",
   "learner_avatar",
   "certificate_template",
+  "email_content",
 ] as const;
 
 export type MediaResourceType = (typeof MEDIA_RESOURCE_TYPES)[number];
@@ -714,6 +715,8 @@ export async function syncMediaReferencesForContent(
     resourceType: MediaResourceType;
     resourceInternalId: string;
     resourcePublicId: string;
+    /** What the resource belongs to, when its own ID says too little. */
+    parentResourceId?: string | null;
     values: readonly unknown[];
   },
   clock: Clock,
@@ -754,8 +757,8 @@ export async function syncMediaReferencesForContent(
       resourceType: input.resourceType,
       resourceInternalId: input.resourceInternalId,
       resourcePublicId: input.resourcePublicId,
-      parentResourceInternalId: null,
-      parentResourcePublicId: null,
+      parentResourceInternalId: input.parentResourceId ?? null,
+      parentResourcePublicId: input.parentResourceId ?? null,
       createdAt: now,
       updatedAt: now,
     })),

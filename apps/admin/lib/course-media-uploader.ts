@@ -24,7 +24,8 @@ export type MediaUploadPurpose =
   | "community_artwork"
   | "community_content"
   | "learner_avatar"
-  | "certificate_template";
+  | "certificate_template"
+  | "email_content";
 
 export type MediaAccessPolicy = "public" | "private";
 export type MediaCategory = "library" | "user_uploads";
