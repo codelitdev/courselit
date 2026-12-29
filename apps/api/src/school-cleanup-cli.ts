@@ -18,7 +18,7 @@ This can't be undone.
   bun run schools:cleanup --all --delete --actor <you> --reason "<why>"
 
 <school> is a subdomain or a public school id. Without --delete nothing is
-changed and no other service is called.
+changed and no other service is called. Only one run can delete at a time.
 
   --moved-files keep|delete      What to do with files moved from a v0 school.
                                  That school may still use them, so a school with
