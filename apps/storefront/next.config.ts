@@ -23,6 +23,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // How long a cached page nobody has visited may still be shown once before it
+  // is rendered again. Staff changes clear pages at once; this covers what
+  // changes with time, such as past events.
+  expireTime: 3600,
+  experimental: {
+    // Cached pages stay in memory, where the oldest make room. On disk they
+    // would never be removed, and anyone can ask for made-up addresses.
+    isrFlushToDisk: false,
+  },
   transpilePackages: [
     "@codelitdev/design-system",
     "@courselit/page-blocks",

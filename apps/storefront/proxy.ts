@@ -19,6 +19,9 @@ const MARKDOWN_ROUTE = "agent-markdown";
  * notification-unsubscribe.ts): `/unsubscribe/<token>`. */
 const UNSUBSCRIBE_PATH = /^\/unsubscribe\/([^/]+)$/;
 
+/** A product's or community's sales page: `/p/<slug>`. */
+const SALES_PAGE = /^\/p\/[^/]+$/;
+
 /** Learner-only and transactional pages: no Markdown version. */
 const NON_NEGOTIABLE_PATHS = [
   "/unsubscribe",
@@ -120,6 +123,10 @@ export async function proxy(request: NextRequest) {
 
   const rewriteUrl = request.nextUrl.clone();
   rewriteUrl.pathname = `/schools/${schoolId}${pathname}`;
+  // Only the uncached twin of a sales page can read the query.
+  if (request.nextUrl.search && SALES_PAGE.test(pathname)) {
+    rewriteUrl.pathname += "/with-query";
+  }
 
   // Markdown for AI agents: `<path>.md`, or `Accept: text/markdown` on a
   // page URL (which then varies on Accept).

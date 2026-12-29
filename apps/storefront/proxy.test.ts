@@ -199,6 +199,23 @@ describe("storefront proxy", () => {
     expect(calls).toEqual(["busy.courselit.app"]);
   });
 
+  it("serves a sales page from the cache unless its address has a query", async () => {
+    mockResolveHost(() => resolved("sch_123"));
+    const rewrite = async (path: string) => {
+      const response = await proxy(
+        new NextRequest(`http://acme.courselit.app${path}`, {
+          headers: { host: "acme.courselit.app" },
+        }),
+      );
+      return new URL(response.headers.get("x-middleware-rewrite")!);
+    };
+    expect((await rewrite("/p/course")).pathname).toBe("/schools/sch_123/p/course");
+    const tagged = await rewrite("/p/course?utm_source=mail");
+    expect(tagged.pathname).toBe("/schools/sch_123/p/course/with-query");
+    expect(tagged.search).toBe("?utm_source=mail");
+    expect((await rewrite("/products?x=1")).pathname).toBe("/schools/sch_123/products");
+  });
+
   it("caches host resolution", async () => {
     const calls = mockResolveHost(() => resolved("sch_cached"));
     for (let i = 0; i < 3; i += 1) {
