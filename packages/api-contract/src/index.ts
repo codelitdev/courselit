@@ -1923,6 +1923,7 @@ const mediaResourceTypes = [
   "community_content",
   "learner_avatar",
   "certificate_template",
+  "email_content",
 ] as const;
 export const mediaResourceTypeSchema = z.enum(mediaResourceTypes);
 export const mediaCategorySchema = z.enum(["library", "user_uploads"]);

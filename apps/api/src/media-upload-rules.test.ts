@@ -154,6 +154,7 @@ describe.serial("what an upload may be", () => {
         ["school_branding", "image/svg+xml", "public"],
         ["website_page", "image/gif", "public"],
         ["certificate_template", "image/png", "public"],
+        ["email_content", "image/png", "public"],
         ["learner_avatar", "image/webp", "public"],
         ["community_content", "image/png", "public"],
         ["product_content", "image/png", "public"],

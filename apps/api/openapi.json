@@ -93567,7 +93567,8 @@
                       "community_artwork",
                       "community_content",
                       "learner_avatar",
-                      "certificate_template"
+                      "certificate_template",
+                      "email_content"
                     ]
                   },
                   "accessPolicy": {
@@ -95860,7 +95861,8 @@
                               "community_artwork",
                               "community_content",
                               "learner_avatar",
-                              "certificate_template"
+                              "certificate_template",
+                              "email_content"
                             ]
                           },
                           "resourceId": {

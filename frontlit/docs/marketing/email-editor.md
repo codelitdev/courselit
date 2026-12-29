@@ -30,6 +30,14 @@ Marketing emails are built from these blocks:
 
 Select a block in the preview to change its settings.
 
+### Add an image
+
+1. Add an **Image** block and click **Choose image**.
+2. Upload a JPEG, PNG, GIF or WebP file, pick one from your media library, or search Unsplash.
+3. Describe the image in the **Alt text** field. Readers see this text when their email app blocks images.
+
+To replace the picture later, select the block and click **Change image**. An uploaded image is also added to your [media library](/docs/website/media-library). It can't be deleted from there while an email or template uses it.
+
 ## Merge tags
 
 Type `{{` while writing to insert a merge tag. CourseLit replaces each tag with real values when the email is sent. In previews they show as placeholders.

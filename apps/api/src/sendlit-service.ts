@@ -7,6 +7,7 @@ import {
 } from "@codelitdev/platform";
 import type { ContactFilterSet } from "@courselit/api-contract";
 import { fromSendLitAudience, toSendLitFilter } from "./contact-filters.js";
+import { releaseEmailMedia, trackEmailMedia } from "./email-media.js";
 import { loadSchoolSender } from "./sendlit-sender.js";
 import { withSendLitSetupLock } from "./sendlit-setup-lock.js";
 
@@ -884,7 +885,7 @@ export async function createSequence(
     title: input.title?.trim() || defaultTitle,
     templateId: input.templateId || "system:blank",
   };
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -927,6 +928,18 @@ export async function createSequence(
     },
     config,
   );
+  if (result.ok) {
+    const { sequenceId, emails } = result.value;
+    for (const email of emails ?? []) {
+      await trackEmailMedia(
+        db,
+        schoolId,
+        { id: email.emailId, sequenceId, content: email.content },
+        clock,
+      );
+    }
+  }
+  return result;
 }
 
 export async function getSequence(
@@ -1041,13 +1054,15 @@ export async function deleteSequence(
   sequenceId: string,
   config?: SendLitConfig,
 ): Promise<Result<void, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
     (auth, cfg) => deleteSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg }),
     config,
   );
+  if (result.ok) await releaseEmailMedia(db, schoolId, sequenceId);
+  return result;
 }
 
 export async function addSequenceEmail(
@@ -1058,7 +1073,7 @@ export async function addSequenceEmail(
   input: { subject: string; templateId: string; delayHours?: number },
   config?: SendLitConfig,
 ): Promise<Result<SendLitSequenceEmail, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -1080,6 +1095,11 @@ export async function addSequenceEmail(
     },
     config,
   );
+  if (result.ok) {
+    const { emailId: id, content } = result.value;
+    await trackEmailMedia(db, schoolId, { id, sequenceId, content }, clock);
+  }
+  return result;
 }
 
 /**
@@ -1121,7 +1141,7 @@ export async function updateSequenceEmail(
   },
   config?: SendLitConfig,
 ): Promise<Result<SendLitSequenceEmail, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -1187,6 +1207,11 @@ export async function updateSequenceEmail(
     },
     config,
   );
+  if (result.ok) {
+    const { emailId: id, content } = result.value;
+    await trackEmailMedia(db, schoolId, { id, sequenceId, content }, clock);
+  }
+  return result;
 }
 
 export async function deleteSequenceEmail(
@@ -1197,7 +1222,7 @@ export async function deleteSequenceEmail(
   emailId: string,
   config?: SendLitConfig,
 ): Promise<Result<void, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -1205,6 +1230,8 @@ export async function deleteSequenceEmail(
       deleteSendLitSequenceEmail(auth.teamApiKey, sequenceId, emailId, { config: cfg }),
     config,
   );
+  if (result.ok) await releaseEmailMedia(db, schoolId, emailId);
+  return result;
 }
 
 export async function sendSequenceEmailTest(
@@ -1510,7 +1537,7 @@ export async function createTemplate(
   },
   config?: SendLitConfig,
 ): Promise<Result<SendLitTemplate, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -1532,6 +1559,11 @@ export async function createTemplate(
     },
     config,
   );
+  if (result.ok) {
+    const { templateId: id, content } = result.value;
+    await trackEmailMedia(db, schoolId, { id, content }, clock);
+  }
+  return result;
 }
 
 export async function getTemplate(
@@ -1564,7 +1596,7 @@ export async function updateTemplate(
   },
   config?: SendLitConfig,
 ): Promise<Result<SendLitTemplate, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -1582,6 +1614,11 @@ export async function updateTemplate(
     },
     config,
   );
+  if (result.ok) {
+    const { templateId: id, content } = result.value;
+    await trackEmailMedia(db, schoolId, { id, content }, clock);
+  }
+  return result;
 }
 
 export async function duplicateTemplate(
@@ -1591,7 +1628,7 @@ export async function duplicateTemplate(
   templateId: string,
   config?: SendLitConfig,
 ): Promise<Result<SendLitTemplate, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -1599,6 +1636,11 @@ export async function duplicateTemplate(
       duplicateSendLitTemplate(auth.teamApiKey, templateId, { config: cfg }),
     config,
   );
+  if (result.ok) {
+    const { templateId: id, content } = result.value;
+    await trackEmailMedia(db, schoolId, { id, content }, clock);
+  }
+  return result;
 }
 
 export async function deleteTemplate(
@@ -1608,7 +1650,7 @@ export async function deleteTemplate(
   templateId: string,
   config?: SendLitConfig,
 ): Promise<Result<void, PlatformError>> {
-  return withSendLitAuth(
+  const result = await withSendLitAuth(
     db,
     schoolId,
     clock,
@@ -1625,5 +1667,7 @@ export async function deleteTemplate(
     },
     config,
   );
+  if (result.ok) await releaseEmailMedia(db, schoolId, templateId);
+  return result;
 }
 
