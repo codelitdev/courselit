@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/codelit/dialog";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { Switch } from "@/components/ui/codelit/switch";
 import { CourseLitLoading } from "@/components/loading";
 
 type VerificationRecords = {
@@ -41,6 +42,8 @@ type SchoolHost = {
   isPrimary: boolean;
   verificationRecords?: VerificationRecords | null;
 };
+
+type SchoolItem = { id: string; selected?: boolean; redirectDefaultDomain?: boolean };
 
 type HostsResponse = {
   items: SchoolHost[];
@@ -65,6 +68,9 @@ async function readError(response: Response): Promise<Error> {
   if (reason === "platform_domain") {
     return new Error("This address belongs to the platform. Use a domain of your own.");
   }
+  if (reason === "verified_custom_domain_required") {
+    return new Error("Connect your custom domain first, then turn on the redirect.");
+  }
   if (reason === "hostname_taken") {
     return new Error("This domain is already connected to another school.");
   }
@@ -78,19 +84,27 @@ export function DomainSettings() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [redirectDefault, setRedirectDefault] = useState(false);
+  const [savingRedirect, setSavingRedirect] = useState(false);
 
   const customHost = hosts?.items.find((host) => host.kind === "custom") ?? null;
   const primaryHost = hosts?.items.find((host) => host.isPrimary) ?? null;
   const records = customHost?.verificationRecords ?? null;
+  const defaultDomain = primaryHost
+    ? `${primaryHost.hostname}.${hosts?.platformDomain}`
+    : null;
+  const redirecting = redirectDefault && customHost?.verificationStatus === "verified";
 
   useEffect(() => {
     let active = true;
     void fetch("/api/v1/schools", { credentials: "include", cache: "no-store" })
       .then((response) => (response.ok ? response.json() : { items: [] }))
-      .then((body: { items?: Array<{ id: string; selected?: boolean }> }) => {
+      .then((body: { items?: SchoolItem[] }) => {
         const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
-        if (active && selected) setSchoolId(selected.id);
-        else if (active) {
+        if (active && selected) {
+          setSchoolId(selected.id);
+          setRedirectDefault(selected.redirectDefaultDomain === true);
+        } else if (active) {
           setInitialLoading(false);
         }
       })
@@ -143,6 +157,8 @@ export function DomainSettings() {
       });
       if (!response.ok) throw await readError(response);
       setHostname("");
+      // The API turns the redirect on for a new domain.
+      setRedirectDefault(true);
       await loadHosts();
       toast.success("Custom domain added. Configure the DNS records below.");
     } catch (error) {
@@ -203,6 +219,7 @@ export function DomainSettings() {
       );
       if (!response.ok) throw await readError(response);
       setRemoveOpen(false);
+      setRedirectDefault(false);
       await loadHosts();
       toast.success("Custom domain removed.");
     } catch (error) {
@@ -211,6 +228,31 @@ export function DomainSettings() {
       );
     } finally {
       setWorking(false);
+    }
+  }
+
+  async function saveRedirect(value: boolean) {
+    if (!schoolId || working || savingRedirect) return;
+    setSavingRedirect(true);
+    setRedirectDefault(value);
+    try {
+      const response = await fetch(`/api/v1/schools/${encodeURIComponent(schoolId)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "content-type": "application/json", "x-school-id": schoolId },
+        body: JSON.stringify({ redirectDefaultDomain: value }),
+      });
+      if (!response.ok) throw await readError(response);
+      toast.success(
+        value
+          ? "Your default domain now redirects to your custom domain."
+          : "Your default domain no longer redirects.",
+      );
+    } catch (error) {
+      setRedirectDefault(!value);
+      toast.error(error instanceof Error ? error.message : "Unable to save the redirect.");
+    } finally {
+      setSavingRedirect(false);
     }
   }
 
@@ -233,16 +275,16 @@ export function DomainSettings() {
         <CardHeader>
           <CardTitle>Default domain</CardTitle>
           <CardDescription>
-            Your school subdomain remains available as a fallback.
+            {redirecting
+              ? "Visitors to your school subdomain are sent to your custom domain."
+              : "Your school subdomain remains available as a fallback."}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {initialLoading ? (
             <p className="text-sm text-muted-foreground">Loading domains…</p>
-          ) : primaryHost ? (
-            <p className="break-all font-medium">
-              {primaryHost.hostname}.{hosts?.platformDomain}
-            </p>
+          ) : defaultDomain ? (
+            <p className="break-all font-medium">{defaultDomain}</p>
           ) : (
             <p className="text-sm text-muted-foreground">
               A default domain is not available yet.
@@ -319,6 +361,30 @@ export function DomainSettings() {
                   again.
                 </p>
               )}
+              {customHost.verificationStatus === "verified" && defaultDomain ? (
+                <div className="flex items-start justify-between gap-4 border-t pt-5">
+                  <div className="min-w-0 space-y-1">
+                    <Label htmlFor="website-redirect-default" className="break-all">
+                      Redirect {defaultDomain} to {customHost.hostname}
+                    </Label>
+                    <p
+                      id="website-redirect-default-hint"
+                      className="text-sm text-muted-foreground"
+                    >
+                      {redirectDefault
+                        ? "Links to your default domain open the same page on your custom domain."
+                        : "Your default domain also opens your site, but search engines are asked to list only your custom domain. If you turn this on, learners signed in on the default domain need to sign in again."}
+                    </p>
+                  </div>
+                  <Switch
+                    id="website-redirect-default"
+                    aria-describedby="website-redirect-default-hint"
+                    checked={redirectDefault}
+                    disabled={working || savingRedirect}
+                    onCheckedChange={(value) => void saveRedirect(value)}
+                  />
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"

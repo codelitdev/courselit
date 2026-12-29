@@ -531,7 +531,9 @@ import {
   getSchoolCodeInjection,
   getSchoolPaymentSettings,
   listSchoolsForUser,
+  canonicalHostState,
   defaultStorefrontHost,
+  verifiedCustomHostname,
   loadSchoolByPublicId,
   storefrontOriginForHost,
   resolveSchoolByHost,
@@ -927,7 +929,8 @@ async function dispatchRequest(
       return { status: 200, body: publicCaptchaConfig() };
     }
     if (request.method === "GET" && path === "/v1/public/resolve-host") {
-      const school = await resolveSchoolByHost(deps.db, query.get("host") ?? "");
+      const host = query.get("host") ?? "";
+      const school = await resolveSchoolByHost(deps.db, host);
       return school
         ? {
             status: 200,
@@ -941,6 +944,7 @@ async function dispatchRequest(
                 school.status === "pending_checkout" ||
                 school.status === "imported" ||
                 school.status === "suspended",
+              ...(await canonicalHostState(deps.db, school, host)),
             },
           }
         : errorResponse(createPlatformError("not_found"));
@@ -1182,17 +1186,7 @@ async function dispatchRequest(
             deps.clock,
           );
           const injection = await getSchoolCodeInjection(deps.db, school.id);
-          const [verifiedCustomHost] = await deps.db
-            .select({ hostname: schema.schoolHosts.hostname })
-            .from(schema.schoolHosts)
-            .where(
-              and(
-                eq(schema.schoolHosts.schoolId, school.id),
-                eq(schema.schoolHosts.kind, "custom"),
-                eq(schema.schoolHosts.verificationStatus, "verified"),
-              ),
-            )
-            .limit(1);
+          const customHostname = await verifiedCustomHostname(deps.db, school.id);
           // Hidden products count: they are still sold through direct links,
           // and their buyers need a way to sign in from the header.
           const [[publishedProduct], [liveCommunity]] = await Promise.all([
@@ -1249,9 +1243,9 @@ async function dispatchRequest(
               ? courseLitBadgeUrl(school.subdomain)
               : null,
             reportAbuseUrl: reportAbuseUrl(deps.billingMode),
-            canonicalHost: verifiedCustomHost?.hostname ?? null,
+            canonicalHost: customHostname,
             siteOrigin: storefrontOriginForHost(
-              verifiedCustomHost?.hostname ?? defaultStorefrontHost(school.subdomain),
+              customHostname ?? defaultStorefrontHost(school.subdomain),
             ),
             hasPublishedOffers: Boolean(publishedProduct || liveCommunity),
             locale: resolveLearnerLocale(school.locale),
@@ -4237,6 +4231,7 @@ async function dispatchRequest(
           hideCourseLitBranding: parsed.data.hideCourseLitBranding,
           hideFromSearch: parsed.data.hideFromSearch,
           blockAiTraining: parsed.data.blockAiTraining,
+          redirectDefaultDomain: parsed.data.redirectDefaultDomain,
           checkoutMarketingBox: parsed.data.checkoutMarketingBox,
           learnerUploadLimitBytes: parsed.data.learnerUploadLimitBytes,
           requestId: context.requestId,

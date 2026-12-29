@@ -1269,6 +1269,8 @@ export const schoolSchema = z.object({
   /** The storefront's robots.txt blocks AI training crawlers; AI search
    * crawlers stay allowed. On by default. */
   blockAiTraining: z.boolean(),
+  /** The default subdomain sends visitors to the verified custom domain. */
+  redirectDefaultDomain: z.boolean(),
   /** The "email me about other courses" box at checkout. */
   checkoutMarketingBox: checkoutMarketingBoxSchema,
   /** How much each learner may upload, in bytes. */
@@ -1859,6 +1861,9 @@ export const updateSchoolBodySchema = z
     hideFromSearch: z.boolean().optional(),
     /** Block AI training crawlers; AI search crawlers stay allowed. */
     blockAiTraining: z.boolean().optional(),
+    /** Send visitors of the default subdomain to the custom domain. Turning
+     * it on needs a verified custom domain. */
+    redirectDefaultDomain: z.boolean().optional(),
     /** Show the "email me about other courses" box at checkout ticked,
      * unticked, or not at all. */
     checkoutMarketingBox: checkoutMarketingBoxSchema.optional(),
@@ -1879,6 +1884,7 @@ export const updateSchoolBodySchema = z
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
       value.blockAiTraining !== undefined ||
+      value.redirectDefaultDomain !== undefined ||
       value.checkoutMarketingBox !== undefined ||
       value.learnerUploadLimitBytes !== undefined,
   );
@@ -6905,6 +6911,11 @@ export const contract = c.router({
         name: z.string(),
         /** The site is not available: pending checkout, imported or suspended. */
         offline: z.boolean(),
+        /** The origin of the school's custom domain, when this host is only
+         * its second address; null on the school's main address. */
+        canonicalOrigin: z.string().nullable(),
+        /** Send visitors to `canonicalOrigin` instead of serving the site. */
+        redirect: z.boolean(),
       }),
       404: platformErrorSchema,
     },
