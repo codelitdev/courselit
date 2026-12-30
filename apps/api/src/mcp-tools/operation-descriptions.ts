@@ -49,7 +49,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   bulkUpdateCommunityMembers:
     "Approves, rejects or removes community members, each exactly as update_community_membership would, and returns a result per member. Name up to 100 members with membershipIds, or pass match (the list's status and search filters) to act on every matching member: each match call handles up to 100 and returns nextCursor, so call again with it as cursor until it is null. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing. Confirm with the user first.",
   inviteCommunityMember:
-    "Invites a person to a community by email. They receive an invitation.",
+    "Invites a person to a community by email. They receive an invitation. Confirm with the user first.",
   updateCommunityMembership:
     "Changes a member's role or status in a community: approve or reject a join request, or remove or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. A banned member's status can't be changed here (member_banned): use unban_community_member. Needs the membershipId from list_community_members.",
   banCommunityMember:
@@ -273,11 +273,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateCookieConsentSettings:
     "Changes the storefront's cookie consent banner: turning consent on or off, its title, description, privacy policy link, or a category's description (null restores the default). The services listed under each category come from the code snippets' names, so rename a snippet to change them. Changing what the banner shows asks every visitor again; turning it off runs all custom code without consent. Confirm with the user first.",
   updateSchool:
-    "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
+    "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), whether the default subdomain permanently redirects visitors to the custom domain (`redirectDefaultDomain`; needs a verified custom domain, and learners signed in on the subdomain have to sign in again on the custom domain), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
   listSchoolHosts:
     "Lists the custom domains attached to the school and their verification status.",
   createSchoolHost:
-    "Attaches a custom domain to the school and returns the DNS records to add.",
+    "Attaches a custom domain to the school and returns the DNS records to add. Once verified, the default subdomain redirects to it; turn that off with `redirectDefaultDomain` in update_school.",
   verifySchoolHost:
     "Checks the DNS records for a custom domain and marks it verified when they are right.",
   deleteSchoolHost:
@@ -353,7 +353,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Starts a sequence, which begins emailing real contacts. Confirm with the user first.",
   pauseMailSequence: "Pauses a running sequence. Emails already sent are not recalled.",
   createMailSequenceEmail: "Adds an email to a sequence.",
-  updateMailSequenceEmail: "Changes an email in a sequence: subject, body or delay.",
+  updateMailSequenceEmail:
+    "Changes an email in a sequence: subject, body or delay. In a running sequence, contacts get the change straight away. Confirm with the user first.",
   deleteMailSequenceEmail:
     "Removes an email from a sequence. Confirm with the user first.",
   sendMailSequenceTestEmail:

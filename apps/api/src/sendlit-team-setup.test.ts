@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { pino } from "pino";
 import * as schema from "./db/schema/index.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { processNextIntegrationJob } from "./integration-provisioning.js";
 import { getSendLitAuthForSchool } from "./sendlit-service.js";
 
 const closing: Array<() => unknown> = [];
@@ -93,5 +95,100 @@ describe("setting up a school's mailing team on first use", () => {
     // Once in use, nothing is set up again.
     expect((await auth()).ok).toBe(true);
     expect(requests).toHaveLength(3);
+  });
+});
+
+/** A mailing service that, like the real one, gives a key only with a new team
+ * and revokes a team's older keys whenever another is made. */
+function revokingMailingService() {
+  let live: string | null = null;
+  let keys = 0;
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (request.method === "PATCH") return Response.json({ id: "team_1" });
+      const isKey = path.endsWith("/keys") || path.endsWith("/api-keys");
+      const created = isKey || live === null;
+      if (created) live = `sl_key_${++keys}`;
+      const key = live;
+      // The first answer arrives last.
+      await Bun.sleep(keys === 1 && created ? 80 : 10);
+      return Response.json(
+        isKey
+          ? { id: "key", key }
+          : { teamId: "team_1", id: "team_1", apiKey: created ? key : null },
+      );
+    },
+  });
+  closing.push(() => server.stop(true));
+  return {
+    server: `http://127.0.0.1:${server.port}`,
+    live: () => live,
+    keys: () => keys,
+  };
+}
+
+describe("setting up a school's mailing team twice at once", () => {
+  async function setUp() {
+    process.env.AUTH_SECRET ??= "integration-test-auth-secret";
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    closing.push(() => runtime.close());
+    const world = await seedWorld(runtime, clock);
+    const service = revokingMailingService();
+    const config = { server: service.server, provisioningApiKey: "provisioning-key" };
+    const auth = () =>
+      getSendLitAuthForSchool(runtime.db, world.schoolA.id, clock, config);
+    return { runtime, clock, world, service, config, auth };
+  }
+
+  it("gives two requests of one page the same working key", async () => {
+    const { service, auth } = await setUp();
+    const results = await Promise.all([auth(), auth(), auth()]);
+    for (const result of [...results, await auth()]) {
+      expect(result).toMatchObject({ ok: true, value: { teamApiKey: service.live() } });
+    }
+    expect(service.keys()).toBe(1);
+  });
+
+  it("keeps a working key when the worker and a page set it up together", async () => {
+    const { runtime, clock, world, service, config, auth } = await setUp();
+    const now = clock.now();
+    const common = { schoolId: world.schoolA.id, provider: "sendlit" as const };
+    const times = { createdAt: now, updatedAt: now };
+    await runtime.db.insert(schema.schoolIntegrations).values({
+      ...common,
+      ...times,
+      id: crypto.randomUUID(),
+      server: config.server,
+      externalId: world.schoolA.publicId,
+    });
+    await runtime.db.insert(schema.integrationOutboxJobs).values({
+      ...common,
+      ...times,
+      id: crypto.randomUUID(),
+      type: "provision_sendlit",
+      payload: { externalId: world.schoolA.publicId, name: "School A" },
+      // Before any other job, so it is the one the worker takes.
+      nextAttemptAt: new Date(now.getTime() - 60_000),
+    });
+
+    await Promise.all([
+      processNextIntegrationJob(
+        runtime.db,
+        clock,
+        pino({ enabled: false }),
+        undefined,
+        config,
+      ),
+      auth(),
+    ]);
+
+    expect(await auth()).toMatchObject({
+      ok: true,
+      value: { teamApiKey: service.live() },
+    });
+    expect(service.keys()).toBe(1);
   });
 });

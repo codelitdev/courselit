@@ -9,7 +9,7 @@ import {
   autoFollowCommunitySpaces,
   autoFollowForMembershipChange,
 } from "./space-auto-follow.js";
-import { getPaymentProvider, type PaymentProvider } from "./payments.js";
+import { getPurchasePaymentProvider, type PaymentProvider } from "./payments.js";
 import type { AppDb } from "./types.js";
 
 export type LearnerMembershipStatus =
@@ -326,7 +326,6 @@ export async function activeProductMemberships(
     );
 }
 
-/** Revoke a membership and every product membership derived from it. */
 /**
  * Undo the pending membership a checkout staged when the payment provider
  * refused to start that checkout. The learner never got to pay, so they must
@@ -351,6 +350,7 @@ export async function unstageLearnerMembership(
     .where(eq(schema.learnerMemberships.id, membershipId));
 }
 
+/** Revoke a membership and every product membership derived from it. */
 export async function revokeLearnerMembership(
   db: AppDb,
   membershipId: string,
@@ -382,7 +382,12 @@ export async function revokeLearnerMembership(
 
   if (options.cancelSubscription !== false && membership.subscriptionId) {
     const paymentProvider =
-      options.paymentProvider ?? (await getPaymentProvider(db, membership.schoolId));
+      options.paymentProvider ??
+      (await getPurchasePaymentProvider(
+        db,
+        membership.schoolId,
+        membership.subscriptionMethod,
+      ));
     if (!paymentProvider?.cancelSubscription) {
       throw new Error("provider_unavailable");
     }

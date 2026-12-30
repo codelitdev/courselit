@@ -163,6 +163,10 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   school_trials: {
     excluded: "A school owner's trial record on the platform, not learner data.",
   },
+  held_subdomains: {
+    excluded:
+      "The subdomain of a deleted school and the account id of its owner, who may take it again. Not learner data.",
+  },
   products: { excluded: STAFF_CONTENT },
   product_sections: { excluded: STAFF_CONTENT },
   communities: { excluded: STAFF_CONTENT },

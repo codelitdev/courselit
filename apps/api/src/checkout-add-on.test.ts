@@ -468,6 +468,54 @@ describe.serial("order bump at checkout", () => {
     ]);
   });
 
+  it("keeps an add-on another order paid for when a duplicate order is refunded", async () => {
+    const env = await setUp();
+    const { course, workbook } = await courseWithBump(env);
+    const buyer = await learner(env);
+    // The same order in two tabs, and one for the workbook alone in a third.
+    const open = async (target: { productId: string; planId: string }, bump: boolean) => {
+      const session = await openSession(env, target);
+      if (bump) {
+        expect((await tick(env, session.id, buyer.headers)).status).toBe(200);
+      }
+      const started = await start(env, session.id, buyer.headers);
+      expect(started.status).toBe(201);
+      return (started.body as { id: string }).id;
+    };
+    const first = await open(course, true);
+    const second = await open(course, true);
+    const alone = await open(workbook, false);
+    for (const [paymentId, checkoutId, amount] of [
+      ["pi_first", first, 6900],
+      ["pi_alone", alone, 2500],
+      ["pi_second", second, 6900],
+    ] as const) {
+      const paid = await paymentEvent(env, `evt-${paymentId}`, "payment.succeeded", {
+        payment_id: paymentId,
+        amount,
+        metadata: { courselit_checkout_id: checkoutId },
+      });
+      expect(paid.status).toBe(200);
+    }
+    const access = async () =>
+      Promise.all(
+        [course, workbook].map(
+          async ({ productId }) =>
+            (await membership(env, buyer.accountId, productId))?.status,
+        ),
+      );
+    const refund = (paymentId: string) =>
+      paymentEvent(env, `evt-refund-${paymentId}`, "payment.refunded", {
+        payment_id: paymentId,
+      });
+    await refund("pi_second");
+    expect(await access()).toEqual(["active", "active"]);
+    await refund("pi_alone");
+    expect(await access()).toEqual(["active", "active"]);
+    await refund("pi_first");
+    expect(await access()).toEqual(["expired", "expired"]);
+  });
+
   it("reports the take rate and the add-on's revenue on the product's analytics", async () => {
     const env = await setUp();
     const { course, workbook } = await courseWithBump(env);

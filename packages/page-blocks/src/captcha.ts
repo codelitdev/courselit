@@ -41,11 +41,10 @@ let scriptPromise: Promise<Turnstile> | null = null;
 
 function loadConfig(): Promise<CaptchaConfig> {
   configPromise ??= fetch("/api/v1/public/captcha", { credentials: "omit" })
-    .then((response) =>
-      response.ok
-        ? (response.json() as Promise<CaptchaConfig>)
-        : { provider: null, siteKey: null },
-    )
+    .then((response) => {
+      if (!response.ok) throw new Error("captcha_config_failed");
+      return response.json() as Promise<CaptchaConfig>;
+    })
     .catch(() => {
       // Let a later submit retry instead of caching the failure.
       configPromise = null;

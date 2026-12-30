@@ -7,6 +7,7 @@ import { schoolAcceptsPayments } from "./payment-readiness.js";
 import { getMailingSettings, listSequences } from "./sendlit-service.js";
 import type { AppDb } from "./types.js";
 import { isReservedSubdomain } from "@courselit/api-contract/school-subdomain";
+import { subdomainsHeldFrom } from "./held-subdomains.js";
 
 export const ONBOARDING_CHECKLIST_KEYS = [
   "pay",
@@ -422,7 +423,12 @@ export function isValidSubdomain(value: string): boolean {
   return value.length >= 3 && value.length <= 63 && SUBDOMAIN_PATTERN.test(value);
 }
 
-async function takenAmong(db: AppDb, candidates: string[]): Promise<Set<string>> {
+async function takenAmong(
+  db: AppDb,
+  candidates: string[],
+  userId: string,
+  now: Date,
+): Promise<Set<string>> {
   if (candidates.length === 0) return new Set();
   const [schools, hosts] = await Promise.all([
     db
@@ -434,11 +440,12 @@ async function takenAmong(db: AppDb, candidates: string[]): Promise<Set<string>>
       .from(schema.schoolHosts)
       .where(inArray(schema.schoolHosts.hostname, candidates)),
   ]);
-  // Reserved subdomains read as taken, so the address checker suggests others (S19),
-  // and so do subdomains of schools on the classic app.
+  // Reserved and held subdomains read as taken, so the address checker suggests
+  // others (S19), and so do subdomains of schools on the classic app.
   const taken = new Set([
     ...[...schools, ...hosts].map((row) => row.value),
     ...candidates.filter(isReservedSubdomain),
+    ...(await subdomainsHeldFrom(db, candidates, userId, now)),
   ]);
   // Only the first few still-free candidates are asked of the classic app, in one
   // round of parallel calls; the rest aren't offered. The wizard shows three.
@@ -450,6 +457,8 @@ async function takenAmong(db: AppDb, candidates: string[]): Promise<Set<string>>
 export async function checkSchoolSubdomain(
   db: AppDb,
   rawSubdomain: string,
+  userId: string,
+  now: Date,
 ): Promise<{
   subdomain: string;
   available: boolean;
@@ -460,13 +469,13 @@ export async function checkSchoolSubdomain(
   if (!isValidSubdomain(subdomain)) {
     return { subdomain, available: false, reason: "invalid", suggestions: [] };
   }
-  if ((await takenAmong(db, [subdomain])).size === 0) {
+  if ((await takenAmong(db, [subdomain], userId, now)).size === 0) {
     return { subdomain, available: true, reason: null, suggestions: [] };
   }
   const ideas = [`${subdomain}-studio`, `${subdomain}-art`, `${subdomain}-school`];
   for (let i = 2; i <= 9; i++) ideas.push(`${subdomain}${i}`);
   const candidates = ideas.filter(isValidSubdomain);
-  const taken = await takenAmong(db, candidates);
+  const taken = await takenAmong(db, candidates, userId, now);
   return {
     subdomain,
     available: false,

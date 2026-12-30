@@ -263,3 +263,70 @@ describe("storefront API proxy bodies", () => {
     expect(pulled).toBeLessThan(10);
   });
 });
+
+describe("storefront API proxy event streams", () => {
+  /** An API whose notification stream says hello and then stays open. */
+  async function openStream(use: "signal" | "cancel") {
+    let released!: () => void;
+    const upstreamReleased = new Promise<string>((resolve) => {
+      released = () => resolve("released");
+    });
+    const api = Bun.serve({
+      port: 0,
+      idleTimeout: 0,
+      fetch(request) {
+        request.signal.addEventListener("abort", released);
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(": connected\n\n"));
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      },
+    });
+    globalThis.fetch = (async (input, init) =>
+      String(input).includes("/v1/public/resolve-host")
+        ? Response.json({ schoolId: "sch_school", subdomain: "s", name: "S" })
+        : originalFetch(`http://127.0.0.1:${api.port}/`, init)) as typeof fetch;
+    const tab = new AbortController();
+    try {
+      const response = await Promise.race([
+        GET(
+          new NextRequest("https://school.example/api/v1/learner/notifications/stream", {
+            headers: { host: "school.example" },
+            signal: tab.signal,
+          }),
+          { params: Promise.resolve({ path: ["v1", "learner", "notifications", "stream"] }) },
+        ),
+        Bun.sleep(1000).then(() => null),
+      ]);
+      if (!response) return { response, first: null, end: null };
+      const reader = response.body!.getReader();
+      const first = new TextDecoder().decode((await reader.read()).value);
+      if (use === "signal") tab.abort();
+      else await reader.cancel();
+      const end = await Promise.race([
+        upstreamReleased,
+        Bun.sleep(1000).then(() => "still open"),
+      ]);
+      return { response, first, end };
+    } finally {
+      await api.stop(true);
+    }
+  }
+
+  it("passes events on as they arrive", async () => {
+    const { response, first } = await openStream("cancel");
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-type")).toBe("text/event-stream");
+    expect(response?.headers.get("cache-control")).toBe("no-cache, no-transform");
+    expect(first).toBe(": connected\n\n");
+  });
+
+  it("closes the API's stream when the tab closes", async () => {
+    expect((await openStream("signal")).end).toBe("released");
+    expect((await openStream("cancel")).end).toBe("released");
+  });
+});

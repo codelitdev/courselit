@@ -1,4 +1,4 @@
-import { EMAIL_READINESS_MESSAGES } from "./email-readiness";
+import { EMAIL_READINESS_MESSAGES } from "@courselit/api-contract/email-readiness";
 
 /** Matches the API's "Add your mailing address in Marketing → Settings before
  * sending email." conflict, so screens can offer a link to the settings. */

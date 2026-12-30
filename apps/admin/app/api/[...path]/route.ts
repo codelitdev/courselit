@@ -53,6 +53,9 @@ async function proxy(
       headers,
       body,
       redirect: "manual",
+      // Closing the tab must close the API's stream too. Writes still run to
+      // the end.
+      signal: request.method === "GET" ? request.signal : undefined,
     });
     const outputHeaders = new Headers();
     for (const name of [

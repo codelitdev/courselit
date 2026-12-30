@@ -11,10 +11,10 @@ import * as schema from "./db/schema/index.js";
 import {
   findLearnerMembership,
   type LearnerMembershipRow,
-  revokeLearnerMembership,
   unstageLearnerMembership,
   upsertLearnerMembership,
 } from "./learner-memberships.js";
+import { type EndedCheckout, endProductAccess } from "./standing-purchases.js";
 import type { AppDb } from "./types.js";
 
 /**
@@ -339,16 +339,17 @@ export async function activateAddOn(
  */
 export async function revokeAddOn(
   db: AppDb,
-  ref: CheckoutRef & { attemptPublicId: string },
+  ref: { checkout: CheckoutRef["checkout"]; attempt: EndedCheckout & { id: string } },
   status: "expired" | "payment_failed" | "rejected",
   clock: Clock,
 ): Promise<void> {
-  const found = await addOnItem(db, ref);
+  const found = await addOnItem(db, {
+    checkout: ref.checkout,
+    attemptId: ref.attempt.id,
+  });
   if (!found?.item.membershipId) return;
-  // Another checkout may have staged or paid for the same product since.
-  await revokeLearnerMembership(db, found.item.membershipId, status, clock, {
+  await endProductAccess(db, found.item.membershipId, ref.attempt, status, clock, {
     cancelSubscription: false,
-    ownedBy: ref.attemptPublicId,
   });
 }
 

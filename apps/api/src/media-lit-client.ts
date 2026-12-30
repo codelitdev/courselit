@@ -254,11 +254,45 @@ export class HttpMediaLitClient implements MediaLitClient {
     void input.schoolId;
     await call(() => this.sdk.delete(input.mediaLitId));
   }
+
+  /** One page of the ids in exactly this group; empty after the last one. */
+  async listGroupPage(group: string, page: number): Promise<{ ids: string[]; last: boolean }> {
+    const files = await call(() => this.sdk.list(page, PURGE_PAGE_SIZE, { group }));
+    return {
+      // The server matches groups by prefix.
+      ids: files.filter((file) => file.group === group).map((file) => file.mediaId),
+      last: files.length === 0,
+    };
+  }
+
+  /** One page of the trash, which every school shares. */
+  async listTrashPage(page: number): Promise<{ items: TrashedFile[]; last: boolean }> {
+    const { items } = await call(() => this.sdk.listTrash(page, PURGE_PAGE_SIZE));
+    return {
+      items: items.map((item) => ({ mediaLitId: item.mediaId, group: item.group ?? null })),
+      last: items.length === 0,
+    };
+  }
+
+  /** Deletes a trashed file for good. `deleteAsset` only moves it to the trash. */
+  async deleteFromTrash(mediaLitId: string): Promise<void> {
+    await call(() => this.sdk.deleteFromTrash(mediaLitId));
+  }
 }
+
+const PURGE_PAGE_SIZE = 100;
+
+export type TrashedFile = { mediaLitId: string; group: string | null };
+
+/** What deleting a whole school's files needs (school-cleanup.ts). */
+export type MediaPurgeClient = Pick<
+  HttpMediaLitClient,
+  "getAsset" | "deleteAsset" | "listGroupPage" | "listTrashPage" | "deleteFromTrash"
+>;
 
 export function createMediaLitClientFromEnv(
   env: Record<string, string | undefined> = process.env,
-): MediaLitClient {
+): HttpMediaLitClient {
   const apiKey = env.MEDIALIT_APIKEY?.trim();
   if (!apiKey) throw new Error("MEDIALIT_SERVER_AND_APIKEY_REQUIRED");
   return new HttpMediaLitClient({

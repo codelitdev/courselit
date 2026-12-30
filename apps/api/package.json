@@ -1,7 +1,7 @@
 {
   "name": "@courselit/api",
   "private": true,
-  "version": "0.80.0-alpha.7",
+  "version": "0.80.0-alpha.10",
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/main.ts",
@@ -24,6 +24,7 @@
     "check:drift": "bun run check:billing-schema && bun run check:auth-schema && bun run check:openapi",
     "migrate": "bun scripts/migrate.mjs",
     "staff": "bun scripts/staff.ts",
+    "schools:cleanup": "bun scripts/cleanup-schools.ts",
     "migrate:domains": "bun scripts/import-domains.mjs",
     "migrate:products": "bun scripts/import-products.mjs",
     "migrate:payment-plans": "bun scripts/import-payment-plans.mjs",

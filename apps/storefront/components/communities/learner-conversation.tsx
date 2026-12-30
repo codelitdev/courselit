@@ -365,6 +365,8 @@ export function LearnerConversation({ conversationId }: { conversationId: string
           <LearnerRichTextEditor
             key={`${conversationId}-${editorVersion}`}
             initialContent=""
+            // Sending empties the box, so nothing may be typed meanwhile.
+            editable={!sending}
             mentions={false}
             onChange={(document) => setDraft(JSON.stringify(document))}
             placeholder={t("placeholder")}

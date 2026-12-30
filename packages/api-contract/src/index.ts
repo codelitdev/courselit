@@ -4,7 +4,7 @@ import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
 import { MAX_TRIAL_DAYS } from "./payment-trials.js";
 import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
-import { SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
+import { SCORM_MAX_UPDATES, SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
@@ -308,12 +308,14 @@ export const learnerPurchaseSchema = z.object({
   /**
    * For a subscription or its free trial, whether it still renews: `active`;
    * `cancelling` when it was cancelled and access lasts until `accessUntil`
-   * (null when the payment provider didn't say); or `ended`. Every payment of
-   * the subscription carries the same value. Null for other purchases.
+   * (null when the payment provider didn't say); `past_due` when the last
+   * payment failed and is being retried, without access meanwhile; or `ended`.
+   * Every payment of the subscription carries the same value. Installments
+   * report only `past_due`. Null for other purchases.
    */
   subscription: z
     .object({
-      status: z.enum(["active", "cancelling", "ended"]),
+      status: z.enum(["active", "cancelling", "past_due", "ended"]),
       accessUntil: z.string().nullable(),
     })
     .nullable(),
@@ -1267,6 +1269,8 @@ export const schoolSchema = z.object({
   /** The storefront's robots.txt blocks AI training crawlers; AI search
    * crawlers stay allowed. On by default. */
   blockAiTraining: z.boolean(),
+  /** The default subdomain sends visitors to the verified custom domain. */
+  redirectDefaultDomain: z.boolean(),
   /** The "email me about other courses" box at checkout. */
   checkoutMarketingBox: checkoutMarketingBoxSchema,
   /** How much each learner may upload, in bytes. */
@@ -1857,6 +1861,9 @@ export const updateSchoolBodySchema = z
     hideFromSearch: z.boolean().optional(),
     /** Block AI training crawlers; AI search crawlers stay allowed. */
     blockAiTraining: z.boolean().optional(),
+    /** Send visitors of the default subdomain to the custom domain. Turning
+     * it on needs a verified custom domain. */
+    redirectDefaultDomain: z.boolean().optional(),
     /** Show the "email me about other courses" box at checkout ticked,
      * unticked, or not at all. */
     checkoutMarketingBox: checkoutMarketingBoxSchema.optional(),
@@ -1877,6 +1884,7 @@ export const updateSchoolBodySchema = z
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
       value.blockAiTraining !== undefined ||
+      value.redirectDefaultDomain !== undefined ||
       value.checkoutMarketingBox !== undefined ||
       value.learnerUploadLimitBytes !== undefined,
   );
@@ -1915,6 +1923,7 @@ const mediaResourceTypes = [
   "community_content",
   "learner_avatar",
   "certificate_template",
+  "email_content",
 ] as const;
 export const mediaResourceTypeSchema = z.enum(mediaResourceTypes);
 export const mediaCategorySchema = z.enum(["library", "user_uploads"]);
@@ -2401,7 +2410,7 @@ export const scormRuntimeUpdateBodySchema = z.union([
       .record(z.string().min(1).max(255), z.string().max(SCORM_VALUE_MAX_LENGTH))
       .refine(
         (updates) =>
-          Object.keys(updates).length > 0 && Object.keys(updates).length <= 100,
+          Object.keys(updates).length > 0 && Object.keys(updates).length <= SCORM_MAX_UPDATES,
       ),
   }),
   z.object({
@@ -6911,6 +6920,11 @@ export const contract = c.router({
         name: z.string(),
         /** The site is not available: pending checkout, imported or suspended. */
         offline: z.boolean(),
+        /** The origin of the school's custom domain, when this host is only
+         * its second address; null on the school's main address. */
+        canonicalOrigin: z.string().nullable(),
+        /** Send visitors to `canonicalOrigin` instead of serving the site. */
+        redirect: z.boolean(),
       }),
       404: platformErrorSchema,
     },

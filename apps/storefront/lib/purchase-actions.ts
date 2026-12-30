@@ -9,19 +9,20 @@ type PurchaseLike = {
   trialEndedAt?: string | null;
   /** Whether the subscription behind it still renews; null for other plans. */
   subscription?: {
-    status: "active" | "cancelling" | "ended";
+    status: "active" | "cancelling" | "past_due" | "ended";
     accessUntil: string | null;
   } | null;
 };
 
-/** What to say about a subscription or trial that no longer renews. */
+/** What to say about a subscription or trial that no longer renews, or can't. */
 export type CancellationNote =
   | { key: "cancelledUntil"; date: string }
   | { key: "cancelledPeriodEnd" }
+  | { key: "pastDue" }
   | { key: "subscriptionEnded" };
 
 /**
- * The note for a cancelled or ended subscription, or null while it renews. A
+ * The note for a cancelled, overdue or ended subscription, or null while it renews. A
  * refunded payment says so already, and a trial that ended has its own line.
  */
 export function cancellationNote(
@@ -29,6 +30,7 @@ export function cancellationNote(
   now: Date = new Date(),
 ): CancellationNote | null {
   const { subscription } = purchase;
+  if (paymentOverdue(purchase)) return { key: "pastDue" };
   if (!subscription || !purchaseGivesAccess({ ...purchase, subscription: null }, now)) {
     return null;
   }
@@ -37,6 +39,31 @@ export function cancellationNote(
   return subscription.accessUntil
     ? { key: "cancelledUntil", date: subscription.accessUntil }
     : { key: "cancelledPeriodEnd" };
+}
+
+/** The last payment failed and is being retried; there is no access meanwhile. */
+function paymentOverdue(purchase: PurchaseLike): boolean {
+  return (
+    purchase.subscription?.status === "past_due" &&
+    (purchase.status === "paid" || purchase.status === "trialing")
+  );
+}
+
+/**
+ * The API call that stops an overdue subscription. Its product or community is
+ * closed to the learner, so the purchase is the only place they can stop it.
+ * Null when nothing is overdue, or for a product's installment plan, which
+ * learners can't cancel.
+ */
+export function cancelOverduePath(purchase: PurchaseLike): string | null {
+  if (!paymentOverdue(purchase)) return null;
+  const id = encodeURIComponent(purchase.resourceId);
+  if (purchase.resourceType === "community") {
+    return `/api/v1/learner/communities/${id}/leave`;
+  }
+  return purchase.planKind === "subscription"
+    ? `/api/v1/learner/products/${id}/subscription/cancel`
+    : null;
 }
 
 /**
@@ -77,13 +104,14 @@ export function trialDate(purchase: PurchaseLike): string | null {
 
 /**
  * Paid, or in a free trial that hasn't ended: the purchase gives access,
- * unless it was for a subscription that has ended since.
+ * unless it was for a subscription that has ended or is overdue since.
  */
 export function purchaseGivesAccess(
   purchase: PurchaseLike,
   now: Date = new Date(),
 ): boolean {
-  if (purchase.subscription?.status === "ended") return false;
+  const subscription = purchase.subscription?.status;
+  if (subscription === "ended" || subscription === "past_due") return false;
   return (
     purchase.status === "paid" ||
     (purchase.status === "trialing" && !trialEnded(purchase, now))

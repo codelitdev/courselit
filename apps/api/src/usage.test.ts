@@ -5,6 +5,7 @@ import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { refuseNewJobs } from "./test-refuse-jobs.js";
 import { schoolUsage, usageShare, warnUsage } from "./usage.js";
 import { planLimits } from "./plan-limits-config.js";
 
@@ -144,6 +145,25 @@ describe("usage", () => {
 });
 
 describe("usage warnings", () => {
+  it("still warns when the worker stopped before queueing the email", async () => {
+    const t = await setup();
+    try {
+      await startTrial(t, t.world.schoolB.id);
+      await store(t, t.world.schoolB.id, trialShare(0.82));
+      const school = { id: t.world.schoolB.id, name: "School B" };
+      const allowJobs = await refuseNewJobs(t.runtime.db);
+      try {
+        await warnUsage(deps(t), school).catch(() => undefined);
+      } finally {
+        await allowJobs();
+      }
+      expect(await warnUsage(deps(t), school)).toEqual(["storage"]);
+      expect(await warnings(t)).toHaveLength(1);
+    } finally {
+      await t.runtime.close();
+    }
+  });
+
   it("warns about storage once per crossing of 80%, again after dropping below 70%", async () => {
     const t = await setup();
     try {

@@ -4,7 +4,7 @@ import type { Logger } from "pino";
 import { sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
 import { schoolLearnerTranslator } from "./learner-translator.js";
-import { createLearnerNotification } from "./notifications.js";
+import { createLearnerNotifications } from "./notifications.js";
 import type { AppDb } from "./types.js";
 
 /** The learner notification a section unlock sends. */
@@ -19,13 +19,15 @@ type NotifySectionUnlocked = (
     product: { publicId: string; title: string };
   },
   clock: Clock,
-) => Promise<void>;
+) => Promise<(() => void) | undefined>;
 
 /**
  * Tells a learner a dripped section is open, in the app and by email. The
  * text is CourseLit's own, in the school's learner language: schools only
  * choose whether it is sent, so no school-written content goes out as
  * platform mail. The learner's notification settings decide the channels.
+ * Returns what shows it on their open pages and devices, to call once the
+ * caller has committed.
  */
 export const notifySectionUnlocked: NotifySectionUnlocked = async (db, input, clock) => {
   const { t } = await schoolLearnerTranslator(db, input.schoolId);
@@ -33,25 +35,29 @@ export const notifySectionUnlocked: NotifySectionUnlocked = async (db, input, cl
     section: input.section.title,
     product: input.product.title,
   });
-  await createLearnerNotification(
+  const created = await createLearnerNotifications(
     db,
-    { schoolId: input.schoolId, schoolAccountId: input.schoolAccountId },
-    {
-      type: SECTION_UNLOCKED_NOTIFICATION_TYPE,
-      title: t("emails.learnerNotifications.sectionUnlockedTitle"),
-      body,
-      href: `/dashboard/courses/${encodeURIComponent(input.product.publicId)}`,
-      email: {
-        subject: t("emails.learnerNotifications.sectionUnlockedSubject", {
-          product: input.product.title,
-        }),
-        paragraphs: [body],
-        steps: [],
-        buttonLabel: t("emails.learnerNotifications.sectionUnlockedButton"),
+    input.schoolId,
+    [
+      {
+        schoolAccountId: input.schoolAccountId,
+        type: SECTION_UNLOCKED_NOTIFICATION_TYPE,
+        title: t("emails.learnerNotifications.sectionUnlockedTitle"),
+        body,
+        href: `/dashboard/courses/${encodeURIComponent(input.product.publicId)}`,
+        email: {
+          subject: t("emails.learnerNotifications.sectionUnlockedSubject", {
+            product: input.product.title,
+          }),
+          paragraphs: [body],
+          steps: [],
+          buttonLabel: t("emails.learnerNotifications.sectionUnlockedButton"),
+        },
       },
-    },
+    ],
     clock,
   );
+  return () => created.deliver();
 };
 
 /**
@@ -199,38 +205,40 @@ export async function processDripEmails(
         section.id,
         membership.createdAt,
       )!;
-      // Claim the delivery first so concurrent workers never notify twice.
-      const claimed = await db
-        .insert(schema.sectionDripEmailDeliveries)
-        .values({
-          id: uuidv7(clock),
-          schoolId: section.schoolId,
-          sectionId: section.id,
-          membershipId: membership.id,
-          unlockedAt,
-          createdAt: now,
-        })
-        .onConflictDoNothing()
-        .returning({ id: schema.sectionDripEmailDeliveries.id });
-      if (claimed.length === 0) continue;
       try {
-        // The email is queued in the outbox, which retries delivery itself.
-        await notify(
-          db,
-          {
-            schoolId: section.schoolId,
-            schoolAccountId: membership.schoolAccountId,
-            section: { title: section.title },
-            product,
-          },
-          clock,
-        );
+        // The claim keeps concurrent workers from notifying twice. It is saved
+        // with the notification and its queued email, so a worker stopped in
+        // between leaves neither, and the next run tells this learner.
+        const deliver = await db.transaction(async (transaction) => {
+          const tx = transaction as unknown as AppDb;
+          const claimed = await tx
+            .insert(schema.sectionDripEmailDeliveries)
+            .values({
+              id: uuidv7(clock),
+              schoolId: section.schoolId,
+              sectionId: section.id,
+              membershipId: membership.id,
+              unlockedAt,
+              createdAt: now,
+            })
+            .onConflictDoNothing()
+            .returning({ id: schema.sectionDripEmailDeliveries.id });
+          if (claimed.length === 0) return null;
+          return notify(
+            tx,
+            {
+              schoolId: section.schoolId,
+              schoolAccountId: membership.schoolAccountId,
+              section: { title: section.title },
+              product,
+            },
+            clock,
+          );
+        });
+        if (deliver === null) continue;
+        deliver?.();
         sent += 1;
       } catch (error) {
-        // Release the claim so the next run retries this learner.
-        await db
-          .delete(schema.sectionDripEmailDeliveries)
-          .where(eq(schema.sectionDripEmailDeliveries.id, claimed[0]!.id));
         options.logger?.warn(
           {
             schoolId: section.schoolId,

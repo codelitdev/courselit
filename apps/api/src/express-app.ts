@@ -45,6 +45,11 @@ import {
 } from "./rate-limit-retry.js";
 import { resolveSchoolContext } from "./school-context.js";
 import { platformGoogleAvailable } from "./sign-in-policy.js";
+import {
+  isStorefrontRequest,
+  STOREFRONT_HEADER,
+  STOREFRONT_REQUESTS_PER_MINUTE,
+} from "./storefront-identity.js";
 
 export function createExpressApp(deps: DispatchDeps): Express {
   const app = express();
@@ -71,7 +76,9 @@ export function createExpressApp(deps: DispatchDeps): Express {
     res.setHeader("X-Request-ID", requestId);
     const now = Date.now();
     const clientIp = String(req.headers[CLIENT_IP_HEADER] ?? "unknown");
-    const key = clientIp;
+    const storefront = isStorefrontRequest(req.headers[STOREFRONT_HEADER]);
+    delete req.headers[STOREFRONT_HEADER];
+    const key = storefront ? "storefront" : clientIp;
     const isLoopback =
       clientIp === "127.0.0.1" ||
       clientIp === "::1" ||
@@ -81,9 +88,14 @@ export function createExpressApp(deps: DispatchDeps): Express {
     const configuredLimit = process.env.RATE_LIMIT_PER_MINUTE
       ? Number.parseInt(process.env.RATE_LIMIT_PER_MINUTE, 10)
       : undefined;
-    const maxRequests =
-      configuredLimit ??
-      (process.env.NODE_ENV === "production" ? (isLoopback ? 10_000 : 1_200) : 10_000);
+    const maxRequests = storefront
+      ? STOREFRONT_REQUESTS_PER_MINUTE
+      : (configuredLimit ??
+        (process.env.NODE_ENV === "production"
+          ? isLoopback
+            ? 10_000
+            : 1_200
+          : 10_000));
 
     const window = Math.floor(now / 60_000);
     if (buckets.size > 10_000) buckets.clear();

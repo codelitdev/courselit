@@ -6,7 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, gte, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, isNotNull, inArray, isNull, lt, or } from "drizzle-orm";
 import {
   activateAddOn,
   addOnAmountMinor,
@@ -55,6 +55,7 @@ import { isUniqueViolation } from "./db/unique-violation.js";
 import {
   getConfiguredPaymentProvider,
   getPaymentProvider,
+  getPurchasePaymentProvider,
   type NormalizedPaymentEvent,
   type PaymentCheckoutResult,
   type PaymentProvider,
@@ -91,8 +92,9 @@ import {
   notifyTrialEnded,
   notifyTrialStarted,
 } from "./purchase-notifications.js";
+import { endProductAccess } from "./standing-purchases.js";
 import { assertRateLimit } from "./rate-limit.js";
-import { webhookSchoolCandidates } from "./payment-webhook-routing.js";
+import { webhookReferences, webhookSchoolCandidates } from "./payment-webhook-routing.js";
 import { subscriptionPaymentEffect } from "./ended-subscriptions.js";
 import { nextRefundedAmount } from "./revenue.js";
 import {
@@ -1749,6 +1751,12 @@ export async function startLearnerCheckout(
   if (existingMembership?.status === "active") {
     // A trial keeps access until it ends, even one the learner cancelled
     // (Razorpay cancels at once at the provider), so the provider isn't asked.
+    const billedBy = await getPurchasePaymentProvider(
+      db,
+      context.schoolId,
+      existingMembership.subscriptionMethod,
+      paymentProviderOverride,
+    );
     const subscriptionLapsed =
       Boolean(existingMembership.subscriptionId) &&
       !(await inProductTrial(
@@ -1757,8 +1765,8 @@ export async function startLearnerCheckout(
         existingMembership.subscriptionId!,
         clock,
       )) &&
-      Boolean(paymentProvider?.validateSubscription) &&
-      !(await paymentProvider!.validateSubscription!(existingMembership.subscriptionId!));
+      Boolean(billedBy?.validateSubscription) &&
+      !(await billedBy!.validateSubscription!(existingMembership.subscriptionId!));
     if (!subscriptionLapsed) {
       return error("conflict", { reason: "already_member" });
     }
@@ -2252,7 +2260,10 @@ async function findEventCheckout(
   return rows[0] ?? null;
 }
 
-/** Returns whether access was revoked (the attempt still owned it). */
+/**
+ * Returns whether access was revoked: the attempt still owned it, and no other
+ * purchase of the product took it over.
+ */
 export async function revokeStorefrontAccess(
   tx: AppDb,
   attempt: CheckoutRow,
@@ -2261,10 +2272,7 @@ export async function revokeStorefrontAccess(
   options?: { cancelSubscription?: boolean; paymentProvider?: PaymentProvider | null },
 ): Promise<boolean> {
   if (!attempt.membershipId) return false;
-  return revokeLearnerMembership(tx, attempt.membershipId, status, clock, {
-    ...options,
-    ownedBy: attempt.publicId,
-  });
+  return endProductAccess(tx, attempt.membershipId, attempt, status, clock, options);
 }
 
 type EventCheckout = NonNullable<Awaited<ReturnType<typeof findEventCheckout>>>;
@@ -2901,7 +2909,7 @@ async function processPaymentEvent(
       }
       await revokeAddOn(
         tx as unknown as AppDb,
-        { checkout: "storefront", attemptId: current.id, attemptPublicId: current.publicId },
+        { checkout: "storefront", attempt: current },
         "payment_failed",
         clock,
       );
@@ -2988,6 +2996,10 @@ async function processPaymentEvent(
         liveSubscription.status !== "cancelled" &&
         liveSubscription.status !== "expired";
       if (liveSubscription && cancelSubscription) {
+        // By its own id: another purchase may own the membership by now, and
+        // the refunded subscription must stop charging all the same.
+        if (!paymentProvider?.cancelSubscription) throw new Error("provider_unavailable");
+        await paymentProvider.cancelSubscription(liveSubscription.providerSubscriptionId);
         await tx
           .update(schema.storefrontSubscriptions)
           .set({ status: "cancelled", cancelAt: now, updatedAt: now })
@@ -3022,11 +3034,11 @@ async function processPaymentEvent(
         current,
         clock,
         "expired",
-        { paymentProvider, cancelSubscription },
+        { cancelSubscription: false },
       );
       await revokeAddOn(
         tx as unknown as AppDb,
-        { checkout: "storefront", attemptId: current.id, attemptPublicId: current.publicId },
+        { checkout: "storefront", attempt: current },
         "expired",
         clock,
       );
@@ -3186,6 +3198,34 @@ async function processPaymentEvent(
         );
         trialEnded = trialEnding && revoked;
       }
+      if (row.status === "past_due" && status === "active" && current.membershipId) {
+        // Settled without a payment of its own (the school wrote the invoice
+        // off): the access the failed renewal took away comes back.
+        const [locked] = await tx
+          .select()
+          .from(schema.learnerMemberships)
+          .where(
+            and(
+              eq(schema.learnerMemberships.id, current.membershipId),
+              eq(schema.learnerMemberships.status, "payment_failed"),
+              eq(schema.learnerMemberships.sessionId, current.publicId),
+            ),
+          )
+          .limit(1);
+        if (locked) {
+          await upsertLearnerMembership(
+            tx as unknown as AppDb,
+            {
+              schoolId: locked.schoolId,
+              schoolAccountId: locked.schoolAccountId,
+              entityType: "product",
+              entityId: locked.entityId,
+              status: "active",
+            },
+            clock,
+          );
+        }
+      }
     });
     if (trialEnded) {
       await notifyTrialEnded(
@@ -3251,24 +3291,85 @@ async function findRefundedPayment(
   return null;
 }
 
-/** How long an unmatched Stripe dispute is retried (see receivePaymentWebhook). */
-const UNMATCHED_DISPUTE_RETRY_MS = 24 * 60 * 60 * 1000;
+/**
+ * How long a refund or dispute whose payment isn't recorded yet is retried
+ * (see receivePaymentWebhook).
+ */
+const UNMATCHED_REVERSAL_RETRY_MS = 24 * 60 * 60 * 1000;
 
-function recentStripeDispute(rawBody: string, clock: Clock): boolean {
-  let event: { type?: unknown; created?: unknown } | null;
+function webhookEvent(
+  rawBody: string,
+): { type?: unknown; created?: unknown; created_at?: unknown } | null {
   try {
-    event = JSON.parse(rawBody);
+    const event = JSON.parse(rawBody);
+    return event && typeof event === "object" ? event : null;
   } catch {
-    return false;
+    return null;
   }
-  if (!event || typeof event !== "object" || event.type !== "charge.dispute.created") {
-    return false;
-  }
-  const created = integerValue(event.created);
+}
+
+function worthRetrying(rawBody: string, clock: Clock): boolean {
+  const event = webhookEvent(rawBody);
+  // Stripe says `created`, Razorpay `created_at`.
+  const created = integerValue(event?.created ?? event?.created_at);
   return (
     created !== null &&
-    clock.now().getTime() - created * 1000 < UNMATCHED_DISPUTE_RETRY_MS
+    clock.now().getTime() - created * 1000 < UNMATCHED_REVERSAL_RETRY_MS
   );
+}
+
+const REVERSAL_EVENTS = new Set([
+  "payment.refunded",
+  "payment.partially_refunded",
+  "payment.disputed",
+]);
+
+/**
+ * Whether a failed renewal has been paid since. Events arrive in any order and
+ * are retried for days, so a `past_due` can come after the payment that
+ * settled it, and applying it would lock out a learner who paid. Throws when
+ * the provider can't be reached, so the event is retried.
+ */
+async function pastDueIsOver(
+  provider: PaymentProvider,
+  event: NormalizedPaymentEvent,
+): Promise<boolean> {
+  if (event.eventType !== "subscription.past_due") return false;
+  const subscriptionId = stringValue(event.data.subscription_id);
+  if (!subscriptionId || !provider.isSubscriptionLive) return false;
+  return provider.isSubscriptionLive(subscriptionId);
+}
+
+/** Whether an event names one of the school's own checkouts with this provider. */
+async function namesCheckout(
+  db: AppDb,
+  rawBody: string,
+  scope: PaymentWebhookScope,
+): Promise<boolean> {
+  const references = webhookReferences(webhookEvent(rawBody));
+  const publicIds = [...references.checkoutIds, ...references.payerCheckoutIds];
+  for (const attempts of [
+    schema.storefrontCheckoutAttempts,
+    schema.communityCheckoutAttempts,
+  ]) {
+    const rows = await db
+      .select({ id: attempts.id })
+      .from(attempts)
+      .where(
+        and(
+          eq(attempts.schoolId, scope.schoolId),
+          eq(attempts.provider, scope.provider),
+          or(
+            inArray(attempts.publicId, publicIds),
+            // A Razorpay payment names its order, which the checkout started.
+            inArray(attempts.providerCheckoutId, references.providerIds),
+          ),
+        ),
+      )
+      .limit(1);
+    if (rows.length > 0) return true;
+  }
+  return false;
 }
 
 /**
@@ -3385,7 +3486,11 @@ export async function receivePaymentWebhook(
     // dispute carries no CourseLit metadata, so until then it can't be
     // matched to a school; acknowledging it would drop it for good and the
     // buyer would keep their access (#1209). A recent one is retried.
-    if (providerName === "stripe" && recentStripeDispute(rawBody, clock)) {
+    if (
+      providerName === "stripe" &&
+      webhookEvent(rawBody)?.type === "charge.dispute.created" &&
+      worthRetrying(rawBody, clock)
+    ) {
       return error("conflict", { reason: "webhook_payment_not_recorded" });
     }
     return { ok: true, duplicate: false, status: "ignored" };
@@ -3446,6 +3551,13 @@ export async function receivePaymentWebhook(
   const claimed = eq(schema.storefrontWebhookEvents.id, claim.id);
   try {
     if (provider.completeWebhookEvent) event = await provider.completeWebhookEvent(event);
+    if (await pastDueIsOver(provider, event)) {
+      await db
+        .update(schema.storefrontWebhookEvents)
+        .set({ status: "ignored", processedAt: clock.now() })
+        .where(claimed);
+      return { ok: true, duplicate: false, status: "ignored" };
+    }
     const scope: PaymentWebhookScope = { schoolId, provider: providerName };
     const communityStatus = await processCommunityPaymentEvent(
       db,
@@ -3467,6 +3579,17 @@ export async function receivePaymentWebhook(
         requestId,
         provider,
       ));
+    // Money went back for a purchase whose payment isn't recorded yet (its own
+    // event failed and is being retried). Acknowledged, it would be lost, and
+    // the payment would then give access to someone who has been refunded.
+    if (
+      status === "ignored" &&
+      REVERSAL_EVENTS.has(event.eventType) &&
+      worthRetrying(rawBody, clock) &&
+      (await namesCheckout(db, rawBody, scope))
+    ) {
+      throw new Error("webhook_payment_not_recorded");
+    }
     await db
       .update(schema.storefrontWebhookEvents)
       .set({ status, processedAt: clock.now() })

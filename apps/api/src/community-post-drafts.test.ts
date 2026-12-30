@@ -7,6 +7,7 @@ import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { refuseNewJobs } from "./test-refuse-jobs.js";
 
 type Headers = Record<string, string>;
 type Draft = {
@@ -315,6 +316,26 @@ describe.serial("community post drafts and scheduled posts (#1051)", () => {
         href: `/dashboard/s/${spaceId}/${posts[0]!.publicId}`,
       },
     ]);
+  });
+
+  it("isn't published until its notifications are queued with it", async () => {
+    const draft = await createDraft("Announced post");
+    await schedule(draft.id, { scheduledAt: "2026-03-17T08:00:00.000Z", timeZone: "UTC" });
+    const due = at("2026-03-17T08:00:30.000Z");
+    const allowJobs = await refuseNewJobs(runtime.db);
+    try {
+      await processScheduledCommunityPosts(runtime.db, due).catch(() => undefined);
+    } finally {
+      await allowJobs();
+    }
+    expect(await postsTitled("Announced post")).toEqual([]);
+
+    expect(await processScheduledCommunityPosts(runtime.db, due)).toBe(1);
+    const [post] = await postsTitled("Announced post");
+    expect(await learnerNotifications()).toContainEqual({
+      type: "community_post_created",
+      href: `/dashboard/s/${spaceId}/${post!.publicId}`,
+    });
   });
 
   it("repeats a weekly post at the same local time across a daylight-saving change", async () => {

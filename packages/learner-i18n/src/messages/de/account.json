@@ -141,6 +141,8 @@
     "cancelledUntil": "Gekündigt, Zugriff bis zum {date}",
     "cancelledPeriodEnd": "Gekündigt, Zugriff bis zum Ende des Abrechnungszeitraums",
     "subscriptionEnded": "Abo beendet",
+    "pastDue": "Deine letzte Zahlung ist fehlgeschlagen, daher hast du gerade keinen Zugang. Die Zahlung wird erneut versucht.",
+    "cancelPastDueBody": "{item} endet jetzt und dir wird nichts mehr berechnet. Du kannst es jederzeit wieder kaufen.",
     "itemsLabel": "Artikel in dieser Bestellung",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (Zusatzprodukt): {amount}"

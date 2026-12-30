@@ -33,6 +33,7 @@ import {
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
 import { usePlanFeatures } from "@/lib/plan-features";
+import { NETWORK_ERROR_MESSAGE, responseMessage } from "@/lib/response-message";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { AuthGate } from "../../components/auth-gate";
 
@@ -55,6 +56,8 @@ export default function MediaPage() {
   const [altTextDraft, setAltTextDraft] = useState("");
   const [deleteItem, setDeleteItem] = useState<CourseLitMedia | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Why the open dialog's change failed. */
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const { maxUploadBytes } = usePlanFeatures(school?.id);
   // Files uploaded here have no place of use yet, so they stay private: a
   // private file can't leak, and the pickers for public places skip it.
@@ -113,12 +116,14 @@ export default function MediaPage() {
   function openAltText(item: CourseLitMedia) {
     setAltTextItem(item);
     setAltTextDraft(item.altText);
+    setDialogError(null);
   }
 
   async function saveAltText() {
     const item = altTextItem;
     if (!item || !school) return;
     setBusy(true);
+    setDialogError(null);
     try {
       const response = await fetch(`/api/v1/media/${item.id}`, {
         method: "PATCH",
@@ -130,7 +135,7 @@ export default function MediaPage() {
         body: JSON.stringify({ altText: altTextDraft }),
       });
       if (!response.ok) {
-        setError("Unable to update media metadata.");
+        setDialogError(await responseMessage(response, "Unable to save the alt text."));
         return;
       }
       const updated = (await response.json()) as CourseLitMedia;
@@ -141,8 +146,9 @@ export default function MediaPage() {
             : entry,
         ),
       );
-      setError(null);
       setAltTextItem(null);
+    } catch {
+      setDialogError(NETWORK_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -152,6 +158,7 @@ export default function MediaPage() {
     const item = deleteItem;
     if (!item || !school || item.usageCount > 0) return;
     setBusy(true);
+    setDialogError(null);
     try {
       const response = await fetch(`/api/v1/media/${item.id}`, {
         method: "DELETE",
@@ -159,12 +166,17 @@ export default function MediaPage() {
         credentials: "include",
       });
       if (!response.ok) {
-        setError("Only unused media can be deleted.");
+        setDialogError(
+          await responseMessage(response, "Unable to delete this file.", {
+            media_in_use: "Only unused media can be deleted.",
+          }),
+        );
         return;
       }
       setItems((current) => current.filter((entry) => entry.id !== item.id));
-      setError(null);
       setDeleteItem(null);
+    } catch {
+      setDialogError(NETWORK_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -314,7 +326,10 @@ export default function MediaPage() {
                         size="sm"
                         variant="ghost"
                         disabled={item.usageCount > 0}
-                        onClick={() => setDeleteItem(item)}
+                        onClick={() => {
+                          setDialogError(null);
+                          setDeleteItem(item);
+                        }}
                       >
                         Delete
                       </Button>
@@ -359,6 +374,11 @@ export default function MediaPage() {
                   autoFocus
                 />
               </div>
+              {dialogError ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {dialogError}
+                </p>
+              ) : null}
               <DialogFooter>
                 <Button
                   type="button"
@@ -390,6 +410,11 @@ export default function MediaPage() {
                 library. This can't be undone.
               </DialogDescription>
             </DialogHeader>
+            {dialogError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {dialogError}
+              </p>
+            ) : null}
             <DialogFooter>
               <Button
                 type="button"

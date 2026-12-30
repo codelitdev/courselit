@@ -115,6 +115,9 @@ async function proxy(
       headers,
       body,
       redirect: "manual",
+      // Closing the tab must close the API's stream too. Writes still run to
+      // the end, as they would without the proxy.
+      signal: request.method === "GET" ? request.signal : undefined,
     });
     const outputHeaders = new Headers();
     for (const name of [
@@ -136,6 +139,17 @@ async function proxy(
       for (const cookie of clearLoginNonceHeaders(secure)) {
         outputHeaders.append("set-cookie", cookie);
       }
+    }
+    // An event stream never ends, so reading it whole would answer nothing.
+    if (response.headers.get("content-type")?.startsWith("text/event-stream")) {
+      // no-transform and x-accel-buffering keep compression and proxies from
+      // holding events back.
+      outputHeaders.set("cache-control", "no-cache, no-transform");
+      outputHeaders.set("x-accel-buffering", "no");
+      return new NextResponse(response.body, {
+        status: response.status,
+        headers: outputHeaders,
+      });
     }
     // A Response for 204, 205 or 304 must have a null body; even an empty
     // buffer makes the constructor throw.

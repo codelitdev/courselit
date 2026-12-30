@@ -1135,8 +1135,8 @@ export type PersistedSpacePost = {
 
 /**
  * Saves a post in a space, with its media, without telling anyone: call
- * `announceSpacePost` once it is committed. Scheduled posts persist inside the
- * worker's transaction and announce after it (community-post-drafts.ts).
+ * `announceSpacePost` once it is committed, or in the same transaction, since it
+ * only queues the job that tells people (community-post-drafts.ts).
  */
 export async function persistSpacePost(
   db: AppDb,

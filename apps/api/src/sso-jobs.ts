@@ -1,7 +1,9 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { BillingEngine } from "@codelitdev/billing/workflows";
 import type { Clock } from "@codelitdev/platform";
 import { and, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { Logger } from "pino";
+import { startBackgroundTask } from "./background-task.js";
 import { pruneCookieConsentRecords } from "./cookie-consent.js";
 import * as schema from "./db/schema/index.js";
 import { processNextPlatformJob } from "./integration-provisioning.js";
@@ -66,10 +68,12 @@ export async function processPlatformJobs(
   mode: "cloud" | "oss" = "cloud",
   mediaLit?: MediaLitClient,
   storefrontCache?: StorefrontCache,
+  shouldStop: () => boolean = () => false,
 ): Promise<number> {
   let processed = 0;
   while (
-    await processNextPlatformJob(db, clock, logger, async (job) => {
+    !shouldStop() &&
+    (await processNextPlatformJob(db, clock, logger, async (job) => {
       if (job.type === DELETE_MEDIA_ASSET_JOB) {
         await runDeleteMediaAssetJob(mediaLit, job.schoolId, job.payload);
         return;
@@ -93,7 +97,7 @@ export async function processPlatformJobs(
       await clearStorefront(db, storefrontCache, job.schoolId);
       await syncPlanFeatures(db, billing, job.schoolId, clock);
       await syncMarketingQuota({ db, billing, mode, clock }, job.schoolId);
-    })
+    }))
   ) {
     processed += 1;
   }
@@ -131,6 +135,13 @@ export async function sweepSchoolLifecycles(
 }
 
 /**
+ * SendLit takes 30 provisioning calls a minute from this server, and new
+ * schools need some of them. Without a pause, only the first 30 schools were
+ * ever synced.
+ */
+const QUOTA_SYNC_PAUSE_MS = 3_000;
+
+/**
  * The daily backstop for SendLit quotas (S3): sets every ready team's quota
  * from its school's plan, in case a sync job was lost or failed.
  */
@@ -140,9 +151,14 @@ export async function syncAllMarketingQuotas(
   clock: Clock,
   mode: "cloud" | "oss",
   logger?: Logger,
+  pause: () => Promise<unknown> = () => sleep(QUOTA_SYNC_PAUSE_MS),
+  shouldStop: () => boolean = () => false,
 ): Promise<number> {
   let synced = 0;
-  for (const schoolId of await schoolsWithSendLitTeams(db)) {
+  const schoolIds = await schoolsWithSendLitTeams(db);
+  for (const [index, schoolId] of schoolIds.entries()) {
+    if (index > 0) await pause();
+    if (shouldStop()) break;
     try {
       if ((await syncMarketingQuota({ db, billing, mode, clock }, schoolId)) === "updated") {
         synced += 1;
@@ -268,7 +284,7 @@ export async function recheckSsoDomains(
  * Starts the SSO background work on the worker: platform jobs every few
  * seconds, and an hourly sweep that runs cleanup, the weekly domain re-check
  * and the same for custom domains (both self-limiting by `last_checked_at`), cookie consent log retention and the
- * daily plan sync.
+ * daily plan sync. Stopping it waits for the job or sweep step in hand.
  */
 export function startSsoJobs(options: {
   db: AppDb;
@@ -280,7 +296,7 @@ export function startSsoJobs(options: {
   mediaLit?: MediaLitClient;
   storefrontCache?: StorefrontCache;
   onError?: (task: string, error: unknown) => void;
-}): () => void {
+}): () => Promise<void> {
   const { db, billing, clock, logger } = options;
   const mode = options.billingMode ?? "cloud";
   const fail = (task: string, error: unknown) => {
@@ -291,77 +307,68 @@ export function startSsoJobs(options: {
     options.onError?.(task, error);
   };
   let stopped = false;
-  let jobsRunning = false;
-  let sweepRunning = false;
+  const shouldStop = () => stopped;
   let lastPlanSync = 0;
-  const jobsTimer = setInterval(async () => {
-    if (jobsRunning || stopped) return;
-    jobsRunning = true;
-    try {
-      await processPlatformJobs(db, billing, clock, logger, mode, options.mediaLit, options.storefrontCache);
-    } catch (error) {
-      fail("platform_jobs", error);
-    } finally {
-      jobsRunning = false;
-    }
-  }, 5_000);
-  const sweep = async () => {
-    if (sweepRunning || stopped) return;
-    sweepRunning = true;
-    try {
-      await cleanupSsoRequests(db, clock);
-    } catch (error) {
-      fail("cleanup", error);
-    }
-    try {
-      await recheckSsoDomains(db, clock, { logger });
-    } catch (error) {
-      fail("domain_recheck", error);
-    }
-    try {
-      await recheckCustomDomains(db, clock);
-    } catch (error) {
-      fail("custom_domain_recheck", error);
-    }
-    try {
-      await sweepSchoolLifecycles(db, billing, clock, mode, logger, options.storefrontCache);
-    } catch (error) {
-      fail("lifecycle_sweep", error);
-    }
-    try {
-      await pruneReservations(db, clock.now());
-      if (options.mediaLit) await sweepUnusedLearnerUploads(db, options.mediaLit, clock);
-    } catch (error) {
-      fail("storage_sweep", error);
-    }
-    try {
-      await pruneCookieConsentRecords(db, clock);
-    } catch (error) {
-      fail("cookie_consent_retention", error);
-    }
-    try {
-      await sweepUsageWarnings({ db, billing, mode, clock });
-    } catch (error) {
-      fail("usage_warnings", error);
-    }
-    try {
-      if (clock.now().getTime() - lastPlanSync >= 24 * 60 * 60 * 1000) {
+  const stopJobs = startBackgroundTask({
+    intervalMs: 5_000,
+    run: () =>
+      processPlatformJobs(
+        db,
+        billing,
+        clock,
+        logger,
+        mode,
+        options.mediaLit,
+        options.storefrontCache,
+        shouldStop,
+      ),
+    onError: (error) => fail("platform_jobs", error),
+  });
+  const steps: Array<[task: string, run: () => Promise<unknown>]> = [
+    ["cleanup", () => cleanupSsoRequests(db, clock)],
+    ["domain_recheck", () => recheckSsoDomains(db, clock, { logger })],
+    ["custom_domain_recheck", () => recheckCustomDomains(db, clock)],
+    [
+      "lifecycle_sweep",
+      () => sweepSchoolLifecycles(db, billing, clock, mode, logger, options.storefrontCache),
+    ],
+    [
+      "storage_sweep",
+      async () => {
+        await pruneReservations(db, clock.now());
+        if (options.mediaLit) await sweepUnusedLearnerUploads(db, options.mediaLit, clock);
+      },
+    ],
+    ["cookie_consent_retention", () => pruneCookieConsentRecords(db, clock)],
+    ["usage_warnings", () => sweepUsageWarnings({ db, billing, mode, clock })],
+    [
+      "plan_sync",
+      async () => {
+        if (clock.now().getTime() - lastPlanSync < 24 * 60 * 60 * 1000) return;
         await syncAllSsoPlanFeatures(db, billing, clock, logger);
-        await syncAllMarketingQuotas(db, billing, clock, mode, logger);
+        await syncAllMarketingQuotas(db, billing, clock, mode, logger, undefined, shouldStop);
         lastPlanSync = clock.now().getTime();
-      }
-    } catch (error) {
-      fail("plan_sync", error);
-    }
-    sweepRunning = false;
-  };
+      },
+    ],
+  ];
   // The first sweep runs a minute after start, never at boot.
-  const firstSweep = setTimeout(sweep, 60_000);
-  const sweepTimer = setInterval(sweep, 60 * 60 * 1000);
-  return () => {
+  const stopSweep = startBackgroundTask({
+    intervalMs: 60 * 60 * 1000,
+    firstRunMs: 60_000,
+    run: async () => {
+      for (const [task, run] of steps) {
+        if (stopped) return;
+        try {
+          await run();
+        } catch (error) {
+          fail(task, error);
+        }
+      }
+    },
+    onError: (error) => fail("sweep", error),
+  });
+  return async () => {
     stopped = true;
-    clearInterval(jobsTimer);
-    clearInterval(sweepTimer);
-    clearTimeout(firstSweep);
+    await Promise.all([stopJobs(), stopSweep()]);
   };
 }

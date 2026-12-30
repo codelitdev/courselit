@@ -48534,7 +48534,7 @@
     },
     "/v1/learner/products/{productId}/subscription/cancel": {
       "post": {
-        "description": "Cancels the signed-in learner's subscription for a product at the payment provider, effective at the end of the paid period or free trial. Needs a product id with a subscription from `GET /v1/learner/products`; calling it again returns the same cancelling subscription. Installment plans are refused with `installment_plan_not_cancellable`, and `provider_unavailable` means nothing was cancelled.",
+        "description": "Cancels the signed-in learner's subscription for a product at the payment provider, effective at the end of the paid period or free trial, or at once when the last payment failed. Needs a product id with a subscription from `GET /v1/learner/products`; calling it again returns the same cancelling subscription. Installment plans are refused with `installment_plan_not_cancellable`, and `provider_unavailable` means nothing was cancelled.",
         "summary": "Stop renewing the learner's subscription for a product. Access continues until the paid period ends.",
         "tags": [
           "Learners"
@@ -48821,7 +48821,7 @@
     },
     "/v1/learner/communities/{communityId}/leave": {
       "post": {
-        "description": "Ends the signed-in learner's membership of a community, or withdraws a pending request and refunds what was paid for it. A subscription stops renewing and access stays until `accessEndsAt`, with `left` false; any other membership ends at once, cancels remaining installments and refunds nothing. Refused with `cannot_leave_linked_admin_membership` for the school's team and `cannot_leave_last_moderator` for the only moderator.",
+        "description": "Ends the signed-in learner's membership of a community, or withdraws a pending request and refunds what was paid for it. A subscription stops renewing and access stays until `accessEndsAt`, with `left` false, unless its last payment failed, when it ends at once; any other membership ends at once, cancels remaining installments and refunds nothing. Refused with `cannot_leave_linked_admin_membership` for the school's team and `cannot_leave_last_moderator` for the only moderator.",
         "summary": "Leave learner community",
         "tags": [
           "Learners"
@@ -51562,13 +51562,22 @@
                     },
                     "offline": {
                       "type": "boolean"
+                    },
+                    "canonicalOrigin": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "redirect": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "schoolId",
                     "subdomain",
                     "name",
-                    "offline"
+                    "offline",
+                    "canonicalOrigin",
+                    "redirect"
                   ]
                 }
               }
@@ -93597,7 +93606,8 @@
                       "community_artwork",
                       "community_content",
                       "learner_avatar",
-                      "certificate_template"
+                      "certificate_template",
+                      "email_content"
                     ]
                   },
                   "accessPolicy": {
@@ -95890,7 +95900,8 @@
                               "community_artwork",
                               "community_content",
                               "learner_avatar",
-                              "certificate_template"
+                              "certificate_template",
+                              "email_content"
                             ]
                           },
                           "resourceId": {
@@ -103418,6 +103429,7 @@
                                 "enum": [
                                   "active",
                                   "cancelling",
+                                  "past_due",
                                   "ended"
                                 ]
                               },
@@ -105374,6 +105386,9 @@
                           "blockAiTraining": {
                             "type": "boolean"
                           },
+                          "redirectDefaultDomain": {
+                            "type": "boolean"
+                          },
                           "checkoutMarketingBox": {
                             "type": "string",
                             "enum": [
@@ -105472,6 +105487,7 @@
                           "hideCourseLitBranding",
                           "hideFromSearch",
                           "blockAiTraining",
+                          "redirectDefaultDomain",
                           "checkoutMarketingBox",
                           "learnerUploadLimitBytes"
                         ]
@@ -105726,6 +105742,9 @@
                     "blockAiTraining": {
                       "type": "boolean"
                     },
+                    "redirectDefaultDomain": {
+                      "type": "boolean"
+                    },
                     "checkoutMarketingBox": {
                       "type": "string",
                       "enum": [
@@ -105827,6 +105846,7 @@
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",
+                    "redirectDefaultDomain",
                     "checkoutMarketingBox",
                     "learnerUploadLimitBytes"
                   ]
@@ -120159,7 +120179,7 @@
     },
     "/v1/schools/{schoolId}": {
       "patch": {
-        "description": "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
+        "description": "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), whether the default subdomain permanently redirects visitors to the custom domain (`redirectDefaultDomain`; needs a verified custom domain, and learners signed in on the subdomain have to sign in again on the custom domain), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
         "summary": "Update school",
         "tags": [
           "School & Team"
@@ -120211,6 +120231,9 @@
                     "type": "boolean"
                   },
                   "blockAiTraining": {
+                    "type": "boolean"
+                  },
+                  "redirectDefaultDomain": {
                     "type": "boolean"
                   },
                   "checkoutMarketingBox": {
@@ -120295,6 +120318,9 @@
                       "type": "boolean"
                     },
                     "blockAiTraining": {
+                      "type": "boolean"
+                    },
+                    "redirectDefaultDomain": {
                       "type": "boolean"
                     },
                     "checkoutMarketingBox": {
@@ -120395,6 +120421,7 @@
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",
+                    "redirectDefaultDomain",
                     "checkoutMarketingBox",
                     "learnerUploadLimitBytes"
                   ]
@@ -120923,7 +120950,7 @@
         ]
       },
       "post": {
-        "description": "Attaches a custom domain to the school and returns the DNS records to add.",
+        "description": "Attaches a custom domain to the school and returns the DNS records to add. Once verified, the default subdomain redirects to it; turn that off with `redirectDefaultDomain` in `PATCH /v1/schools/{schoolId}`.",
         "summary": "Create school host",
         "tags": [
           "School & Team"
@@ -137031,7 +137058,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/emails/{emailId}": {
       "patch": {
-        "description": "Changes an email in a sequence: subject, body or delay.",
+        "description": "Changes an email in a sequence: subject, body or delay. In a running sequence, contacts get the change straight away.",
         "summary": "Update an email of a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"

@@ -51,7 +51,7 @@ Anyone can still sign in. Others join the school when its owner invites them to 
 | --- | --- | --- | --- |
 | `TRUST_PROXY` | Needed when your proxy has a public address | Private and loopback addresses | Which proxies the API trusts to report a visitor's address. Set a number of hops, such as `1`, or a comma-separated list of addresses and subnets. Without it, all visitors behind a proxy with a public address count as one address for rate limits. |
 | `STOREFRONT_INTERNAL_URL` | Recommended | none | The address at which the API reaches the storefront, for example `http://storefront:3001`. The API uses it to tell the storefront that a website changed. |
-| `STOREFRONT_REVALIDATE_SECRET` | Recommended | none | A long random value shared with the storefront. Without both this and `STOREFRONT_INTERNAL_URL`, website changes appear only when the storefront's one-minute cache runs out. |
+| `STOREFRONT_REVALIDATE_SECRET` | Recommended | none | A long random value shared with the storefront. Without both this and `STOREFRONT_INTERNAL_URL`, website changes appear only when the storefront's one-minute cache runs out. It also gives the storefront its own request limit, so filling its page cache isn't limited like a single visitor. |
 
 ### Media storage
 

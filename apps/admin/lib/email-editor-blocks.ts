@@ -15,11 +15,11 @@ export const MARKETING_EMAIL_BLOCKS = [Text, Separator, Image, Link, FOOTER_BLOC
 /** The footer preview for templates, which aren't tied to a send setting. */
 export const MARKETING_PREVIEW_CONTEXT = marketingPreviewContext();
 
-/** Merge tags offered while writing a marketing email (type `{{`). */
+/** Merge tags offered while writing a marketing email (type `{{`). The mailing
+ * address and unsubscribe link belong to the footer block: an email with either
+ * anywhere else can't be saved. */
 export const MARKETING_VARIABLES: EditorVariable[] = [
   { tag: "{{ subscriber.email }}", description: "Subscriber's email address" },
   { tag: "{{ subscriber.name }}", description: "Subscriber's name" },
   { tag: "{{ subscriber.tags }}", description: "Subscriber's assigned tags" },
-  { tag: "{{ address }}", description: "Your school's mailing address" },
-  { tag: "{{ unsubscribe_link }}", description: "Mandatory unsubscribe link" },
 ];

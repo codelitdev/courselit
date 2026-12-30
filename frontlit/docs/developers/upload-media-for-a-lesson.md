@@ -34,14 +34,14 @@ curl -X POST "$COURSELIT_API_URL/v1/media/upload-authorizations" \
 | `fileName` | The file name, up to 255 characters |
 | `mimeType` | The content type, such as `video/mp4`, `application/pdf` or `image/png` |
 | `byteSize` | The size in bytes, from 1 up to 1,000,000,000 |
-| `purpose` | What the file is for. One of `lesson_media`, `lesson_content`, `product_artwork`, `product_content`, `downloadable_file`, `blog_artwork`, `website_page`, `school_branding`, `community_artwork`, `community_content`, `learner_avatar` or `certificate_template` |
+| `purpose` | What the file is for. One of `lesson_media`, `lesson_content`, `product_artwork`, `product_content`, `downloadable_file`, `blog_artwork`, `website_page`, `school_branding`, `community_artwork`, `community_content`, `learner_avatar`, `certificate_template` or `email_content` |
 | `accessPolicy` | `private`, the default, or `public`. Use `private` for course content, which learners can only reach with access to the product. |
 
 The purpose decides which files are accepted:
 
 | Purpose | Files |
 | --- | --- |
-| `product_artwork`, `blog_artwork`, `community_artwork`, `school_branding`, `website_page`, `certificate_template` | PNG, JPEG, WebP, GIF and AVIF images. `school_branding` also takes SVG, up to 2 MB. |
+| `product_artwork`, `blog_artwork`, `community_artwork`, `school_branding`, `website_page`, `certificate_template`, `email_content` | PNG, JPEG, WebP, GIF and AVIF images. `school_branding` also takes SVG, up to 2 MB. |
 | `learner_avatar` | PNG, JPEG and WebP images up to 2 MB |
 | `community_content` | Images, video, audio and PDF |
 | `lesson_media`, `lesson_content`, `product_content`, `downloadable_file` | Any file when `private`. When `public`, only images, video, audio and PDF. |

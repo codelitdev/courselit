@@ -119,6 +119,7 @@ import * as schema from "./db/schema/index.js";
 import { commentWasEdited, postWasEdited } from "./community-edits.js";
 import { commentThreadPage } from "./community-comment-threads.js";
 import {
+  type LearnerMembershipRow,
   findLearnerMembership,
   type LearnerMembershipStatus,
 } from "./learner-memberships.js";
@@ -2591,6 +2592,25 @@ export async function leaveCommunity(
       paymentProviderOverride,
     );
   }
+  const allSubscriptions = await activeCommunitySubscriptions(db, {
+    schoolId: viewer.schoolId,
+    communityId: community.id,
+    schoolAccountId: viewer.learnerId,
+  });
+  if (membership && membership.status !== "active" && allSubscriptions.length > 0) {
+    // Not a member now, but still billed: the provider keeps retrying a failed
+    // renewal, and one that goes through would charge them and let them in.
+    return leaveUnpaidMembership(
+      db,
+      viewer,
+      community,
+      membership,
+      allSubscriptions,
+      clock,
+      requestId,
+      paymentProviderOverride,
+    );
+  }
   if (membership?.status !== "active") {
     return { ok: true, value: { left: true, accessEndsAt: null } };
   }
@@ -2637,11 +2657,18 @@ export async function leaveCommunity(
     }
   }
 
-  const subscriptions = await activeCommunitySubscriptions(db, {
-    schoolId: viewer.schoolId,
-    communityId: community.id,
-    schoolAccountId: viewer.learnerId,
-  });
+  // A member staff let back in may still have a failed renewal being retried.
+  // Its period was never paid for, so there is no end of it to wait for.
+  const overdue = allSubscriptions.filter((row) => row.status === "past_due");
+  const stopped = await stopCommunitySubscriptions(
+    db,
+    viewer.schoolId,
+    overdue,
+    clock,
+    paymentProviderOverride,
+  );
+  if (!stopped.ok) return stopped;
+  const subscriptions = allSubscriptions.filter((row) => row.status !== "past_due");
   const planKinds = await communitySubscriptionPlanKinds(db, subscriptions);
   const planName = await membershipPlanName(db, viewer.schoolId, membership);
   const leaveBase = {
@@ -2782,6 +2809,103 @@ export async function leaveCommunity(
       clock,
     );
   }
+  return { ok: true, value: { left: true, accessEndsAt: null } };
+}
+
+/** Cancels subscriptions at once, at the provider and then here. */
+async function stopCommunitySubscriptions(
+  db: AppDb,
+  schoolId: string,
+  subscriptions: ActiveCommunitySubscription[],
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<void>> {
+  const cancelled = await cancelCommunitySubscriptionsAtProvider(
+    db,
+    schoolId,
+    subscriptions,
+    paymentProviderOverride,
+  );
+  if (!cancelled.ok) return cancelled;
+  await markCommunitySubscriptionsCancelled(db, subscriptions, clock.now());
+  return cancelled;
+}
+
+/**
+ * Someone without access (their renewal failed) gives up the community: its
+ * billing stops at once and they can join again on a new subscription.
+ */
+async function leaveUnpaidMembership(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  community: { id: string; publicId: string; name: string },
+  membership: LearnerMembershipRow,
+  subscriptions: ActiveCommunitySubscription[],
+  clock: Clock,
+  requestId: string,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<{ left: boolean; accessEndsAt: string | null }>> {
+  const planKinds = await communitySubscriptionPlanKinds(db, subscriptions);
+  const planName = await membershipPlanName(db, viewer.schoolId, membership);
+  const stopped = await stopCommunitySubscriptions(
+    db,
+    viewer.schoolId,
+    subscriptions,
+    clock,
+    paymentProviderOverride,
+  );
+  if (!stopped.ok) return stopped;
+  await db.transaction(async (tx) => {
+    // A rejected or ended membership stays what it is.
+    if (membership.status === "payment_failed" || membership.status === "banned") {
+      await revokeCommunityMembershipAccess(
+        tx as unknown as AppDb,
+        {
+          schoolId: viewer.schoolId,
+          learnerId: viewer.learnerId,
+          membershipId: membership.id,
+        },
+        clock,
+        { cancelSubscription: false },
+      );
+    }
+    await tx.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId: viewer.schoolId,
+      actorId: viewer.learnerPublicId,
+      action: "community.membership_left",
+      resourceType: "community",
+      resourceId: community.publicId,
+      requestId,
+      createdAt: clock.now(),
+    });
+    await recordActivity(
+      tx as unknown as AppDb,
+      {
+        schoolId: viewer.schoolId,
+        actorId: viewer.learnerId,
+        type: ActivityType.COMMUNITY_LEFT,
+        entityId: community.publicId,
+        metadata: { membershipId: membership.publicId },
+      },
+      clock,
+    );
+  });
+  await notifyCommunityMemberLeft(
+    db,
+    {
+      schoolId: viewer.schoolId,
+      schoolAccountId: viewer.learnerId,
+      membershipPublicId: membership.publicId,
+      communityName: community.name,
+      planName,
+      ending: subscriptions.some((row) => planKinds.get(row.id) === "installment")
+        ? "installments"
+        : "ended",
+      accessEndsAt: null,
+    },
+    clock,
+  );
   return { ok: true, value: { left: true, accessEndsAt: null } };
 }
 

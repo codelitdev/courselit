@@ -539,6 +539,20 @@ describe.serial("Razorpay cancel at period end", () => {
     );
   });
 
+  it("takes an immediate cancel as done when the subscription is already over", async () => {
+    const refused = { status: 400, body: { error: { description: "not cancellable" } } };
+    for (const [status, done] of [["cancelled", true], ["completed", true], ["active", false]] as const) {
+      await withRazorpay(
+        (method) => (method === "GET" ? { body: { id: "sub_test", status } } : refused),
+        async () => {
+          const cancelled = provider().cancelSubscription!("sub_test");
+          if (done) expect(await cancelled).toEqual({ endsAt: null });
+          else await expect(cancelled).rejects.toThrow("not cancellable");
+        },
+      );
+    }
+  });
+
   it("cancels immediately with one call when asked to", async () => {
     await withRazorpay(
       () => ({ body: { id: "sub_test", status: "cancelled" } }),
@@ -603,5 +617,31 @@ describe("Stripe trial checkout completion", () => {
     );
     expect(charged.eventType).toBe("payment.succeeded");
     expect(charged.data.amount).toBe(2500);
+  });
+});
+
+describe.serial("Stripe immediate cancel", () => {
+  const settings = { provider: "stripe" as const, stripe: { secretKey: "sk_test_x" } };
+
+  async function cancelWith(lookup: Response) {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (_input, init) =>
+      init?.method === "DELETE"
+        ? new Response("{}", { status: 404 })
+        : lookup) as typeof fetch;
+    try {
+      return await paymentProviderFromSettings(settings)!.cancelSubscription!("sub_test");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }
+
+  it("is done when Stripe says the subscription was cancelled before", async () => {
+    expect(await cancelWith(Response.json({ status: "canceled" }))).toEqual({ endsAt: null });
+  });
+
+  it("fails for one that still runs or that this account doesn't have", async () => {
+    await expect(cancelWith(Response.json({ status: "active" }))).rejects.toThrow("404");
+    await expect(cancelWith(new Response("{}", { status: 404 }))).rejects.toThrow("404");
   });
 });

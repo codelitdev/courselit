@@ -36,7 +36,7 @@ Click **Save and continue**. The screen you opened appears. **Street address**, 
 
 Open **Marketing** then **Settings** in the sidebar. The screen is titled **Mail settings**; its **Mail delivery** tab shows the same fields and preview, filled in with your saved address. Change what you need and click **Save**. **Mailing address saved.** confirms it. You need the `contacts:write` permission.
 
-CourseLit puts this address in the footer of every marketing email through the `{{ address }}` merge tag.
+CourseLit puts this address in the footer of every marketing email.
 
 <Callout type="warning" title="You can't send without it">
 

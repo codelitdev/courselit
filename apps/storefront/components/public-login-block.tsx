@@ -76,10 +76,8 @@ export function PublicLoginBlock() {
   });
   const [error, setError] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
-    return loginErrorFromQuery(
-      new URLSearchParams(window.location.search).get("error"),
-      authText,
-    );
+    const query = new URLSearchParams(window.location.search);
+    return loginErrorFromQuery(query.get("error"), authText, query.get("reason"));
   });
   const [loading, setLoading] = useState(false);
   // After a 429 the code button waits out the limit with a live countdown.
