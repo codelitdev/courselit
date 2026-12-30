@@ -27,6 +27,7 @@ import {
 } from "./auth/operation-policy.js";
 import { AUTH_BASE_PATH, MCP_SCOPES_SUPPORTED } from "./auth/options.js";
 import { captchaSettings } from "./captcha.js";
+import { connectAppProblem } from "./consent-account.js";
 import type { DispatchDeps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { attachmentDisposition, serveLearnerDownload } from "./downloads.js";
@@ -192,6 +193,10 @@ export function createExpressApp(deps: DispatchDeps): Express {
         : {}),
       termsUrl: process.env.TERMS_URL?.trim() || undefined,
       privacyUrl: process.env.PRIVACY_URL?.trim() || undefined,
+      consent: {
+        auth: deps.auth.auth,
+        accountProblem: ({ id }) => connectAppProblem(deps, id),
+      },
     }),
   );
   // Swagger typings can resolve a separate Express type version, so

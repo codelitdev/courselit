@@ -41,7 +41,7 @@ In the assistant, add a remote or custom MCP server and paste the address.
 
 ### Sign in with CourseLit
 
-The assistant opens a CourseLit sign-in page. Sign in and approve access. The assistant then appears under **Connected assistants** in the same section.
+The assistant opens a CourseLit sign-in page. Sign in with the account you manage your school with, check the email address on the next page, and approve access. If it shows the wrong account, choose **Use a different account**. An account that isn't on any school's team can't connect an assistant. The assistant then appears under **Connected assistants** in the same section.
 
 </Step>
 
