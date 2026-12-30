@@ -67,7 +67,7 @@
         "@better-fetch/fetch": "1.3.3",
         "@codelitdev/billing": "0.20.0",
         "@codelitdev/mcp-server-kit": "0.20.0",
-        "@codelitdev/oauth-server-kit": "0.23.0",
+        "@codelitdev/oauth-server-kit": "0.24.0",
         "@codelitdev/observability": "0.20.0",
         "@codelitdev/platform": "0.20.0",
         "@codelitdev/platform-conformance": "0.20.0",
@@ -377,7 +377,7 @@
 
     "@codelitdev/mcp-server-kit": ["@codelitdev/mcp-server-kit@0.20.0", "", { "dependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76", "zod-to-json-schema": "^3.25.2" }, "peerDependencies": { "@codelitdev/platform": ">=0.20.0" } }, "sha512-qFv3aWm5VQvwVG8Ml/PWGkaeiTAdgHv5VU7V9drbZRKkRVkTzDHyt4hcaYKVUYCb0/aFMYCi1I+/CrbpEdrwmA=="],
 
-    "@codelitdev/oauth-server-kit": ["@codelitdev/oauth-server-kit@0.23.0", "", { "peerDependencies": { "@better-auth/oauth-provider": "^1.7.16", "better-auth": "^1.7.16", "express": "^4.21.2" } }, "sha512-dizfuE8i370/RFrbUBNJb+5YlTJL0fNi7oT2ug9Ao1mv7JTlWtv3/BDCSNSbjYSiE31Awk4jieK3i0bP6cU2sQ=="],
+    "@codelitdev/oauth-server-kit": ["@codelitdev/oauth-server-kit@0.24.0", "", { "peerDependencies": { "@better-auth/oauth-provider": "^1.7.16", "better-auth": "^1.7.16", "express": "^4.21.2" } }, "sha512-efBM/tzpxY5g5Xh02CIDyluDOZwFbZAhaL8YTJCy2s0/lgITPEjq4Nw3oEkzVglwYsOoZ8UjOdF0K3rgnk5Wyg=="],
 
     "@codelitdev/observability": ["@codelitdev/observability@0.20.0", "", { "dependencies": { "pino": "^9.6.0" }, "peerDependencies": { "express": "^4.21.2", "posthog-js": "^1.200.0", "posthog-node": "^4.0.0" }, "optionalPeers": ["express", "posthog-js", "posthog-node"] }, "sha512-EJBgehWXjfjQxkCBoGO/Gs1IpoJuMSwAavF+vHxjFirsnVCyD+i7jW7o0t7BRQg6L7utdOpfcOvicO+pXZhe3g=="],
 
