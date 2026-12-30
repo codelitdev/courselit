@@ -26,7 +26,7 @@
         },
         "description": "*We are open-source.* If you need data privacy and control over your data, you can [self-host CourseLit](/docs/self-hosting). Podia is hosted-only; you cannot run it on your own server.",
         "buttonCaption": "Start free trial",
-        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": "See CourseLit pricing",
         "secondaryButtonAction": "/pricing",
         "contentAlignment": "center"
@@ -122,7 +122,7 @@
               "Trial: 14 days, card needed, charged when it ends"
             ],
             "buttonCaption": "Try CourseLit",
-            "buttonAction": "https://app.courselit.cluster.clqa.site",
+            "buttonAction": "https://dash.courselit.app",
             "highlighted": true
           },
           {
@@ -212,7 +212,7 @@
         "titleLevel": "h2",
         "description": "Join hundreds of creators who are monetizing their knowledge to make a living.",
         "buttonCaption": "Start free trial",
-        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": ""
       }
     },
