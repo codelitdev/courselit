@@ -60,6 +60,7 @@ import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 import { provisionWebsite } from "./website.js";
 import { LEARNER_UPLOAD_LIMIT_DEFAULT } from "./storage.js";
 import { isReservedSubdomain } from "@courselit/api-contract/school-subdomain";
+import { subdomainsHeldFrom } from "./held-subdomains.js";
 
 export type SchoolDto = {
   id: string;
@@ -244,8 +245,13 @@ export async function createSchool(
     .from(schema.schools)
     .where(eq(schema.schools.subdomain, input.subdomain))
     .limit(1);
-  // A reserved subdomain is refused like a taken one (S19), also for staff imports.
-  if (duplicate[0] || isReservedSubdomain(input.subdomain)) {
+  // A reserved subdomain, or one held after its school was deleted, is refused
+  // like a taken one (S19), also for staff imports.
+  if (
+    duplicate[0] ||
+    isReservedSubdomain(input.subdomain) ||
+    (await subdomainsHeldFrom(db, [input.subdomain], input.principalId, clock.now())).length > 0
+  ) {
     return {
       ok: false,
       error: createPlatformError("conflict", {

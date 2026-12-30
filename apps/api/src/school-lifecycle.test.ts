@@ -392,8 +392,8 @@ describe("evaluateSchoolLifecycle", () => {
     const subjects = (await ownerNotices(t, school.id)).map((notice) => notice.subject);
     expect(subjects).toEqual([
       "School warn-school is now read-only",
-      "School warn-school will be deleted in 7 days",
-      "School warn-school will be deleted tomorrow",
+      "School warn-school can be deleted in 7 days",
+      "School warn-school can be deleted from tomorrow",
     ]);
     await t.runtime.close();
   });

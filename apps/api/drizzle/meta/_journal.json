@@ -281,6 +281,13 @@
       "when": 1798524530351,
       "tag": "0039_redirect_default_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798565320744,
+      "tag": "0040_held_subdomains",
+      "breakpoints": true
     }
   ]
 }

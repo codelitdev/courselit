@@ -13,7 +13,7 @@ import type { AppDb } from "./types.js";
  */
 export type StaffResult = { ok: true; message: string } | { ok: false; error: string };
 
-async function findSchool(db: AppDb, ref: string) {
+export async function findSchool(db: AppDb, ref: string) {
   const [school] = await db
     .select()
     .from(schema.schools)
@@ -22,7 +22,7 @@ async function findSchool(db: AppDb, ref: string) {
   return school ?? null;
 }
 
-async function audit(
+export async function audit(
   db: AppDb,
   clock: Clock,
   input: { actor: string; command: string; schoolId: string | null; subdomain: string | null; reason?: string },

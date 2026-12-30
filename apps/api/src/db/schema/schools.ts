@@ -131,6 +131,18 @@ export const schools = pgTable("schools", {
   ),
 ]);
 
+/**
+ * Subdomains of deleted schools, kept back until `heldUntil` so nobody else
+ * gets their visitors, old email links and sign-in traffic (S19). The school's
+ * owner may take theirs again.
+ */
+export const heldSubdomains = pgTable("held_subdomains", {
+  subdomain: text("subdomain").primaryKey(),
+  /** No foreign key: the hold stands when the owner's account is deleted. */
+  ownerUserId: text("owner_user_id"),
+  heldUntil: timestamp("held_until", { withTimezone: true }).notNull(),
+});
+
 /** Setup wizard progress and onboarding checklist state, one row per school. */
 export const schoolOnboarding = pgTable("school_onboarding", {
   schoolId: uuid("school_id")

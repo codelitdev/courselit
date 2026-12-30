@@ -833,3 +833,77 @@ export async function confirmSendLitSignup(
 ): Promise<{ status: "confirmed" }> {
   return team(teamApiKey, options, (s) => s.forms.confirm(formId, token, clicker));
 }
+
+// ---------------------------------------------------------------------------
+// Deleting a deleted school's team (school-cleanup.ts)
+// ---------------------------------------------------------------------------
+
+export type SendLitTeamPurge = { status: "in_progress" | "completed" };
+
+/**
+ * Calls `/provisioning/teams/:id/purge`. The `sendlit` package has no method
+ * for it up to 0.11; use `provisioning.purgeTeam` and `getTeamPurge` once a
+ * release does.
+ */
+async function teamPurge(
+  teamId: string,
+  init: { method: "GET" } | { method: "POST"; body: string },
+  options: SendLitClientOptions,
+): Promise<SendLitTeamPurge> {
+  const { server, provisioningApiKey } = options.config ?? sendLitConfig();
+  if (!server || !provisioningApiKey) {
+    throw new SendLitApiError("SendLit is not configured", undefined, false);
+  }
+  let response: Response;
+  let body: unknown;
+  try {
+    response = await (options.fetcher ?? fetch)(
+      `${server}/provisioning/teams/${encodeURIComponent(teamId)}/purge`,
+      {
+        ...init,
+        headers: {
+          accept: "application/json",
+          authorization: `Bearer ${provisioningApiKey}`,
+          ...(init.method === "POST" ? { "content-type": "application/json" } : {}),
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      },
+    );
+    const text = await response.text();
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text;
+    }
+  } catch {
+    throw new SendLitApiError("SendLit is unreachable");
+  }
+  if (!response.ok) {
+    throw toSendLitApiError(SendLitError.fromResponse(response.status, body, response.headers));
+  }
+  const status = (body as { status?: unknown } | null)?.status;
+  if (status !== "in_progress" && status !== "completed") {
+    throw new SendLitApiError("SendLit's answer about deleting a team made no sense", undefined, false);
+  }
+  return { status };
+}
+
+/**
+ * Deletes a team and all of its data for good, in the background; ask again to
+ * see whether it is done. `externalId` must be the one it was provisioned with.
+ */
+export function purgeSendLitTeam(
+  teamId: string,
+  externalId: string,
+  options: SendLitClientOptions = {},
+): Promise<SendLitTeamPurge> {
+  return teamPurge(teamId, { method: "POST", body: JSON.stringify({ externalId }) }, options);
+}
+
+/** The deletion asked for a team; 404 `team_purge_not_found` when none was. */
+export function getSendLitTeamPurge(
+  teamId: string,
+  options: SendLitClientOptions = {},
+): Promise<SendLitTeamPurge> {
+  return teamPurge(teamId, { method: "GET" }, options);
+}

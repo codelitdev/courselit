@@ -3590,7 +3590,12 @@ async function dispatchRequest(
       }
       return {
         status: 200,
-        body: await checkSchoolSubdomain(deps.db, parsed.data.subdomain),
+        body: await checkSchoolSubdomain(
+          deps.db,
+          parsed.data.subdomain,
+          auth.principalId,
+          deps.clock.now(),
+        ),
       };
     }
     if (request.method === "GET" && path === "/v1/ai-connections") {
