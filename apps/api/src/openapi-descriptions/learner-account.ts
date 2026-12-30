@@ -12,6 +12,8 @@ export const LEARNER_ACCOUNT_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Lists a school's published public products, most recently updated first, with the price shown in the catalog. Products hidden from the catalog are left out but can still be read by id. Filter with `kind` (`course` or `download`), and pass `nextCursor` as `cursor` for the next page.",
   getCaptchaConfig:
     "Returns the captcha provider and the site key needed to show its widget; both are null when captcha is off. When it is on, send the widget's token in the `x-captcha-response` header to the newsletter, lead magnet and learner email code endpoints, which otherwise refuse with `captcha_required` or `captcha_failed`.",
+  getDashboardSignInMethods:
+    "Lists the ways school owners and team members can sign in to the dashboard. `email` (a one-time code) is always there, and `google` only when this installation has Google sign-in set up. How learners sign in is each school's own choice and isn't reported here.",
   resolvePublicHost:
     "Finds the school that owns a website host, given in `host` as a verified custom domain or a platform subdomain. Returns the `schoolId` that the other public endpoints need, and `offline: true` when the school's website isn't available to visitors. Returns 404 for a host no school uses.",
   createCheckoutSession:

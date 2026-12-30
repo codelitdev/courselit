@@ -4,10 +4,16 @@ import { Button } from "@codelitdev/design-system";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { LegalNotice } from "@/components/legal-notice";
 import { useRetryCountdown } from "@/hooks/use-retry-countdown";
+import {
+  googleSignInAvailable,
+  googleSignInRequest,
+  takeGoogleSignInError,
+} from "@/lib/google-sign-in";
 import { retryAfterSeconds, tooManyAttemptsMessage } from "@/lib/rate-limit";
 import { NETWORK_ERROR_MESSAGE } from "@/lib/response-message";
 import { normalizeSignInCode } from "@/lib/sign-in-code";
@@ -34,6 +40,8 @@ function SignInForm() {
   // Confirms that "Send a new code" sent one.
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [googleAvailable, setGoogleAvailable] = useState(false);
+  const [openingGoogle, setOpeningGoogle] = useState(false);
   const [verifying, setVerifying] = useState(false);
   // Holds the captcha checkbox, right above whichever send button is showing.
   const captchaSlot = useRef<HTMLDivElement>(null);
@@ -58,7 +66,10 @@ function SignInForm() {
     }
     continueIfSignedIn();
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) continueIfSignedIn();
+      if (!event.persisted) return;
+      continueIfSignedIn();
+      // Back from Google's page: the button works again.
+      setOpeningGoogle(false);
     };
     window.addEventListener("pageshow", onPageShow);
     return () => {
@@ -66,6 +77,51 @@ function SignInForm() {
       window.removeEventListener("pageshow", onPageShow);
     };
   }, []);
+
+  useEffect(() => {
+    // Google sign-in comes back here with an error code when it fails.
+    const failed = takeGoogleSignInError(window.location.href);
+    if (failed) {
+      setError(failed.message);
+      window.history.replaceState(window.history.state, "", failed.path);
+    }
+    let active = true;
+    void googleSignInAvailable().then((available) => {
+      if (active) setGoogleAvailable(available);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function continueWithGoogle() {
+    if (openingGoogle || waiting) return;
+    setError(null);
+    setNotice(null);
+    setOpeningGoogle(true);
+    try {
+      const response = await fetch("/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(
+          googleSignInRequest(window.location.origin, destinationAfterSignIn()),
+        ),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        url?: string;
+      } | null;
+      if (response.ok && body?.url) {
+        window.location.assign(body.url);
+        return;
+      }
+      const seconds = retryAfterSeconds(response);
+      if (seconds) cooldown.start(seconds);
+      else setError("Google sign-in couldn't be started. Please try again.");
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
+    }
+    setOpeningGoogle(false);
+  }
 
   async function sendCode(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -186,6 +242,12 @@ function SignInForm() {
                 Send sign-in code
               </Button>
             </div>
+            {googleAvailable ? (
+              <GoogleSignInButton
+                disabled={openingGoogle || waiting}
+                onClick={() => void continueWithGoogle()}
+              />
+            ) : null}
           </form>
         ) : (
           <form onSubmit={verifyCode} className="stack">

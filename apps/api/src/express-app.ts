@@ -11,6 +11,7 @@ import {
 } from "@codelitdev/platform";
 import { billingWebhookPath, handleBillingWebhook } from "@codelitdev/platform/billing";
 import { contract } from "@courselit/api-contract";
+import { googleSignInErrorMessage } from "@courselit/api-contract/google-sign-in";
 import { createExpressEndpoints, initServer } from "@ts-rest/express";
 import { toNodeHandler } from "better-auth/node";
 import express, { type Express, type RequestHandler } from "express";
@@ -18,6 +19,7 @@ import rateLimit from "express-rate-limit";
 import swaggerUi from "swagger-ui-express";
 import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
 import { authenticateHttpRequest } from "./auth/authenticate.js";
+import { isDashboardGoogleRequest } from "./auth/better-auth.js";
 import {
   authorizeOperationCredential,
   type CredentialKind,
@@ -42,6 +44,7 @@ import {
   mirrorBetterAuthRetryAfter,
 } from "./rate-limit-retry.js";
 import { resolveSchoolContext } from "./school-context.js";
+import { platformGoogleAvailable } from "./sign-in-policy.js";
 import {
   isStorefrontRequest,
   STOREFRONT_HEADER,
@@ -114,6 +117,9 @@ export function createExpressApp(deps: DispatchDeps): Express {
     next();
   });
   const authNodeHandler = toNodeHandler(deps.auth.auth);
+  const dashboardGoogleHandler = deps.auth.dashboardGoogleAuth
+    ? toNodeHandler(deps.auth.dashboardGoogleAuth)
+    : null;
   app.use(
     createMcpOAuthDiscoveryRoutes({
       auth: deps.auth.auth,
@@ -146,7 +152,15 @@ export function createExpressApp(deps: DispatchDeps): Express {
       Buffer.isBuffer(req.body) && req.body.length > 0
         ? req.body.toString("utf8")
         : undefined;
-    authNodeHandler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
+    const handler =
+      dashboardGoogleHandler &&
+      isDashboardGoogleRequest(deps.auth.webOrigin, {
+        path: req.path,
+        forwardedHost: req.headers["x-forwarded-host"],
+      })
+        ? dashboardGoogleHandler
+        : authNodeHandler;
+    handler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
   });
   registerLearnerGoogleRoutes(app, deps);
   registerLearnerSsoRoutes(app, deps);
@@ -160,7 +174,19 @@ export function createExpressApp(deps: DispatchDeps): Express {
       logoUrl: new URL("/icon.svg", deps.auth.webOrigin).toString(),
       faviconUrl: new URL("/icon.svg", deps.auth.webOrigin).toString(),
       primaryColor: "oklch(0.6 0.14 30)",
-      loginMethods: [{ type: "email-otp" }],
+      loginMethods: [
+        { type: "email-otp" },
+        ...(platformGoogleAvailable()
+          ? [
+              {
+                type: "social" as const,
+                providerId: "google",
+                label: "Continue with Google",
+              },
+            ]
+          : []),
+      ],
+      signInErrorMessage: googleSignInErrorMessage,
       ...(captcha
         ? { captcha: { provider: "cloudflare-turnstile", siteKey: captcha.siteKey } }
         : {}),
@@ -520,6 +546,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     ready: forward,
     resolvePublicHost: forward,
     getCaptchaConfig: forward,
+    getDashboardSignInMethods: forward,
     getPublicProduct: forward,
     getPublicLoginMethods: forward,
     signUpForLeadMagnet: forward,

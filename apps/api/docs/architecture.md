@@ -157,6 +157,17 @@ The complete login-method and handoff contract is documented under
    - The API verifies and consumes the ticket once, issuing the host-bound `school_sessions` record (`tokenDigest`, `schoolAccountId`, `userId`, `authenticationMethod`).
    - The school host sets a secure, HTTP-only, host-bound session cookie.
 
+#### Staff Google sign-in
+
+School owners and team members use the same Google client from two places, and Google returns to the host the sign-in started on:
+
+| Started on | Google returns to | Better Auth instance |
+| --- | --- | --- |
+| Dashboard `/login` (`WEB_ORIGIN`) | `<WEB_ORIGIN>/api/auth/callback/google`, proxied to the API | `dashboardGoogleAuth` |
+| Hosted sign-in page `/oauth/login` (`PUBLIC_API_URL`) | `<PUBLIC_API_URL>/api/auth/callback/google` | `auth` |
+
+The state cookie that ties a sign-in to its browser is host-only (`__Host-`), so it has to return to the same host. A cookie shared across the parent domain would also reach the schools on its subdomains, which can run their own code. `dashboardGoogleAuth` shares the database, secret, cookies and sign-up rules with `auth`, and differs only in its address. It serves `/sign-in/social` and `/callback/google` when `X-Forwarded-Host` is exactly the host of `WEB_ORIGIN`; every other host gets `auth`. The OAuth server runs only on `auth`, so its issuer and discovery documents never depend on the request's host.
+
 ### Admission Rules and Session Provenance
 
 Schools configure their allowed public/learner sign-in methods via `schools.loginMethods` (`email`, `google`):

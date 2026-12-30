@@ -341,6 +341,7 @@ import {
   requestLearnerAccountDeletion,
 } from "./learner-deletion-request.js";
 import { publicCaptchaConfig, verifyCaptcha } from "./captcha.js";
+import { platformGoogleAvailable } from "./sign-in-policy.js";
 import * as schema from "./db/schema/index.js";
 import {
   resubscribeNotificationEmails,
@@ -927,6 +928,12 @@ async function dispatchRequest(
     // Host / X-Forwarded-Host never selects a tenant.
     if (request.method === "GET" && path === "/v1/public/captcha") {
       return { status: 200, body: publicCaptchaConfig() };
+    }
+    if (request.method === "GET" && path === "/v1/public/dashboard-sign-in-methods") {
+      return {
+        status: 200,
+        body: { methods: platformGoogleAvailable() ? ["email", "google"] : ["email"] },
+      };
     }
     if (request.method === "GET" && path === "/v1/public/resolve-host") {
       const host = query.get("host") ?? "";
