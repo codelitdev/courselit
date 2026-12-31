@@ -66,6 +66,7 @@ import { isMailingAddressRequiredError } from "@/lib/mail-errors";
 import { broadcastAllowanceWarning, broadcastWaitingNotice } from "@/lib/marketing-allowance";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
+import { useContactTagOptions } from "@/lib/use-contact-tag-options";
 
 type School = {
   id: string;
@@ -151,6 +152,7 @@ export default function BroadcastDetailsPage({
   const router = useRouter();
   const [school, setSchool] = useState<School | null>(null);
   const filterDefinitions = useContactFilterDefinitions(school);
+  const { tagOptions } = useContactTagOptions(school);
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
   const [title, setTitle] = useState("");
   const [filter, setFilter] = useState<ContactFilterWithAggregator>(EVERYONE_FILTER);
@@ -779,6 +781,7 @@ export default function BroadcastDetailsPage({
                   <ContactFilterBuilder
                     value={filter}
                     filterDefinitions={filterDefinitions}
+                    tagOptions={tagOptions}
                     onChange={setFilter}
                     count={recipientCount ?? undefined}
                     countLabel={countNoun(recipientCount, "recipient")}
@@ -835,6 +838,7 @@ export default function BroadcastDetailsPage({
                     <ContactFilterBuilder
                       value={excludeFilter}
                       filterDefinitions={filterDefinitions}
+                      tagOptions={tagOptions}
                       onChange={setExcludeFilter}
                       disabled={!editable || !canWrite || saving || working}
                       defaultSegmentLabel="Nobody"

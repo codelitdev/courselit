@@ -64,6 +64,7 @@ import { hasSchoolPermission } from "@/lib/school-permissions";
 import { emailActionBody, savedEmailAction } from "@/lib/sequence-email-action";
 import { truncateText } from "@/lib/truncate";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
+import { useContactTagOptions } from "@/lib/use-contact-tag-options";
 
 type SequenceTab = "overview" | "edit";
 
@@ -346,6 +347,7 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
   const canWrite = hasSchoolPermission(school, "contacts:write");
   const mailingAddressMissing = useMailingAddressMissing(school?.id);
   const filterDefinitions = useContactFilterDefinitions(school);
+  const { tagOptions } = useContactTagOptions(school);
   // Explains why Activate is off; the API enforces the same rule.
   const unreadyReason = sequence ? sequenceReadinessMessage(sequence.emails) : null;
   const selectedEmail = sequence?.emails.find(
@@ -917,6 +919,7 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
             <ContactFilterBuilder
               value={sequence.filter}
               filterDefinitions={filterDefinitions}
+              tagOptions={tagOptions}
               onChange={(filter) => updateMetadata({ filter })}
               disabled={!canWrite}
               defaultSegmentLabel="Everyone"
@@ -931,6 +934,7 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
             <ContactFilterBuilder
               value={sequence.excludeFilter}
               filterDefinitions={filterDefinitions}
+              tagOptions={tagOptions}
               onChange={(excludeFilter) => updateMetadata({ excludeFilter })}
               disabled={!canWrite}
               defaultSegmentLabel="Nobody"
