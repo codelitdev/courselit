@@ -167,6 +167,10 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
     excluded:
       "The subdomain of a deleted school and the account id of its owner, who may take it again. Not learner data.",
   },
+  platform_marketing_contacts: {
+    excluded:
+      "Whether a dashboard user wants CourseLit's own news. Learners are never asked, so not learner data.",
+  },
   products: { excluded: STAFF_CONTENT },
   product_sections: { excluded: STAFF_CONTENT },
   communities: { excluded: STAFF_CONTENT },

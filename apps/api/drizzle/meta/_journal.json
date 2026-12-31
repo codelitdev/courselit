@@ -288,6 +288,13 @@
       "when": 1798565320744,
       "tag": "0040_held_subdomains",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798697629111,
+      "tag": "0041_platform_marketing_contacts",
+      "breakpoints": true
     }
   ]
 }

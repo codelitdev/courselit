@@ -12,6 +12,10 @@
       "types": "./src/learner-avatar.ts",
       "import": "./src/learner-avatar.ts"
     },
+    "./marketing-preference": {
+      "types": "./src/marketing-preference.ts",
+      "import": "./src/marketing-preference.ts"
+    },
     "./scorm": {
       "types": "./src/scorm.ts",
       "import": "./src/scorm.ts"

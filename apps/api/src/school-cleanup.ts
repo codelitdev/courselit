@@ -50,7 +50,8 @@ import type { AppDb } from "./types.js";
  *   trial, and `platform_audit_events`, the record of who deleted what;
  * - `held_subdomains`: its subdomain, kept from other accounts for 90 days;
  * - the logins of the school's team, which are CourseLit accounts, with
- *   their customer record at the billing provider;
+ *   their customer record at the billing provider and their answer about
+ *   CourseLit's own news (`platform_marketing_contacts`);
  * - logins of learners who are in another school or use CourseLit themselves;
  * - files another school's library also lists.
  * Payments and invoices go: the billing provider is the merchant of record for

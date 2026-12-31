@@ -120,6 +120,10 @@ export const SCHOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Reads how far the setup wizard is, its saved draft, and the checklist of what the school still has to do, such as connecting payments or publishing legal pages. Checklist items are worked out from the school's current state. Works only from the owner's signed-in browser session.",
   updateSchoolOnboarding:
     "Saves the setup wizard's step, status and draft, hides the checklist or the resume prompt, or marks checklist items as done with `markDone`. The top-level fields of `draft` are merged into the saved draft; anything you leave out stays as it is. Works only from the owner's signed-in browser session.",
+  getMarketingPreference:
+    "Reads whether the signed-in user gets CourseLit's own product news by email, and whether they have been asked yet. `available` is false on an installation that doesn't send any, such as a self-hosted one. This is not about a school's newsletters. Works only from a signed-in browser session.",
+  updateMarketingPreference:
+    "Subscribes the signed-in user to CourseLit's own product news, or unsubscribes them. `subscribed` can still be false in the answer to a request to subscribe, when the address can't get marketing email because of an earlier spam complaint. Refused with `email_not_verified`, `marketing_not_available`, or `mail_unavailable` when nothing was saved and it should be tried again. Limited to 10 changes an hour. Works only from a signed-in browser session.",
   listAiConnections:
     "Lists the AI assistants the signed-in user has given access to their account, with when each was connected and last used, and the `mcpUrl` for connecting another. Only the user's own connections are listed. Works only from a signed-in browser session.",
   disconnectAiConnection:

@@ -5,6 +5,7 @@ import {
   setTelemetrySink,
   telemetrySinkFrom,
 } from "./telemetry.js";
+import { warnReusedMarketingKey } from "./platform-marketing.js";
 import { createPostgresRuntime } from "./runtime.js";
 import { startTrial } from "./school-trials.js";
 import { hasSeededWorld, seedWorld } from "./seed.js";
@@ -46,6 +47,7 @@ const stopNotificationBus = await startNotificationBus({
   logger,
 });
 
+warnReusedMarketingKey(logger);
 const app = createExpressApp(runtime);
 const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
   const listening = app.listen(port, () => resolve(listening));
