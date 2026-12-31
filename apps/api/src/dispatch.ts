@@ -96,6 +96,7 @@ import {
   mediaAccessPolicySchema,
   mediaCategorySchema,
   createSupportSessionBodySchema,
+  updateMarketingPreferenceBodySchema,
   leadMagnetSignUpBodySchema,
   newsletterConfirmBodySchema,
   notificationEmailResubscribeBodySchema,
@@ -520,6 +521,10 @@ import {
   updateSchoolOnboarding,
 } from "./onboarding.js";
 import {
+  getMarketingPreference,
+  updateMarketingPreference,
+} from "./platform-marketing.js";
+import {
   createSchoolCustomHost,
   deleteSchoolCustomHost,
   listSchoolHosts,
@@ -753,6 +758,14 @@ const storageDeps = (deps: DispatchDeps) => ({
   billing: deps.billing.billing,
   mode: deps.billingMode,
   clock: deps.clock,
+});
+
+const marketingDeps = (deps: DispatchDeps) => ({
+  db: deps.db,
+  clock: deps.clock,
+  billingMode: deps.billingMode,
+  config: deps.sendLit,
+  logger: deps.observability?.logger,
 });
 
 const scormDeps = (deps: DispatchDeps) => ({
@@ -3604,6 +3617,22 @@ async function dispatchRequest(
           deps.clock.now(),
         ),
       };
+    }
+    if (path === "/v1/marketing-preference" && request.method === "GET") {
+      return {
+        status: 200,
+        body: await getMarketingPreference(marketingDeps(deps), auth.principalId),
+      };
+    }
+    if (path === "/v1/marketing-preference" && request.method === "PUT") {
+      const parsed = updateMarketingPreferenceBodySchema.safeParse(request.body);
+      if (!parsed.success) return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateMarketingPreference(
+        marketingDeps(deps),
+        auth.principalId,
+        parsed.data.subscribed,
+      );
+      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
     }
     if (request.method === "GET" && path === "/v1/ai-connections") {
       return {

@@ -17,6 +17,11 @@ import {
   telemetrySinkFrom,
 } from "./telemetry.js";
 import { startSsoJobs } from "./sso-jobs.js";
+import {
+  PLATFORM_MARKETING_INTERVAL_MS,
+  syncPlatformMarketing,
+  warnReusedMarketingKey,
+} from "./platform-marketing.js";
 import { processTrialEnds, processTrialReminders } from "./trial-jobs.js";
 import { createPostgresRuntime } from "./runtime.js";
 
@@ -107,6 +112,7 @@ try {
       onError: (error) => observability.captureException({ error, source }),
     });
   const { db, clock } = runtime;
+  warnReusedMarketingKey(logger);
   const stopTasks = [
     every(60_000, "worker.drip_emails", () => processDripEmails(db, clock, { logger })),
     // Daily digests of community notification emails, for learners who chose
@@ -141,6 +147,16 @@ try {
     ),
     // Ends access for cancelled free trials once their end has passed.
     every(60_000, "worker.trial_ends", () => processTrialEnds(db, clock, { logger })),
+    // Keeps the billing status of people who get CourseLit's news up to date.
+    every(PLATFORM_MARKETING_INTERVAL_MS, "worker.platform_marketing", () =>
+      syncPlatformMarketing({
+        db,
+        clock,
+        billingMode: runtime.billingMode,
+        config: runtime.sendLit,
+        logger,
+      }),
+    ),
     // Reminds learners 3 days before their free trial ends.
     every(60_000, "worker.trial_reminders", () =>
       processTrialReminders(db, clock, { logger }),

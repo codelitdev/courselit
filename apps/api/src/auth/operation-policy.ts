@@ -116,6 +116,8 @@ export const OPERATION_POLICIES = {
   createSchool: accountOp(["session"]),
   selectSchool: accountOp(["session"]),
   checkSchoolSubdomain: accountOp(["session"]),
+  getMarketingPreference: accountOp(["session"]),
+  updateMarketingPreference: accountOp(["session"]),
   listAiConnections: accountOp(["session"]),
   disconnectAiConnection: accountOp(["session"]),
   getEntitlement: accountOp(["session", "oauth"]),

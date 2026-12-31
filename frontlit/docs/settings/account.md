@@ -21,6 +21,12 @@ Click **Save changes** to apply them. The button is enabled only when something 
 
 Your email address can't be changed here. It is managed through authentication.
 
+## CourseLit news
+
+On hosted CourseLit, the **Account** page also has an **Email from CourseLit** card. Turn on **News and tips** to get product news from us by email, and turn it off to stop. It starts turned off unless you asked for the news during setup or on the **Overview** page. Every such email also has an unsubscribe link.
+
+This doesn't change emails about your account, such as sign-in codes and receipts, or the emails your school sends.
+
 ## Log out
 
 Click your name at the bottom of the sidebar and choose **Log out**. You return to the sign-in page.
