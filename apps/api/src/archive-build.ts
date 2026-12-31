@@ -1,4 +1,4 @@
-import { zip } from "fflate";
+import { type AsyncZippable, zip } from "fflate";
 
 /** Archives built at once per process; more wait their turn. */
 const MAX_CONCURRENT_ARCHIVES = 3;
@@ -65,10 +65,20 @@ export async function encodeText(parts: Iterable<string>): Promise<Uint8Array> {
   return Buffer.concat(batches);
 }
 
-/** Zips files off the main thread, so other requests are served meanwhile. */
+/** Formats that are compressed already: compressing them again saves almost
+ * nothing, and costs a worker thread and a second copy in memory per file. */
+const COMPRESSED_FILE =
+  /\.(?:7z|aac|avif|docx|epub|gif|gz|heic|jpe?g|m4a|m4v|mkv|mov|mp3|mp4|ogg|opus|png|pptx|rar|webm|webp|xlsx|zip)$/i;
+
+/** Zips files off the main thread, so other requests are served meanwhile.
+ * Files that are compressed already are stored as they are. */
 export function zipFiles(files: Record<string, Uint8Array>): Promise<Uint8Array> {
+  const entries: AsyncZippable = {};
+  for (const [name, content] of Object.entries(files)) {
+    entries[name] = COMPRESSED_FILE.test(name) ? [content, { level: 0 }] : content;
+  }
   return new Promise((resolve, reject) => {
-    zip(files, { level: 6 }, (error, bytes) =>
+    zip(entries, { level: 6 }, (error, bytes) =>
       error ? reject(error) : resolve(bytes),
     );
   });
