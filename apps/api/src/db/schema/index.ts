@@ -17,6 +17,7 @@ export * from "./learner-trials.js";
 export * from "./migration.js";
 export * from "./notifications.js";
 export * from "./plans.js";
+export * from "./platform-marketing.js";
 export * from "./products.js";
 export * from "./rate-limit.js";
 export * from "./school-sso.js";

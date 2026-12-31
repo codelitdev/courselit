@@ -36,6 +36,7 @@ import {
   OverviewNextStepCard,
   OverviewTrialBadge,
 } from "../components/onboarding/checklist/overview-next-step";
+import { MarketingPreferenceCard } from "../components/marketing-preference";
 import { useOnboarding } from "../components/onboarding/checklist/use-onboarding";
 import {
   ANALYTICS_RANGES,
@@ -166,6 +167,7 @@ export default function HomePage() {
             </div>
 
             <OverviewNextStepCard />
+            <MarketingPreferenceCard />
 
             {overview ? (
               <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { MARKETING_PREFERENCE_WORDING } from "@courselit/api-contract/marketing-preference";
 import {
   courseLitPlanHighlights,
   courseLitTrialLimitsNote,
@@ -28,6 +29,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { getCurrencySymbol, MoneyInput } from "@/components/products/payment-plan-dialog";
 import { Button } from "@/components/ui/codelit/button";
+import { Checkbox } from "@/components/ui/codelit/checkbox";
 import { Combobox } from "@/components/ui/codelit/combobox";
 import { Input } from "@/components/ui/codelit/input";
 import {
@@ -229,6 +231,8 @@ export function AboutStep({
   error,
   profile,
   onProfile,
+  news,
+  onNews,
 }: {
   name: string;
   onName: (value: string) => void;
@@ -236,6 +240,9 @@ export function AboutStep({
   error?: string;
   profile: CreatorProfile;
   onProfile: (profile: CreatorProfile) => void;
+  /** Whether the news box is ticked; null when it isn't asked here. */
+  news: boolean | null;
+  onNews: (news: boolean) => void;
 }) {
   return (
     <>
@@ -262,6 +269,18 @@ export function AboutStep({
       {email ? <Hint>Signed in as {email}</Hint> : null}
       <Hint>{JOINING_A_TEAM_HINT}</Hint>
       <ProfileQuestions profile={profile} onProfile={onProfile} />
+      {news === null ? null : (
+        <div className="flex items-start gap-2.5 border-t border-border pt-5">
+          <Checkbox
+            id="f-news"
+            checked={news}
+            onCheckedChange={(checked) => onNews(checked === true)}
+          />
+          <label htmlFor="f-news" className="text-sm leading-[18px]">
+            {MARKETING_PREFERENCE_WORDING}
+          </label>
+        </div>
+      )}
     </>
   );
 }

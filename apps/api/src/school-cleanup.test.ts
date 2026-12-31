@@ -790,6 +790,7 @@ describe("schools:cleanup", () => {
         "billing_provider_customers",
         "held_subdomains",
         "platform_audit_events",
+        "platform_marketing_contacts",
         "school_trials",
         // CourseLit logins; a learner's own goes with the user.
         "account",

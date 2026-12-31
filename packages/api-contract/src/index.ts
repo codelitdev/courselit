@@ -8,6 +8,7 @@ import { SCORM_MAX_UPDATES, SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
+export * from "./marketing-preference.js";
 export * from "./order-bump.js";
 import {
   ORDER_BUMP_DESCRIPTION_MAX_LENGTH,
@@ -4898,6 +4899,18 @@ export const updateSchoolOnboardingBodySchema = z
   })
   .strict();
 
+export const marketingPreferenceSchema = z.object({
+  /** False when this installation doesn't send product news; don't ask then. */
+  available: z.boolean(),
+  answered: z.boolean(),
+  subscribed: z.boolean(),
+});
+export type MarketingPreference = z.infer<typeof marketingPreferenceSchema>;
+
+export const updateMarketingPreferenceBodySchema = z
+  .object({ subscribed: z.boolean() })
+  .strict();
+
 /** An AI assistant (an OAuth client) the signed-in user connected over MCP. */
 export const aiConnectionSchema = z.object({
   id: z.string(),
@@ -9589,6 +9602,30 @@ export const contract = c.router({
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+    },
+  },
+  getMarketingPreference: {
+    method: "GET",
+    path: "/v1/marketing-preference",
+    summary: "Get whether the signed-in user receives CourseLit's product news",
+    responses: {
+      200: marketingPreferenceSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  updateMarketingPreference: {
+    method: "PUT",
+    path: "/v1/marketing-preference",
+    summary: "Turn CourseLit's product news on or off for the signed-in user",
+    body: updateMarketingPreferenceBodySchema,
+    responses: {
+      200: marketingPreferenceSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      409: platformErrorSchema,
+      429: platformErrorSchema,
     },
   },
   listAiConnections: {

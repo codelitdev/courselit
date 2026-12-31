@@ -660,6 +660,28 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "marketing-preference.get",
+    rest: { operationId: "getMarketingPreference" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "Only the person can agree to marketing email, so this needs their own browser session.",
+      owner: "platform",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
+    capability: "marketing-preference.update",
+    rest: { operationId: "updateMarketingPreference" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "Only the person can agree to marketing email, so this needs their own browser session.",
+      owner: "platform",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "ai-connection.list",
     rest: { operationId: "listAiConnections" },
     parity: "exempt",

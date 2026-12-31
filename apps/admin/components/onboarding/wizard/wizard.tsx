@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAdminShellContext } from "@/components/layout/admin-shell-context";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { CourseLitLoading } from "@/components/loading";
+import { fetchMarketingPreference, saveMarketingPreference } from "@/lib/marketing-preference";
 import { rateLimitErrorMessage } from "@/lib/rate-limit";
 import { Button } from "@/components/ui/codelit/button";
 import { OnboardingResumeDialog } from "@/components/ui/codelit/onboarding-resume-dialog";
@@ -228,6 +229,9 @@ export function SetupWizard({
   const [step, setStep] = useState<WizardStep>("about");
   const [data, setData] = useState<WizardData>(() => emptyWizardData(localeDefaults));
   const [accountName, setAccountName] = useState(realAccountName(account));
+  /** The product news box; null when it isn't asked (off, or answered before). */
+  const [news, setNews] = useState<boolean | null>(null);
+  const savedNews = useRef<boolean | null>(null);
   const [school, setSchool] = useState<SchoolInfo | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [availability, setAvailability] = useState<SubdomainStatus>("idle");
@@ -377,6 +381,28 @@ export function SetupWizard({
     const query = checkoutReturnQuery(window.location.search);
     if (query) window.history.replaceState(null, "", `/onboarding/setup${query}`);
   }, []);
+
+  useEffect(() => {
+    if (!firstRun) return;
+    let active = true;
+    void fetchMarketingPreference().then((preference) => {
+      if (active && preference?.available && !preference.answered) setNews(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [firstRun]);
+
+  /** Never holds up the wizard: unsaved, the Overview page asks again. */
+  function saveNews() {
+    if (news === null || news === savedNews.current) return;
+    saveMarketingPreference(news).then(
+      () => {
+        savedNews.current = news;
+      },
+      () => {},
+    );
+  }
 
   // -------------------------------------------------------------- bootstrap
   useEffect(() => {
@@ -997,6 +1023,7 @@ export function SetupWizard({
       case "about":
         void run(async () => {
           await updateAccountName(accountName.trim());
+          saveNews();
           setStep("school");
           formRef.current?.scrollTo({ top: 0 });
         });
@@ -1419,6 +1446,8 @@ export function SetupWizard({
             error={errors.name}
             profile={data.profile}
             onProfile={(profile) => patch({ profile })}
+            news={news}
+            onNews={setNews}
           />
         );
       case "school":

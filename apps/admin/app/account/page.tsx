@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { DocsResources } from "@/components/docs-resources";
 import { CourseLitLoading } from "@/components/loading";
+import { MarketingPreferenceSetting } from "@/components/marketing-preference";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Card,
@@ -303,6 +304,7 @@ export default function AccountPage() {
                 </form>
               </Card>
             </div>
+            <MarketingPreferenceSetting />
           </div>
         )}
         <DocsResources area="account" />
