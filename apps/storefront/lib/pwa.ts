@@ -1,3 +1,4 @@
+import { themes } from "@frontlit/page-builder/theme";
 import type { PublicSettings } from "./courselit-public";
 import { isDrawableImage } from "./image-cost";
 import { type AddressLookup, fetchPublicImage } from "./public-image-fetch";
@@ -33,17 +34,27 @@ function hexColor(value: unknown): string | null {
     : null;
 }
 
-/** The background and accent colors of the school's (light) theme. */
-export function pwaColors(settings: Pick<PublicSettings, "theme"> | null | undefined): {
+/** The background and accent colors of the school's (light) theme: a customized
+ * theme's own, else those of the built-in theme it uses (`resolveSchoolTheme`,
+ * which can't be called on the server). */
+export function pwaColors(
+  settings: Pick<PublicSettings, "theme" | "themeId"> | null | undefined,
+): {
   background: string;
   primary: string;
 } {
+  const themeId = settings?.themeId;
+  // CourseLit has its own Classic colors: the defaults above.
+  const builtIn =
+    themeId && themeId !== "classic"
+      ? themes.find((theme) => theme.id === themeId)?.theme.colors.light
+      : undefined;
   const colors = (
     settings?.theme as { colors?: { light?: Record<string, unknown> } } | null
   )?.colors?.light;
   return {
-    background: hexColor(colors?.background) ?? DEFAULT_BACKGROUND,
-    primary: hexColor(colors?.primary) ?? DEFAULT_PRIMARY,
+    background: hexColor(colors?.background) ?? hexColor(builtIn?.background) ?? DEFAULT_BACKGROUND,
+    primary: hexColor(colors?.primary) ?? hexColor(builtIn?.primary) ?? DEFAULT_PRIMARY,
   };
 }
 
@@ -57,7 +68,7 @@ export function pwaShortName(title: string): string {
 
 /** Cache-busts icons when the school changes its logo or theme. */
 export function pwaIconVersion(
-  settings: Pick<PublicSettings, "logo" | "theme"> | null | undefined,
+  settings: Pick<PublicSettings, "logo" | "theme" | "themeId"> | null | undefined,
 ): string {
   const source = `${siteLogoUrl(settings as PublicSettings)}|${JSON.stringify(pwaColors(settings))}`;
   let hash = 0;
@@ -73,7 +84,7 @@ export function pwaIconPath(variant: PwaIconVariant, version: string): string {
 
 /** Home screen icons must be square PNGs; a school's logo may be neither. */
 export function appleTouchIconPath(
-  settings: Pick<PublicSettings, "logo" | "theme"> | null | undefined,
+  settings: Pick<PublicSettings, "logo" | "theme" | "themeId"> | null | undefined,
 ): string {
   return pwaIconPath("apple-touch", pwaIconVersion(settings));
 }

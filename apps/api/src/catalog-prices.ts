@@ -1,7 +1,15 @@
 import { purchasablePlans } from "./payment-readiness.js";
-import { amountMinorForPlan } from "./storefront.js";
+import { amountMinorForPlan, type SourcePlanType, sourceTypeForKind } from "./storefront.js";
 
 type CatalogPlan = Parameters<typeof amountMinorForPlan>[0] & { entityId: string };
+
+/** One payment of a plan, and how it is billed. */
+export type CatalogPrice = {
+  priceMinor: number;
+  planType: SourcePlanType;
+  billingInterval: "month" | "year" | null;
+  installmentCount: number | null;
+};
 
 /**
  * The price a catalog card shows for each listed product or community: what
@@ -15,11 +23,17 @@ export function catalogPrices(
   plans: readonly CatalogPlan[],
   acceptsPayments: boolean,
   currency: string,
-): Map<string, number> {
-  const prices = new Map<string, number>();
+): Map<string, CatalogPrice> {
+  const prices = new Map<string, CatalogPrice>();
   for (const plan of purchasablePlans(plans, acceptsPayments)) {
     if (!prices.has(plan.entityId)) {
-      prices.set(plan.entityId, amountMinorForPlan(plan, currency));
+      const recurring = plan.kind === "subscription" || plan.kind === "installment";
+      prices.set(plan.entityId, {
+        priceMinor: amountMinorForPlan(plan, currency),
+        planType: sourceTypeForKind(plan.kind),
+        billingInterval: recurring ? plan.billingInterval : null,
+        installmentCount: plan.kind === "installment" ? plan.installmentCount : null,
+      });
     }
   }
   return prices;

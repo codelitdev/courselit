@@ -8,6 +8,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { ContactConsentHistory } from "@/components/contact-consent-history";
 import { ContactCookieConsents } from "@/components/contact-cookie-consents";
+import { DocsResources } from "@/components/docs-resources";
 import { CourseLitLoading } from "@/components/loading";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -35,6 +36,7 @@ import {
   saveContactDataFile,
 } from "@/lib/contact-data-export";
 import { contactErrorMessage } from "@/lib/contact-errors";
+import { type ContactForm, contactChanges } from "@/lib/contact-form";
 import { contactSubscriptionLabel } from "@/lib/contact-filters";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
@@ -61,20 +63,6 @@ type Contact = {
     tags: string[];
   };
 };
-
-type ContactForm = {
-  name: string;
-  bio: string;
-  status: "active" | "deactivated";
-  subscribed: boolean;
-  tags: string[];
-};
-
-function sameTags(left: string[], right: string[]) {
-  if (left.length !== right.length) return false;
-  const rightTags = new Set(right);
-  return left.every((tag) => rightTags.has(tag));
-}
 
 export function ContactEditor({ contactId }: { contactId: string }) {
   const router = useRouter();
@@ -175,38 +163,23 @@ export function ContactEditor({ contactId }: { contactId: string }) {
     };
   }, [contactId]);
 
-  const hasChanges = Boolean(
-    initialForm.current &&
-      (form.name.trim() !== initialForm.current.name.trim() ||
-        form.bio.trim() !== initialForm.current.bio.trim() ||
-        form.status !== initialForm.current.status ||
-        form.subscribed !== initialForm.current.subscribed ||
-        !sameTags(form.tags, initialForm.current.tags)),
-  );
+  const canEdit = hasSchoolPermission(school, "contacts:write");
+  const changes = initialForm.current
+    ? contactChanges(initialForm.current, form)
+    : { profile: null, marketing: null };
+  const hasChanges = Boolean(changes.profile || changes.marketing);
 
   async function saveContact(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!school || !contact || saving || !hasChanges) return;
+    if (!school || !contact || !canEdit || saving || !hasChanges) return;
 
     setSaving(true);
     setSaved(false);
     setError(null);
     try {
-      const profileChanged = Boolean(
-        initialForm.current &&
-          (form.name.trim() !== initialForm.current.name.trim() ||
-            form.bio.trim() !== initialForm.current.bio.trim() ||
-            form.status !== initialForm.current.status),
-      );
-      const marketingChanged = Boolean(
-        initialForm.current &&
-          (form.subscribed !== initialForm.current.subscribed ||
-            !sameTags(form.tags, initialForm.current.tags)),
-      );
-
       let updatedContact = contact;
 
-      if (profileChanged) {
+      if (changes.profile) {
         const response = await fetch(
           `/api/v1/contacts/${encodeURIComponent(contact.id)}`,
           {
@@ -216,11 +189,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
               "content-type": "application/json",
               "x-school-id": school.id,
             },
-            body: JSON.stringify({
-              name: form.name.trim(),
-              bio: form.bio.trim(),
-              status: form.status,
-            }),
+            body: JSON.stringify(changes.profile),
           },
         );
         if (!response.ok) {
@@ -231,10 +200,14 @@ export function ContactEditor({ contactId }: { contactId: string }) {
             ),
           );
         }
-        updatedContact = (await response.json()) as Contact;
+        // A profile save can't change these, so the page keeps what it shows.
+        updatedContact = {
+          ...((await response.json()) as Contact),
+          marketing: contact.marketing,
+        };
       }
 
-      if (marketingChanged) {
+      if (changes.marketing) {
         const response = await fetch(
           `/api/v1/contacts/${encodeURIComponent(contact.id)}/marketing`,
           {
@@ -244,10 +217,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
               "content-type": "application/json",
               "x-school-id": school.id,
             },
-            body: JSON.stringify({
-              subscribed: form.subscribed,
-              tags: form.tags,
-            }),
+            body: JSON.stringify(changes.marketing),
           },
         );
         if (!response.ok) {
@@ -440,7 +410,9 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                   <CardHeader>
                     <CardTitle>Contact details</CardTitle>
                     <CardDescription>
-                      Update the information used to identify this contact.
+                      {canEdit
+                        ? "Update the information used to identify this contact."
+                        : "The information used to identify this contact."}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-5">
@@ -478,6 +450,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Input
                         id="contact-name"
                         value={form.name}
+                        disabled={!canEdit}
                         placeholder="Jane Doe"
                         onChange={(event) => {
                           setSaved(false);
@@ -493,6 +466,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Input
                         id="contact-bio"
                         value={form.bio}
+                        disabled={!canEdit}
                         placeholder="Learner bio or notes"
                         onChange={(event) => {
                           setSaved(false);
@@ -526,6 +500,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Switch
                         id="contact-subscribed"
                         checked={form.subscribed}
+                        disabled={!canEdit}
                         onCheckedChange={(checked) => {
                           setSaved(false);
                           setForm((current) => ({ ...current, subscribed: checked }));
@@ -543,6 +518,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Switch
                         id="contact-status"
                         checked={form.status === "active"}
+                        disabled={!canEdit}
                         onCheckedChange={(checked) => {
                           setSaved(false);
                           setForm((current) => ({
@@ -564,33 +540,51 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <TagEditor
-                    tags={form.tags}
-                    options={tagOptions}
-                    onAdd={(tag) => {
-                      setSaved(false);
-                      setForm((current) =>
-                        current.tags.includes(tag)
-                          ? current
-                          : { ...current, tags: [...current.tags, tag] },
-                      );
-                    }}
-                    onRemove={(tag) => {
-                      setSaved(false);
-                      setForm((current) => ({
-                        ...current,
-                        tags: current.tags.filter((item) => item !== tag),
-                      }));
-                    }}
-                  />
+                  {canEdit ? (
+                    <TagEditor
+                      tags={form.tags}
+                      options={tagOptions}
+                      onAdd={(tag) => {
+                        setSaved(false);
+                        setForm((current) =>
+                          current.tags.includes(tag)
+                            ? current
+                            : { ...current, tags: [...current.tags, tag] },
+                        );
+                      }}
+                      onRemove={(tag) => {
+                        setSaved(false);
+                        setForm((current) => ({
+                          ...current,
+                          tags: current.tags.filter((item) => item !== tag),
+                        }));
+                      }}
+                    />
+                  ) : form.tags.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {form.tags.map((tag) => (
+                        <Badge key={tag} variant="neutral">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No tags.</p>
+                  )}
                 </CardContent>
               </Card>
 
-              <div className="flex justify-end">
-                <Button type="submit" disabled={saving || !hasChanges}>
-                  {saving ? "Saving…" : "Save changes"}
-                </Button>
-              </div>
+              {canEdit ? (
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={saving || !hasChanges}>
+                    {saving ? "Saving…" : "Save changes"}
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  You need the contacts:write permission to change this contact.
+                </p>
+              )}
             </form>
 
             {school ? (
@@ -690,6 +684,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
             </Dialog>
           </>
         ) : null}
+        <DocsResources area="contact" />
       </main>
     </AuthGate>
   );

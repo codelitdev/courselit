@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
-  integer,
   pgTable,
   text,
   timestamp,
@@ -39,7 +39,7 @@ export const checkoutOffers = pgTable(
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
     /** Replaces the add-on plan's price inside this offer; null keeps it. */
-    specialAmountMinor: integer("special_amount_minor"),
+    specialAmountMinor: bigint("special_amount_minor", { mode: "number" }),
     /** School content, in the school's language; null shows the default. */
     headline: text("headline"),
     description: text("description"),
@@ -97,11 +97,11 @@ export const checkoutItems = pgTable(
     membershipId: uuid("membership_id"),
     currency: text("currency").notNull(),
     /** The plan's price when checkout started. */
-    listAmountMinor: integer("list_amount_minor").notNull(),
+    listAmountMinor: bigint("list_amount_minor", { mode: "number" }).notNull(),
     /** What this line costs before a discount code. */
-    amountMinor: integer("amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     /** What a discount code took off this line. */
-    discountAmountMinor: integer("discount_amount_minor").notNull().default(0),
+    discountAmountMinor: bigint("discount_amount_minor", { mode: "number" }).notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => ({

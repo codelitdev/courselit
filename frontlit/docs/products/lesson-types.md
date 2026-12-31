@@ -32,6 +32,8 @@ A page lesson opens in a full-screen editor. The lesson title is the large headi
 
 The toolbar above the page formats text (paragraph style, bold, italic, code, links, lists and quotes). Its **Insert** button opens the list of blocks.
 
+A page can hold about 128 KB of text and formatting. Uploaded files don't count. If a very long lesson stops saving, split it into two lessons.
+
 ### Add blocks
 
 Type `/` on an empty line to open the insert menu, or select **Insert** in the toolbar. Keep typing to filter the list, use the arrow keys to move and press Enter to add a block.

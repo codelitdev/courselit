@@ -63,11 +63,14 @@
       "coupon_not_applicable": "This code can't be used with this plan.",
       "coupon_gateway_unsupported": "This code can't be used with this plan.",
       "coupon_trial_unsupported": "This code can't be used with a free trial.",
+      "coupon_below_minimum": "This code leaves less to pay than the smallest online payment allowed, so it can't be used here.",
       "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
       "generic": "Unable to apply this code."
     }
   },
   "freePlan": "Free plan",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# yearly payment} other {# yearly payments}}} other {{count, plural, one {# monthly payment} other {# monthly payments}}}} of {price}, {total} in total. Payments stop after the last one.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# yearly payment} other {# yearly payments}}} other {{count, plural, one {# monthly payment} other {# monthly payments}}}}, {total} in total with your discount. Payments stop after the last one.",
   "paymentSubmitted": "Payment submitted. We’ll update access after confirmation.",
   "paymentProcessing": "Your payment is processing. This page will update automatically.",
   "access": {
@@ -94,6 +97,9 @@
     "underReview": "This payment is under review. Please contact the school for help.",
     "thankYouTrial": "Your free trial has started!",
     "trialStarted": "Your free trial has started. Your access is ready.",
+    "notCompletedTitle": "Payment not completed",
+    "notCompleted": "We haven't received a payment for this order. If you've just paid, this page updates by itself in a moment. If not, you can continue to payment.",
+    "continuePayment": "Continue to payment",
     "checking": "Checking…",
     "checkAgain": "Check status again",
     "startLearning": "Start learning",
@@ -109,7 +115,8 @@
     "statusFailed": "Unable to check payment status.",
     "selectPlanFailed": "Unable to select this plan.",
     "paymentsRefused": "This school can't take payments right now. We've let the school know. Please try again later.",
-    "subscriptionPastDue": "Your last payment for this didn't go through, so it can't be bought again while that subscription is open. Contact the school to sort it out.",
+    "subscriptionPastDue": "Your last payment for this didn't go through, so it can't be bought again while that subscription is open. Check Purchases in your account, or contact the school to sort it out.",
+    "viewPurchases": "View purchases",
     "providerUnavailable": "This school isn't set up to take payments yet.",
     "startFailed": "Unable to start checkout.",
     "continueFailed": "Unable to continue."
@@ -120,5 +127,7 @@
     "unavailable": "Razorpay is unavailable."
   },
   "upgradeNotice": "You're already a member. Pick the plan to upgrade to: your current plan stays until the payment goes through.",
+  "upgradeEndsProducts": "Your current plan includes {items}, but {plan} doesn't. You'll lose that access when you switch, unless you also got it separately.",
+  "upgradeEndsAllProducts": "Your current plan includes every product, but {plan} doesn't. When you switch, you'll lose access to the ones it leaves out, unless you also got them separately.",
   "upgradeNoticeRecurring": "You're already a member. Pick the plan to upgrade to: your current plan stays until the payment goes through. Then your current subscription or installments stop, with no refund for time already paid."
 }

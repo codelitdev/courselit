@@ -173,7 +173,10 @@ export function AppSidebar({
     schools[0] ??
     null;
   const createNav = filterNav(CREATE_NAV, currentSchool);
-  const secondaryNav = filterNav(SECONDARY_NAV, currentSchool);
+  // Settings are a school's: without one the page only opens the setup wizard.
+  const secondaryNav = filterNav(SECONDARY_NAV, currentSchool).filter(
+    (item) => currentSchool || item.href !== "/settings",
+  );
 
   return (
     <Sidebar collapsible="icon">

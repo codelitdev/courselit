@@ -121,7 +121,7 @@ export default function CurriculumWidget({
               : "flex flex-col items-center gap-2 text-center"
           }
         >
-          <Header1 theme={resolvedTheme}>
+          <Header1 theme={resolvedTheme} as="h2">
             {settings.title?.trim() || t("curriculum")}
           </Header1>
           {settings.description ? (

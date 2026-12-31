@@ -55,6 +55,8 @@ Sales pages for your products and communities include extra blocks that read liv
 | Community | The community's details and its payment plans, with a join or buy button. |
 | Curriculum | The sections and lessons of a course. |
 
+**Community** also works on any other page. **Product** and **Curriculum** only have something to read on a product's sales page, so use the **Offers** block elsewhere to show your products.
+
 You edit sales pages from **Edit sales page** on the product or community. See [Products](/docs/products) and [Communities](/docs/communities).
 
 ## Header and footer

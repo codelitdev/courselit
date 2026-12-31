@@ -172,6 +172,9 @@ export function CheckoutLoginForm({
           </form>
         ) : (
           <form method="post" onSubmit={verifyOtp} className="flex flex-col gap-3">
+            <LearnerText2 className="text-muted-foreground">
+              {t("codePrompt", { email })}
+            </LearnerText2>
             <LearnerLabel htmlFor="checkout-code">{t("codeLabel")}</LearnerLabel>
             <LearnerInput
               id="checkout-code"

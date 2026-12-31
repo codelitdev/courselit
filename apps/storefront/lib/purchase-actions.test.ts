@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
+  cancellationNote,
+  cancelOverduePath,
+  gotForFree,
+  latestOfEachOrder,
   manageSubscriptionLink,
   partlyRefunded,
   purchaseGivesAccess,
@@ -44,6 +48,35 @@ describe("manageSubscriptionLink", () => {
     expect(
       manageSubscriptionLink({ ...purchase, resourceType: "community" }, labels)?.label,
     ).toBe("Gestionar membresía");
+  });
+});
+
+describe("a failed renewal", () => {
+  const overdue = {
+    ...purchase,
+    subscription: { status: "past_due" as const, accessUntil: null },
+  };
+
+  it("says so, opens nothing and can be cancelled from the purchase", () => {
+    expect(cancellationNote(overdue)).toEqual({ key: "pastDue" });
+    expect(purchaseGivesAccess(overdue)).toBe(false);
+    expect(manageSubscriptionLink(overdue)).toBeNull();
+    expect(cancelOverduePath(overdue)).toBe(
+      "/api/v1/learner/products/prd_1/subscription/cancel",
+    );
+  });
+
+  it("leaves the community, for installments too", () => {
+    const community = { ...overdue, resourceType: "community" as const, resourceId: "com_1" };
+    const path = "/api/v1/learner/communities/com_1/leave";
+    expect(cancelOverduePath(community)).toBe(path);
+    expect(cancelOverduePath({ ...community, planKind: "installment" })).toBe(path);
+  });
+
+  it("offers no cancellation learners don't have, or no longer need", () => {
+    expect(cancelOverduePath({ ...overdue, planKind: "installment" })).toBeNull();
+    expect(cancelOverduePath({ ...overdue, status: "refunded" })).toBeNull();
+    expect(cancelOverduePath(purchase)).toBeNull();
   });
 });
 
@@ -97,5 +130,69 @@ describe("free trials", () => {
   it("never calls a payment an ended trial", () => {
     expect(trialEnded(purchase, now)).toBe(false);
     expect(purchaseGivesAccess(purchase, now)).toBe(true);
+  });
+});
+
+describe("gotForFree", () => {
+  const free = { planKind: "free" as const, status: "paid" as const, amountMinor: 0 };
+
+  it("is a free plan that cost nothing", () => {
+    expect(gotForFree(free)).toBe(true);
+  });
+
+  it("is not a paid plan, a free plan with a paid add-on or a failed order", () => {
+    expect(gotForFree({ ...free, planKind: "one_time" })).toBe(false);
+    expect(gotForFree({ ...free, amountMinor: 500 })).toBe(false);
+    expect(gotForFree({ ...free, status: "failed" })).toBe(false);
+  });
+});
+
+describe("cancelled subscriptions", () => {
+  const until = "2027-01-01T00:00:00.000Z";
+  const now = new Date("2026-12-27T00:00:00.000Z");
+  const cancelling = {
+    ...purchase,
+    subscription: { status: "cancelling" as const, accessUntil: until },
+  };
+  const ended = { ...purchase, subscription: { status: "ended" as const, accessUntil: null } };
+
+  it("says until when a cancelled subscription or trial gives access", () => {
+    expect(cancellationNote(cancelling, now)).toEqual({ key: "cancelledUntil", date: until });
+    expect(
+      cancellationNote({ ...cancelling, status: "trialing", trialEndsAt: until }, now),
+    ).toEqual({ key: "cancelledUntil", date: until });
+    expect(
+      cancellationNote(
+        { ...purchase, subscription: { status: "cancelling", accessUntil: null } },
+        now,
+      ),
+    ).toEqual({ key: "cancelledPeriodEnd" });
+    expect(purchaseGivesAccess(cancelling, now)).toBe(true);
+  });
+
+  it("offers nothing to manage once cancelled, and nothing to open once ended", () => {
+    expect(manageSubscriptionLink(cancelling)).toBeNull();
+    expect(manageSubscriptionLink(ended)).toBeNull();
+    expect(purchaseGivesAccess(ended, now)).toBe(false);
+    expect(cancellationNote(ended, now)).toEqual({ key: "subscriptionEnded" });
+  });
+
+  it("adds no note to a running subscription, a refund or an ended trial", () => {
+    expect(
+      cancellationNote({ ...purchase, subscription: { status: "active", accessUntil: null } }, now),
+    ).toBeNull();
+    expect(cancellationNote({ ...ended, status: "refunded" }, now)).toBeNull();
+    expect(
+      cancellationNote({ ...ended, status: "trialing", trialEndedAt: "2026-12-20T00:00:00.000Z" }, now),
+    ).toBeNull();
+  });
+
+  it("finds the latest payment of each order", () => {
+    const rows = [
+      { id: "inv_3", orderId: "chk_1" },
+      { id: "inv_2", orderId: "chk_2" },
+      { id: "inv_1", orderId: "chk_1" },
+    ];
+    expect([...latestOfEachOrder(rows)]).toEqual(["inv_3", "inv_2"]);
   });
 });

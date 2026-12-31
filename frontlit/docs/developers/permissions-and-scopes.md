@@ -33,7 +33,7 @@ A call without the permission it needs fails with `403` and the code `forbidden`
 | `analytics:read` | Read the school overview and product analytics |
 | `school:read` | Read school settings, domains and custom code |
 | `school:write` | Change school settings and domains |
-| `commerce:manage` | Read and change the school's payment provider settings |
+| `commerce:manage` | Read and change the school's payment provider settings, signed in or through OAuth. An API key can't do this even with the permission. |
 
 The permission list also contains `members:read`, `members:invite`, `members:manage`, `products:publish`, `commerce:read`, `commerce:refund`, `mails:read`, `mails:write`, `mails:send`, `billing:read`, `integrations:read` and `integrations:manage`. No API operation checks these yet, except that team management is limited to signed-in people. Granting one of them to an API key does not unlock any additional endpoints.
 

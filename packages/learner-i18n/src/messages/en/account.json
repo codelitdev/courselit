@@ -138,6 +138,11 @@
     "trialEnds": "Free trial, ends {date}",
     "trialEnded": "Free trial, ended {date}",
     "trialEndedBadge": "Trial ended",
+    "cancelledUntil": "Cancelled, access until {date}",
+    "cancelledPeriodEnd": "Cancelled, access until the end of the billing period",
+    "subscriptionEnded": "Subscription ended",
+    "pastDue": "Your last payment failed, so you don't have access right now. The payment will be tried again.",
+    "cancelPastDueBody": "{item} ends now and you won't be charged again. You can buy it again whenever you like.",
     "itemsLabel": "Items in this order",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (add-on): {amount}"

@@ -32,6 +32,10 @@
       "types": "./src/page-blocks.ts",
       "import": "./src/page-blocks.ts"
     },
+    "./google-sign-in": {
+      "types": "./src/google-sign-in.ts",
+      "import": "./src/google-sign-in.ts"
+    },
     "./safe-redirect": {
       "types": "./src/safe-redirect.ts",
       "import": "./src/safe-redirect.ts"
@@ -48,6 +52,14 @@
       "types": "./src/school-name.ts",
       "import": "./src/school-name.ts"
     },
+    "./email-readiness": {
+      "types": "./src/email-readiness.ts",
+      "import": "./src/email-readiness.ts"
+    },
+    "./slugs": {
+      "types": "./src/slugs.ts",
+      "import": "./src/slugs.ts"
+    },
     "./school-subdomain": {
       "types": "./src/school-subdomain.ts",
       "import": "./src/school-subdomain.ts"
@@ -59,6 +71,10 @@
     "./time-zones": {
       "types": "./src/time-zones.ts",
       "import": "./src/time-zones.ts"
+    },
+    "./payment-maximums": {
+      "types": "./src/payment-maximums.ts",
+      "import": "./src/payment-maximums.ts"
     },
     "./payment-minimums": {
       "types": "./src/payment-minimums.ts",
@@ -130,8 +146,8 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json --noEmit",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build": "bun check -p tsconfig.json",
+    "typecheck": "bun check -p tsconfig.json"
   },
   "dependencies": {
     "@courselit/learner-i18n": "workspace:*",

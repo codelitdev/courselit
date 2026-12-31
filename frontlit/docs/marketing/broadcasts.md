@@ -13,7 +13,7 @@ Open **Marketing** then **Broadcasts** in the sidebar to see all your broadcasts
 - Add your [mailing address](/docs/marketing/marketing-settings). You can't send until you have.
 - If a banner says your school's mailing service isn't set up, purchase receipts and notifications still go out from a default sender, but broadcasts and sequences can't be sent until the mailing service is ready.
 - You need the `contacts:write` permission to create and send broadcasts.
-- On CourseLit Cloud, marketing email doesn't send during the free trial, so a broadcast sent during the trial isn't delivered. Marketing email starts once your school is on a paid plan, and each plan has a monthly limit. See [Plans and limits](/docs/getting-started/plans-and-limits).
+- On CourseLit Cloud, marketing email doesn't send during the free trial, so a broadcast sent during the trial waits instead of being delivered. Marketing email starts once your school is on a paid plan, and each plan has a monthly limit. See [Plans and limits](/docs/getting-started/plans-and-limits).
 
 ## Create a broadcast
 
@@ -60,6 +60,12 @@ Only subscribed contacts who match the audience receive the broadcast. See [Subs
 
 To send yourself a preview, click **Send test**, enter up to 5 addresses separated by commas, or leave the box empty to send it to yourself. The test looks like the real email with `[Test]` added to the subject. A school can send 50 test emails a day, counting each address.
 
+<Callout type="note" title="Made-up addresses are skipped">
+
+Broadcasts and sequences don't send to domains reserved for testing, such as `example.com`, `example.net`, `example.org` and addresses ending in `.test` or `.invalid`. A broadcast to only such contacts still ends as **Sent**, with 0 emails sent on its **Performance** card. To try a broadcast, use a contact with a real inbox.
+
+</Callout>
+
 ## Send now or schedule
 
 When the email is ready, two buttons appear at the top right.
@@ -69,9 +75,14 @@ When the email is ready, two buttons appear at the top right.
 
 These buttons are disabled, with the reason shown, when:
 
-- The subject is empty, the body is empty, or it still has the placeholder text "Start writing here".
+- The subject is empty, the body is empty, or it still has the starter text "Start writing here" or "Add your message, links, and call to action."
+- The body still has a template's sample text, such as "Why this template works", or a block still has the text it was added with.
+- An image hasn't been chosen.
+- A button or link has no address.
 - No contacts match the audience, or the recipient count couldn't be loaded.
 - The recipient count is still updating.
+
+If the broadcast has more recipients than the marketing email your school has left this month, the confirmation says so to the school's owner. You can still send it: the emails over the limit wait and go out when the limit resets. While a broadcast is waiting, its page tells the owner why.
 
 If your mailing address is missing, a dialog sends you to **Open mail settings** to add it.
 

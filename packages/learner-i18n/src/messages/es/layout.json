@@ -79,7 +79,10 @@
     "freePlan": "Gratis",
     "gettingStarted": "Primeros pasos",
     "firstLesson": "Primera lección",
-    "firstSection": "Primera sección"
+    "firstSection": "Primera sección",
+    "communityName": "Comunidad de {school}",
+    "communityDescription": "Un lugar para que los miembros de {school} compartan su trabajo, hagan preguntas y aprendan juntos.",
+    "communityWelcome": "¡Te damos la bienvenida! Empieza por saludar y contar en qué te gustaría trabajar."
   },
   "previewMode": "Modo de vista previa",
   "cookieConsent": {

@@ -331,6 +331,11 @@ export async function createSchoolCustomHost(
           updatedAt: now,
         })
         .returning();
+      // A new domain takes over from the default subdomain once it is verified.
+      await tx
+        .update(schema.schools)
+        .set({ redirectDefaultDomain: true, updatedAt: now })
+        .where(eq(schema.schools.id, input.schoolId));
     } else if (!host.verificationToken) {
       [host] = await tx
         .update(schema.schoolHosts)
@@ -700,6 +705,16 @@ export async function deleteSchoolCustomHost(
   const now = clock.now();
   await db.transaction(async (tx) => {
     await tx.delete(schema.schoolHosts).where(eq(schema.schoolHosts.id, row.id));
+    // Without a custom domain there is nowhere to redirect to.
+    await tx
+      .update(schema.schools)
+      .set({ redirectDefaultDomain: false, updatedAt: now })
+      .where(
+        and(
+          eq(schema.schools.id, input.schoolId),
+          eq(schema.schools.redirectDefaultDomain, true),
+        ),
+      );
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId: input.schoolId,

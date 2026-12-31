@@ -13,7 +13,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
-import { CourseLitInlineLoading, CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/codelit/button";
@@ -41,12 +41,17 @@ import {
 } from "@/components/ui/codelit/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/communities/community-shared";
+import { DocsResources } from "@/components/docs-resources";
 import {
   customersQuery,
   type TrialRowFields,
   trialBadgeText,
   trialConvertedText,
 } from "@/lib/trial-visibility";
+import {
+  type CustomerActionError,
+  customerActionError,
+} from "@/lib/product-customer-errors";
 import type { ProductKind, School } from "./product-types";
 
 type CustomerSubscription = {
@@ -204,20 +209,14 @@ export function ProductCustomers({ productId }: { productId: string }) {
         },
       );
       const body = (await response.json().catch(() => null)) as
-        | (CustomerSubscription & { message?: string })
-        | {
+        | (CustomerSubscription & CustomerActionError)
+        | ({
             membershipStatus: "expired";
             subscription: CustomerSubscription | null;
-            message?: string;
-          }
+          } & CustomerActionError)
         | null;
       if (!response.ok || !body) {
-        throw new Error(
-          body?.message ??
-            (kind === "cancel"
-              ? "Unable to cancel the subscription."
-              : "Unable to remove access."),
-        );
+        throw new Error(customerActionError(kind, body));
       }
       setCustomers((current) =>
         current.map((item) => {
@@ -234,7 +233,9 @@ export function ProductCustomers({ productId }: { productId: string }) {
       );
       toast.success(
         kind === "cancel"
-          ? "Subscription will end at the close of the current billing period."
+          ? customer.subscription?.status === "past_due"
+            ? "Subscription cancelled."
+            : "Subscription will end at the close of the current billing period."
           : "Access removed.",
       );
       setPendingAction(null);
@@ -401,7 +402,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
 
         {loading ? (
-          <CourseLitLoading label="Loading customers…" className="rounded-xl border bg-card p-12" />
+          <CourseLitInlineLoading label="Loading customers…" className="rounded-xl border bg-card p-12" />
         ) : customers.length === 0 ? (
           <div className="rounded-xl border border-dashed bg-card p-12 text-center">
             <Users className="mx-auto size-6 text-muted-foreground" />
@@ -570,6 +571,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
           </div>
         ) : null}
 
+        <DocsResources area="product-customers" />
         <Dialog
           open={pendingAction !== null}
           onOpenChange={(open) => {
@@ -584,7 +586,9 @@ export function ProductCustomers({ productId }: { productId: string }) {
               <DialogDescription>
                 {pendingAction
                   ? pendingAction.kind === "cancel"
-                    ? `${pendingAction.customer.name || pendingAction.customer.email} won’t be charged again and keeps access until the end of the current billing period.`
+                    ? pendingAction.customer.subscription?.status === "past_due"
+                      ? `${pendingAction.customer.name || pendingAction.customer.email} won’t be charged again. The last payment failed, so the subscription ends now.`
+                      : `${pendingAction.customer.name || pendingAction.customer.email} won’t be charged again and keeps access until the end of the current billing period.`
                     : pendingAction.customer.subscription &&
                         (pendingAction.customer.subscription.status === "active" ||
                           pendingAction.customer.subscription.status === "cancelling" ||

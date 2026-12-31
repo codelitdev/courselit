@@ -222,6 +222,17 @@ export function canGoLive(steps: readonly ChecklistStep[]): boolean {
   return steps.filter((step) => step.required).every((step) => step.done);
 }
 
+/**
+ * A live product that lost its last way to join: no active plan of its own, and
+ * no community plan includes it any more (#1370).
+ */
+export function liveWithoutWayToJoin(
+  phase: ProductPhase,
+  steps: readonly ChecklistStep[],
+): boolean {
+  return phase === "live" && steps.some((step) => step.key === "plans" && !step.done);
+}
+
 export function optionalProgress(steps: readonly ChecklistStep[]) {
   const optional = steps.filter((step) => !step.required);
   return { done: optional.filter((step) => step.done).length, total: optional.length };

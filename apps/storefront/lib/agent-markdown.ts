@@ -10,6 +10,7 @@ import {
   getPublicArticleBySlug,
   getPublicCommunity,
   getPublicCommunityPlans,
+  getPublicProduct,
   getPublicProductDetail,
   getPublicProductPlans,
   getSettings,
@@ -177,6 +178,26 @@ async function salesMarkdown(
   );
 }
 
+/** The sales page a path may name: `/p/<slug>`, or `/<slug>` unless the site
+ * uses that address itself. */
+export function salesSlugForPath(path: string): string | null {
+  const segments = path.split("/").filter(Boolean).map(decodeURIComponent);
+  if (segments.length === 2 && segments[0] === "p") return segments[1]!;
+  if (segments.length !== 1) return null;
+  return ["blog", "products"].includes(segments[0]!) ? null : segments[0]!;
+}
+
+/** Whether a path is an unlisted product's sales page, which search engines
+ * must not list. */
+export async function isUnlistedProductPath(
+  schoolId: string,
+  path: string,
+): Promise<boolean> {
+  const slug = salesSlugForPath(path);
+  if (!slug) return false;
+  return (await getPublicProduct(schoolId, slug))?.privacy === "unlisted";
+}
+
 /** The Markdown for a public path, or null when nothing is published there. */
 export async function renderMarkdown(
   schoolId: string,
@@ -188,14 +209,12 @@ export async function renderMarkdown(
   if (segments.length === 0) return homeMarkdown(schoolId, settings);
   if (first === "blog" && rest.length <= 1) return blogMarkdown(schoolId, rest[0]);
   if (first === "products" && rest.length === 0) return productsMarkdown(schoolId);
-  if (first === "p" && rest.length === 1)
-    return salesMarkdown(schoolId, rest[0]!, settings);
-
-  const slug = segments.join("/");
-  if (segments.length === 1) {
-    const sales = await salesMarkdown(schoolId, slug, settings);
-    if (sales) return sales;
+  const salesSlug = salesSlugForPath(path);
+  if (salesSlug) {
+    const sales = await salesMarkdown(schoolId, salesSlug, settings);
+    if (sales || segments.length === 2) return sales;
   }
+  const slug = segments.join("/");
   const page = await getPageBySlug(schoolId, slug);
   if (!page) return null;
   return markdownDocument(

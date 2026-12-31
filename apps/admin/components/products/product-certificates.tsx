@@ -25,6 +25,7 @@ import {
   listCourseLitMedia,
 } from "@/lib/course-media-uploader";
 import { MediaField } from "./media-upload-button";
+import { privateImageErrorMessage } from "@/lib/private-image";
 import type { Product, School } from "./product-types";
 
 type CertificateTemplate = {
@@ -87,7 +88,7 @@ export function ProductCertificates({
         if (!response.ok) throw new Error("Unable to load the certificate template.");
         return (await response.json()) as CertificateTemplate | null;
       }),
-      listCourseLitMedia(school.id),
+      listCourseLitMedia(school.id, "", "library", "public"),
     ])
       .then(([loadedTemplate, media]) => {
         if (!active) return;
@@ -178,13 +179,16 @@ export function ProductCertificates({
       );
       const body = (await response.json().catch(() => null)) as
         | CertificateTemplate
-        | { message?: string }
+        | { message?: string; details?: { reason?: string } }
         | null;
       if (!response.ok || !body || typeof body !== "object") {
         throw new Error(
-          body && "message" in body && typeof body.message === "string" && body.message
+          (body && "details" in body
+            ? privateImageErrorMessage(body.details?.reason)
+            : null) ??
+          (body && "message" in body && typeof body.message === "string" && body.message
             ? body.message
-            : "Unable to save the certificate template.",
+            : "Unable to save the certificate template."),
         );
       }
       setTemplate(body as CertificateTemplate);

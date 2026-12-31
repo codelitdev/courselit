@@ -80,7 +80,7 @@ export function CommunityDirectorySettingsCard({
   }, [path, request]);
 
   const dirty = settings ? profileFieldsDirty(settings.profileFields, drafts) : false;
-  useUnsavedChangesWarning(dirty);
+  useUnsavedChangesWarning(dirty, saveFields);
   const validation = validateProfileFields(drafts);
 
   async function save(
@@ -120,7 +120,7 @@ export function CommunityDirectorySettingsCard({
   async function saveFields() {
     if (!validation.valid) {
       setShowErrors(true);
-      return;
+      return false;
     }
     const updated = await save(
       "fields",
@@ -131,6 +131,7 @@ export function CommunityDirectorySettingsCard({
       setDrafts(profileFieldDrafts(updated.profileFields));
       setShowErrors(false);
     }
+    return updated !== null;
   }
 
   function discardFields() {

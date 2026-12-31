@@ -3,10 +3,10 @@
 # reverse) is several times slower. Production dependencies, which may carry
 # native binaries, are installed for the target platform (prod-deps), and the
 # runner is the target platform.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4-alpine AS base
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS base
 WORKDIR /app
 
-FROM oven/bun:1.4.4-alpine AS target-base
+FROM oven/bun:1.5.0-alpine AS target-base
 WORKDIR /app
 
 FROM base AS deps
@@ -58,6 +58,8 @@ COPY --from=prod-deps /app/packages/learner-i18n/node_modules ./packages/learner
 COPY --from=builder --chown=courselit:courselit /app/apps/api/src ./apps/api/src
 COPY --from=builder --chown=courselit:courselit /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=builder --chown=courselit:courselit /app/apps/api/scripts/migrate.mjs ./apps/api/scripts/migrate.mjs
+# Run by hand to delete lapsed schools (`bun run schools:cleanup`).
+COPY --from=builder --chown=courselit:courselit /app/apps/api/scripts/cleanup-schools.ts ./apps/api/scripts/cleanup-schools.ts
 # The commands `npx courselit` runs in this image (apps/api/src/internal-cli.ts).
 COPY --from=builder --chmod=755 /app/apps/api/bin/courselit-internal /usr/local/bin/courselit-internal
 COPY --from=builder --chown=courselit:courselit /app/packages/api-contract/src ./packages/api-contract/src

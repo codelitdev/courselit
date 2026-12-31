@@ -78,7 +78,7 @@ This is a summary, not a full list. The assistant sees every tool with its descr
 | Learner access | `grant_learner_membership` |
 | Contacts and segments | `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `update_contact_marketing`, `list_contact_consent`, `list_contact_segments`, `create_contact_segment`, `list_contact_tags` |
 | Email | `list_mail_sequences`, `create_mail_sequence`, `create_mail_sequence_email`, `list_mail_templates`, `start_mail_sequence` |
-| Communities | `list_communities`, `create_community`, `list_community_members`, `list_community_posts`, `create_community_plan`, `list_spaces`, `create_space`, `create_space_post` |
+| Communities | `get_school_community`, `update_community`, `list_community_members`, `list_community_posts`, `create_community_plan`, `list_spaces`, `create_space`, `create_space_post` |
 | School website | `list_school_website_pages`, `update_school_website_page`, `publish_school_website_page`, `list_school_website_blogs`, `update_school_website_branding` |
 | Media | `list_media`, `get_media`, `update_media`, `list_media_references`, `search_unsplash`, `delete_media` |
 | Certificates | `list_certificate_templates`, `create_certificate_template`, `upsert_product_certificate_template` |
@@ -97,7 +97,7 @@ One tool is not a single REST operation. `apply_course_outline` adds sections an
     {
       "title": "Getting started",
       "lessons": [
-        { "title": "Welcome", "markdown": "# Welcome\n\nIn this course you will paint **three** landscapes." },
+        { "title": "Welcome", "markdown": "## What you will paint\n\nIn this course you will paint **three** landscapes." },
         { "title": "Your materials", "markdown": "You need paper, paint and two brushes.", "status": "published" }
       ]
     }
@@ -105,7 +105,7 @@ One tool is not a single REST operation. `apply_course_outline` adds sections an
 }
 ```
 
-- Lesson bodies are Markdown, with headings, emphasis, lists, links, code blocks and tables, plus block tags such as `<Video>`, `<Callout>` and one `<Quiz>`. `get_lesson_content_format` lists every tag with its props. Raw HTML is not allowed: the call fails with `validation_failed`, `details.reason` set to `lesson_content_invalid` and `details.code` set to `unsupported_syntax`, and nothing is created.
+- Lesson bodies are Markdown, with headings of levels 2 to 4 (`##` to `####`; level 1 is refused, because the lesson already has a title), emphasis, lists, links, code blocks and tables, plus block tags such as `<Video>`, `<Callout>` and one `<Quiz>`. `get_lesson_content_format` lists every tag with its props. Raw HTML is not allowed: the call fails with `validation_failed`, `details.reason` set to `lesson_content_invalid` and `details.code` set to `unsupported_syntax`, and nothing is created.
 - New lessons are drafts unless you set `status` to `published`. The product's own status does not change.
 - A section or lesson whose title already exists in the same place, compared without regard to case, is kept as it is and not duplicated. The call is safe to retry or to extend later.
 - It takes up to 50 sections and up to 100 lessons per section.

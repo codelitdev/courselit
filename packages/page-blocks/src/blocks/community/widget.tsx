@@ -96,6 +96,8 @@ export default function CommunityWidget({
   }, [community?.id, communityPath, editing]);
 
   if (!community) {
+    // A school without a live community has nothing to show visitors.
+    if (!editing) return null;
     return (
       <Section
         theme={resolvedTheme}

@@ -45,7 +45,7 @@ When the trial ends, your plan continues with its full limits. To stop it, cance
 
 ## When a trial or plan ends
 
-If a trial ends without a plan, or a subscription ends, your school becomes read-only for 15 days. You can still sign in and choose a plan in that time. After 15 days, the school and all its data are deleted, including its files and contacts.
+If a trial ends without a plan, or a subscription ends, your school becomes read-only for 15 days. You can still sign in and choose a plan in that time. After 15 days, the school and all its data, including its files and contacts, can be permanently deleted at any time.
 
 <Callout type="warning" title="Deletion can't be undone">
 

@@ -62,7 +62,9 @@
     "item": "Item: {item} ({plan})",
     "itemWithAmount": "Item: {item} ({plan}), {amount}",
     "included": "Included with your plan: {items}",
+    "noLongerIncluded": "No longer included with your plan: {items}",
     "amount": "Amount: {amount}",
+    "installment": "Payment {number} of {count}",
     "date": "Date: {date}",
     "orderNumber": "Order number: {order}",
     "free": "Free",
@@ -92,6 +94,19 @@
     "firstCharge": "Unless you cancel, your first payment of {amount} will be taken on {date}.",
     "cancel": "Don't want to continue? Cancel before {date} from your account, and you won't be charged.",
     "noCard": "To keep your access after {date}, add a payment method before your trial ends. If you don't, your access ends then and you won't be charged."
+  },
+  "refunded": {
+    "subject": "Your payment for {item} was refunded",
+    "body": "Your payment of {amount} for {item} has been refunded in full.",
+    "accessEnded": "You no longer have access to {items}."
+  },
+  "subscriptionCancelled": {
+    "subject": "Your {item} subscription is cancelled",
+    "body": "Your subscription to {item} has been cancelled and you won't be charged again.",
+    "trialSubject": "Your free trial of {item} is cancelled",
+    "trialBody": "Your free trial of {item} has been cancelled and you won't be charged.",
+    "accessUntil": "You keep access to {item} until {date}.",
+    "accessUntilPeriodEnd": "You keep access to {item} until the end of your current billing period."
   },
   "communityLeft": {
     "subjectCancelled": "Your {community} subscription is cancelled",

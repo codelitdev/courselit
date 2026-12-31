@@ -9,6 +9,7 @@ import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime
 import { seedWorld, type SeededWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const RETURN_URL = "http://localhost:3000/checkout/complete";
 
@@ -79,6 +80,7 @@ async function paidProduct(setup: Setup, title: string, amountMinor: number) {
     headers: setup.adminHeaders,
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
+  await ensureLiveLesson(setup.runtime, productId);
   const published = await dispatch(setup.runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

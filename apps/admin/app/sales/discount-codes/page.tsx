@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { CouponManager } from "@/components/coupons/coupon-manager";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
+import { RestrictedPage } from "@/components/permission-message";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
 type School = {
@@ -36,6 +38,10 @@ export default function DiscountCodesPage() {
       .catch(() => setError("Unable to load school context."));
   }, []);
 
+  if (school && !hasSchoolPermission(school, "commerce:read")) {
+    return <RestrictedPage title="Discount codes" permission="commerce:read" />;
+  }
+
   return (
     <AuthGate>
       <main className="page-shell">
@@ -57,6 +63,7 @@ export default function DiscountCodesPage() {
         ) : (
           <CourseLitLoading label="Loading…" className="py-12" />
         )}
+        <DocsResources area="discount-codes" />
       </main>
     </AuthGate>
   );

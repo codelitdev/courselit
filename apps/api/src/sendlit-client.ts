@@ -28,6 +28,7 @@ import {
   type ProvisionedTeamUsage,
   type ProvisionTeamInput,
   type ProvisionTeamResponse,
+  type PublishSequenceChangesInput,
   type RemoveTagResult,
   type RenameTagInput,
   type RenameTagResult,
@@ -172,6 +173,8 @@ const REQUEST_TIMEOUT_MS = 15_000;
 type SendLitAuth = { teamApiKey?: string; provisioningApiKey?: string };
 type SendLitClientOptions = { config?: SendLitConfig; fetcher?: FetchLike };
 
+const MALFORMED_ID = /expected a SendLit ID$/;
+
 /**
  * The one place the SDK's `SendLitError` becomes a `SendLitApiError`.
  * `detail` is the response's own `error` text (or its `message`), and `code`
@@ -185,6 +188,10 @@ function toSendLitApiError(error: unknown): unknown {
       return new SendLitApiError("SendLit request timed out");
     if (error.code === "connection_error")
       return new SendLitApiError("SendLit is unreachable");
+    // The SDK refuses, without a request, an ID with characters SendLit never
+    // uses. Nothing can have that ID.
+    if (error.code === "invalid_argument" && MALFORMED_ID.test(error.message))
+      return new SendLitApiError(error.message, 404, false, "Not found", error.code);
     return new SendLitApiError(error.message, undefined, false, undefined, error.code);
   }
   const body =
@@ -691,6 +698,18 @@ export async function updateSendLitSequenceEmail(
   return emailFromSequence(sequence, emailId);
 }
 
+/** While a sequence is active, `updateSendLitSequenceEmail` only saves subject
+ * and content as a draft; this makes the drafts what contacts get. Without
+ * `emailIds`, every draft of the sequence is published. */
+export async function publishSendLitSequenceChanges(
+  teamApiKey: string,
+  sequenceId: string,
+  input: PublishSequenceChangesInput = {},
+  options: SendLitClientOptions = {},
+): Promise<SendLitSequence> {
+  return team(teamApiKey, options, (s) => s.sequences.publishChanges(sequenceId, input));
+}
+
 export async function deleteSendLitSequenceEmail(
   teamApiKey: string,
   sequenceId: string,
@@ -813,4 +832,78 @@ export async function confirmSendLitSignup(
   options: SendLitClientOptions = {},
 ): Promise<{ status: "confirmed" }> {
   return team(teamApiKey, options, (s) => s.forms.confirm(formId, token, clicker));
+}
+
+// ---------------------------------------------------------------------------
+// Deleting a deleted school's team (school-cleanup.ts)
+// ---------------------------------------------------------------------------
+
+export type SendLitTeamPurge = { status: "in_progress" | "completed" };
+
+/**
+ * Calls `/provisioning/teams/:id/purge`. The `sendlit` package has no method
+ * for it up to 0.11; use `provisioning.purgeTeam` and `getTeamPurge` once a
+ * release does.
+ */
+async function teamPurge(
+  teamId: string,
+  init: { method: "GET" } | { method: "POST"; body: string },
+  options: SendLitClientOptions,
+): Promise<SendLitTeamPurge> {
+  const { server, provisioningApiKey } = options.config ?? sendLitConfig();
+  if (!server || !provisioningApiKey) {
+    throw new SendLitApiError("SendLit is not configured", undefined, false);
+  }
+  let response: Response;
+  let body: unknown;
+  try {
+    response = await (options.fetcher ?? fetch)(
+      `${server}/provisioning/teams/${encodeURIComponent(teamId)}/purge`,
+      {
+        ...init,
+        headers: {
+          accept: "application/json",
+          authorization: `Bearer ${provisioningApiKey}`,
+          ...(init.method === "POST" ? { "content-type": "application/json" } : {}),
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      },
+    );
+    const text = await response.text();
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text;
+    }
+  } catch {
+    throw new SendLitApiError("SendLit is unreachable");
+  }
+  if (!response.ok) {
+    throw toSendLitApiError(SendLitError.fromResponse(response.status, body, response.headers));
+  }
+  const status = (body as { status?: unknown } | null)?.status;
+  if (status !== "in_progress" && status !== "completed") {
+    throw new SendLitApiError("SendLit's answer about deleting a team made no sense", undefined, false);
+  }
+  return { status };
+}
+
+/**
+ * Deletes a team and all of its data for good, in the background; ask again to
+ * see whether it is done. `externalId` must be the one it was provisioned with.
+ */
+export function purgeSendLitTeam(
+  teamId: string,
+  externalId: string,
+  options: SendLitClientOptions = {},
+): Promise<SendLitTeamPurge> {
+  return teamPurge(teamId, { method: "POST", body: JSON.stringify({ externalId }) }, options);
+}
+
+/** The deletion asked for a team; 404 `team_purge_not_found` when none was. */
+export function getSendLitTeamPurge(
+  teamId: string,
+  options: SendLitClientOptions = {},
+): Promise<SendLitTeamPurge> {
+  return teamPurge(teamId, { method: "GET" }, options);
 }

@@ -62,7 +62,9 @@
     "item": "Article : {item} ({plan})",
     "itemWithAmount": "Article : {item} ({plan}), {amount}",
     "included": "Inclus dans votre formule : {items}",
+    "noLongerIncluded": "N’est plus inclus dans votre formule : {items}",
     "amount": "Montant : {amount}",
+    "installment": "Paiement {number} sur {count}",
     "date": "Date : {date}",
     "orderNumber": "Numéro de commande : {order}",
     "free": "Gratuit",
@@ -92,6 +94,19 @@
     "firstCharge": "Sauf si vous annulez, votre premier paiement de {amount} sera prélevé le {date}.",
     "cancel": "Vous ne souhaitez pas continuer ? Annulez avant le {date} depuis votre compte, sans aucun prélèvement.",
     "noCard": "Pour garder votre accès après le {date}, ajoutez un moyen de paiement avant la fin de votre essai. Sinon, votre accès prendra fin à cette date, sans aucun prélèvement."
+  },
+  "refunded": {
+    "subject": "Votre paiement pour {item} a été remboursé",
+    "body": "Votre paiement de {amount} pour {item} a été intégralement remboursé.",
+    "accessEnded": "Vous n’avez plus accès à {items}."
+  },
+  "subscriptionCancelled": {
+    "subject": "Votre abonnement à {item} est annulé",
+    "body": "Votre abonnement à {item} a été annulé et plus aucun montant ne sera prélevé.",
+    "trialSubject": "Votre essai gratuit de {item} est annulé",
+    "trialBody": "Votre essai gratuit de {item} a été annulé et aucun montant ne sera prélevé.",
+    "accessUntil": "Vous gardez l’accès à {item} jusqu’au {date}.",
+    "accessUntilPeriodEnd": "Vous gardez l’accès à {item} jusqu’à la fin de votre période de facturation en cours."
   },
   "communityLeft": {
     "subjectCancelled": "Votre abonnement à {community} est annulé",

@@ -3,8 +3,10 @@
 import { MediaUploadDialog, type SelectedMedia } from "@frontlit/media-uploader";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
+import { RestrictedPage } from "@/components/permission-message";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Dialog,
@@ -31,9 +33,16 @@ import {
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
 import { usePlanFeatures } from "@/lib/plan-features";
+import { NETWORK_ERROR_MESSAGE, responseMessage } from "@/lib/response-message";
+import { hasSchoolPermission } from "@/lib/school-permissions";
 import { AuthGate } from "../../components/auth-gate";
 
-type School = { id: string; name: string; selected?: boolean };
+type School = {
+  id: string;
+  name: string;
+  permissions?: readonly string[];
+  selected?: boolean;
+};
 
 export default function MediaPage() {
   const [school, setSchool] = useState<School | null>(null);
@@ -47,6 +56,8 @@ export default function MediaPage() {
   const [altTextDraft, setAltTextDraft] = useState("");
   const [deleteItem, setDeleteItem] = useState<CourseLitMedia | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Why the open dialog's change failed. */
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const { maxUploadBytes } = usePlanFeatures(school?.id);
   // Files uploaded here have no place of use yet, so they stay private: a
   // private file can't leak, and the pickers for public places skip it.
@@ -72,7 +83,7 @@ export default function MediaPage() {
         const selected =
           body.items?.find((item) => item.selected) ?? body.items?.[0] ?? null;
         setSchool(selected);
-        if (selected) {
+        if (selected && hasSchoolPermission(selected, "media:read")) {
           try {
             setItems(await listCourseLitMedia(selected.id, "", "library"));
           } catch (caught) {
@@ -105,12 +116,14 @@ export default function MediaPage() {
   function openAltText(item: CourseLitMedia) {
     setAltTextItem(item);
     setAltTextDraft(item.altText);
+    setDialogError(null);
   }
 
   async function saveAltText() {
     const item = altTextItem;
     if (!item || !school) return;
     setBusy(true);
+    setDialogError(null);
     try {
       const response = await fetch(`/api/v1/media/${item.id}`, {
         method: "PATCH",
@@ -122,7 +135,7 @@ export default function MediaPage() {
         body: JSON.stringify({ altText: altTextDraft }),
       });
       if (!response.ok) {
-        setError("Unable to update media metadata.");
+        setDialogError(await responseMessage(response, "Unable to save the alt text."));
         return;
       }
       const updated = (await response.json()) as CourseLitMedia;
@@ -133,8 +146,9 @@ export default function MediaPage() {
             : entry,
         ),
       );
-      setError(null);
       setAltTextItem(null);
+    } catch {
+      setDialogError(NETWORK_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -144,6 +158,7 @@ export default function MediaPage() {
     const item = deleteItem;
     if (!item || !school || item.usageCount > 0) return;
     setBusy(true);
+    setDialogError(null);
     try {
       const response = await fetch(`/api/v1/media/${item.id}`, {
         method: "DELETE",
@@ -151,15 +166,27 @@ export default function MediaPage() {
         credentials: "include",
       });
       if (!response.ok) {
-        setError("Only unused media can be deleted.");
+        setDialogError(
+          await responseMessage(response, "Unable to delete this file.", {
+            media_in_use: "Only unused media can be deleted.",
+          }),
+        );
         return;
       }
       setItems((current) => current.filter((entry) => entry.id !== item.id));
-      setError(null);
       setDeleteItem(null);
+    } catch {
+      setDialogError(NETWORK_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
+  }
+
+  const canWrite = hasSchoolPermission(school, "media:write");
+  const canDelete = hasSchoolPermission(school, "media:delete");
+
+  if (school && !hasSchoolPermission(school, "media:read")) {
+    return <RestrictedPage title="Media library" permission="media:read" />;
   }
 
   return (
@@ -183,7 +210,7 @@ export default function MediaPage() {
                   if (school) void load(school, search, nextCategory);
                 }}
               >
-                <SelectTrigger className="w-44">
+                <SelectTrigger className="w-44" aria-label="Folder">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -210,7 +237,7 @@ export default function MediaPage() {
                 Search
               </Button>
             </form>
-            {school ? (
+            {school && canWrite ? (
               <MediaUploadDialog<CourseLitMedia>
                 {...adapters}
                 open={uploadOpen}
@@ -285,21 +312,28 @@ export default function MediaPage() {
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openAltText(item)}
-                    >
-                      Edit alt text
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={item.usageCount > 0}
-                      onClick={() => setDeleteItem(item)}
-                    >
-                      Delete
-                    </Button>
+                    {canWrite ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openAltText(item)}
+                      >
+                        Edit alt text
+                      </Button>
+                    ) : null}
+                    {canDelete ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={item.usageCount > 0}
+                        onClick={() => {
+                          setDialogError(null);
+                          setDeleteItem(item);
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               </article>
@@ -307,6 +341,7 @@ export default function MediaPage() {
           </div>
         )}
 
+        <DocsResources area="media" />
         <Dialog
           open={altTextItem !== null}
           onOpenChange={(open) => {
@@ -339,6 +374,11 @@ export default function MediaPage() {
                   autoFocus
                 />
               </div>
+              {dialogError ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {dialogError}
+                </p>
+              ) : null}
               <DialogFooter>
                 <Button
                   type="button"
@@ -370,6 +410,11 @@ export default function MediaPage() {
                 library. This can't be undone.
               </DialogDescription>
             </DialogHeader>
+            {dialogError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {dialogError}
+              </p>
+            ) : null}
             <DialogFooter>
               <Button
                 type="button"

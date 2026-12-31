@@ -4,7 +4,7 @@ description: Upload files once, reuse them across your school, edit alt text and
 nav_order: 90
 ---
 
-The media library holds the images, videos and files you have uploaded to your school. Open it from **Media library** in the sidebar. Upload a file once and reuse it in pages, blog posts, products and branding.
+The media library holds the images, videos and files you have uploaded to your school. Open it from **Media library** in the sidebar. Upload a file once and reuse it in pages, blog posts, products, emails and branding.
 
 Only real uploads are stored in the media library. Free stock photos you choose in an image picker are used directly and never become part of your library.
 

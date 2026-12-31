@@ -7,7 +7,8 @@ import { dispatch } from "./dispatch.js";
 import { MemoryMediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
-import { RESERVED_PAGE_SLUGS } from "./website.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
+import { hasRichTextContent, RESERVED_PAGE_SLUGS } from "./website.js";
 
 type Runtime = Awaited<ReturnType<typeof createPgliteRuntime>>;
 type World = Awaited<ReturnType<typeof seedWorld>>;
@@ -275,6 +276,89 @@ describe.serial("school website", () => {
     }
   });
 
+  it("saves blanks, not the page builder's sample copy, for settings a block leaves out", async () => {
+    const { runtime, admin, publicGet } = await setup();
+    try {
+      const created = await admin("POST", "/v1/school/website/pages", { name: "Bare" });
+      const path = `/v1/school/website/pages/${(created.body as { id: string }).id}`;
+      const page = (await admin("GET", path)).body as PageBody;
+      const block = (name: string, settings?: Record<string, unknown>) => ({
+        widgetId: `w-${name}`,
+        name,
+        deletable: true,
+        moveable: true,
+        shared: false,
+        settings,
+      });
+      const names = ["hero", "content", "faq", "pricing", "grid", "featured", "marquee"];
+      const saved = await admin("PATCH", path, {
+        layout: [
+          { ...page.draftLayout[0]!, settings: {} },
+          block("banner", { title: "Hello", buttonCaption: "Join", buttonAction: "/join" }),
+          ...names.map((name) => block(name, { title: "Hello" })),
+          block("code-snippet"),
+          { ...page.draftLayout.at(-1)!, settings: {} },
+        ],
+      });
+      expect(saved.status).toBe(200);
+      await admin("POST", `${path}/publish`);
+      const live = await publicGet("/v1/public/site/pages?slug=bare");
+      const layout = (live.body as { layout: Widget[] }).layout;
+      const settings = (name: string) =>
+        layout.find((widget) => widget.name === name)!.settings!;
+      expect(settings("banner")).toMatchObject({
+        title: "Hello",
+        buttonCaption: "Join",
+        buttonAction: "/join",
+        secondaryButtonCaption: "",
+        secondaryButtonAction: "",
+      });
+      expect(settings("content").body).toEqual({ type: "doc", content: [] });
+      expect(settings("pricing").tiers).toEqual([]);
+      for (const name of ["faq", "grid", "featured", "marquee"]) {
+        expect(settings(name).items).toEqual([]);
+      }
+      expect(settings("code-snippet").code).toBe("");
+      expect(settings("header")).toMatchObject({ links: [], ctaLabel: "" });
+      expect(settings("footer").columns).toEqual([]);
+      // Left out, so the site shows the school's own copyright.
+      expect(settings("footer")).not.toHaveProperty("copyrightText");
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("refuses a block that doesn't exist, unless the page already has it", async () => {
+    const { runtime, admin } = await setup();
+    try {
+      const created = await admin("POST", "/v1/school/website/pages", { name: "Old" });
+      const pageId = (created.body as { id: string }).id;
+      const path = `/v1/school/website/pages/${pageId}`;
+      const page = (await admin("GET", path)).body as PageBody;
+      const layout = (name: string) => [
+        page.draftLayout[0]!,
+        { widgetId: "w1", name, deletable: true, moveable: true, shared: false },
+        page.draftLayout.at(-1)!,
+      ];
+      const refused = await admin("PATCH", path, { layout: layout("notablock") });
+      expect(refused.status).toBe(400);
+      expect(JSON.stringify(refused.body)).toContain("unknown_page_block");
+
+      // Saved by an older version.
+      await runtime.db
+        .update(schema.websitePages)
+        .set({ draftLayout: layout("courselit-product-banner") })
+        .where(eq(schema.websitePages.publicId, pageId));
+      const kept = await admin("PATCH", path, {
+        layout: layout("courselit-product-banner"),
+      });
+      expect(kept.status).toBe(200);
+      expect((await admin("PATCH", path, { layout: layout("other") })).status).toBe(400);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("reports a header or footer only edit once for the site", async () => {
     const { runtime, world, admin } = await setup();
     try {
@@ -492,6 +576,23 @@ describe.serial("school website", () => {
     }
   });
 
+  it("refuses a site title made only of spaces (#1345)", async () => {
+    const { runtime, admin } = await setup();
+    try {
+      const path = "/v1/school/website/branding";
+      const refused = await admin("PATCH", path, { title: "   " });
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({ details: { reason: "invalid_title" } });
+      for (const title of ["Inkwell", "", null]) {
+        const saved = await admin("PATCH", path, { title });
+        expect(saved.status).toBe(200);
+        expect(saved.body).toMatchObject({ title });
+      }
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("serves branding, themes, and code injection to the storefront", async () => {
     const { runtime, world, admin, publicGet, clock } = await setup();
     try {
@@ -585,6 +686,7 @@ describe.serial("school website", () => {
         kind: "free",
         amountMinor: 0,
       });
+      await ensureLiveLesson(runtime, productId);
       const published = await admin("PATCH", `/v1/products/${productId}`, {
         status: "published",
         privacy: "unlisted",
@@ -745,7 +847,10 @@ describe.serial("school website", () => {
 
       await admin("PATCH", `/v1/school/website/blogs/${blogId}`, {
         excerpt: "First post",
-        content: { type: "doc", content: [{ type: "paragraph" }] },
+        content: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+        },
         meta: { tags: ["news"] },
       });
       expect((await publicGet("/v1/public/site/blogs")).body).toEqual({
@@ -819,6 +924,30 @@ describe.serial("school website", () => {
       expect((await publicGet("/v1/public/site/blogs")).body).toMatchObject({
         total: 1,
       });
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("refuses to publish a blog post without content (#1346)", async () => {
+    const { runtime, admin, publicGet } = await setup();
+    try {
+      const created = await admin("POST", "/v1/school/website/blogs", { title: "Bare" });
+      const path = `/v1/school/website/blogs/${(created.body as { id: string }).id}`;
+      const refused = await admin("POST", `${path}/publish`);
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({
+        code: "conflict",
+        details: { reason: "blog_content_required" },
+      });
+      expect((await publicGet("/v1/public/site/blogs/bare")).status).toBe(404);
+
+      // An image on its own is content.
+      await admin("PATCH", path, {
+        content: { type: "doc", content: [{ type: "image", attrs: {} }] },
+      });
+      expect((await admin("POST", `${path}/publish`)).status).toBe(200);
+      expect((await publicGet("/v1/public/site/blogs/bare")).status).toBe(200);
     } finally {
       await runtime.close();
     }
@@ -1053,6 +1182,9 @@ describe.serial("school website", () => {
       ).toBe(200);
       const blog = await admin("POST", "/v1/school/website/blogs", { title: "News" });
       const blogId = (blog.body as { id: string }).id;
+      await admin("PATCH", `/v1/school/website/blogs/${blogId}`, {
+        content: { type: "doc", content: [{ type: "image", attrs: {} }] },
+      });
       expect(
         (await admin("POST", `/v1/school/website/blogs/${blogId}/publish`)).status,
       ).toBe(200);
@@ -1099,5 +1231,37 @@ describe.serial("school website", () => {
     } finally {
       await runtime.close();
     }
+  });
+});
+
+describe("hasRichTextContent", () => {
+  const doc = (...content: unknown[]) => ({ type: "doc", content });
+  const text = (value: string) => ({ type: "text", text: value });
+
+  it.each([
+    ["nothing", null],
+    ["no blocks", {}],
+    ["an empty document", doc()],
+    ["an empty paragraph", doc({ type: "paragraph" })],
+    ["only spaces", doc({ type: "paragraph", content: [text(" \u00a0\n")] })],
+    ["only line breaks", doc({ type: "paragraph", content: [{ type: "hardBreak" }] })],
+    [
+      "an empty list",
+      doc({
+        type: "bulletList",
+        content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+      }),
+    ],
+  ])("is false for %s", (_name, content) => {
+    expect(hasRichTextContent(content)).toBe(false);
+  });
+
+  it.each([
+    ["text", doc({ type: "paragraph" }, { type: "heading", content: [text("Hi")] })],
+    ["an image", doc({ type: "image", attrs: { src: "/a.png" } }, { type: "paragraph" })],
+    ["an embed", doc({ type: "youtube", attrs: { src: "https://youtu.be/x" } })],
+    ["an inline image", doc({ type: "paragraph", content: [{ type: "image" }] })],
+  ])("is true for %s", (_name, content) => {
+    expect(hasRichTextContent(content)).toBe(true);
   });
 });

@@ -70,6 +70,8 @@ let refuseCheckouts = false;
 let duringCall: ((call: ProviderCall) => Promise<void>) | null = null;
 /** Provider calls to these URLs fail. */
 let failingUrl: RegExp | null = null;
+/** What Stripe last said about each subscription in an event; asking it says the same. */
+const reportedStatuses = new Map<string, string>();
 const originalFetch = globalThis.fetch;
 
 function providerResponse(method: string, url: string, body: string): Response {
@@ -119,7 +121,8 @@ function providerResponse(method: string, url: string, body: string): Response {
     return json({
       id,
       object: "subscription",
-      status: method === "DELETE" ? "canceled" : "trialing",
+      status:
+        method === "DELETE" ? "canceled" : (reportedStatuses.get(id) ?? "trialing"),
     });
   }
   if (url === "https://api.razorpay.com/v1/plans") return json({ id: `plan_rzp_${n}` });
@@ -138,6 +141,7 @@ function providerResponse(method: string, url: string, body: string): Response {
 }
 
 beforeEach(() => {
+  reportedStatuses.clear();
   calls = [];
   refuseCheckouts = false;
   duringCall = null;
@@ -200,6 +204,7 @@ function stripeSubscription(
   status: string,
   extra: Record<string, unknown> = {},
 ) {
+  reportedStatuses.set(id, status);
   return {
     id,
     object: "subscription",
@@ -966,14 +971,9 @@ describe.serial("community trials: Stripe lifecycle", () => {
   });
 
   it("ends access when Stripe ends an unpaid trial, and the trial stays used", async () => {
-    const env = await setup("stripe", { trialRequiresPaymentMethod: false });
-    const learner = await env.signUp("no-card-trial@example.com");
+    const env = await setup("stripe");
+    const learner = await env.signUp("unpaid-trial@example.com");
     const trial = await stripeTrial(env, learner);
-    expect(
-      new URLSearchParams(
-        calls.find((call) => call.url.endsWith("/checkout/sessions"))!.body,
-      ).get("payment_method_collection"),
-    ).toBe("if_required");
     env.clock.set(TRIAL_END);
     expectProcessed(
       await env.deliver(

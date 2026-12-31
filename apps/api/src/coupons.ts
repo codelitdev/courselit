@@ -13,6 +13,8 @@ import type {
   UpdateCouponBody,
 } from "@courselit/api-contract";
 import { currencyExponent, priceDecimals } from "@courselit/api-contract/money";
+import { MAX_AMOUNT_MINOR } from "@courselit/api-contract/payment-maximums";
+import { minimumChargeMinor } from "@courselit/api-contract/payment-minimums";
 import { and, count, desc, eq, inArray, isNotNull, sql, sum } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { PaymentProviderName } from "./payments.js";
@@ -39,7 +41,9 @@ export type CouponRefusalReason =
   | "coupon_not_applicable"
   | "coupon_gateway_unsupported"
   /** The learner's free trial is available; no code combines with it yet. */
-  | "coupon_trial_unsupported";
+  | "coupon_trial_unsupported"
+  /** What is left to pay is less than the payment provider can charge. */
+  | "coupon_below_minimum";
 
 function failure(
   code: Parameters<typeof createPlatformError>[0],
@@ -184,6 +188,24 @@ export function withAddOn(
     main,
     addOnAmountMinor: addOn,
   };
+}
+
+/**
+ * Whether a code leaves a first payment the provider can't take: more than
+ * nothing, but under its minimum (#1377). `pricing` includes a ticked add-on,
+ * which is paid together with the plan. Payments after the first cost the
+ * same or more, so only the first is checked.
+ */
+export function couponBelowMinimum(
+  pricing: CheckoutPricing,
+  provider: PaymentProviderName | null,
+  currency: string,
+): boolean {
+  if (!provider || pricing.discountAmountMinor === 0 || pricing.amountMinor === 0) {
+    return false;
+  }
+  const minimum = minimumChargeMinor(provider, currency);
+  return minimum !== null && pricing.amountMinor < minimum;
 }
 
 /** The payment amounts a webhook may report for a discounted checkout. */
@@ -641,6 +663,9 @@ async function validateCoupon(
     const step = 10 ** (currencyExponent(currency) - priceDecimals(currency));
     if (value.amountOffMinor % step !== 0) {
       return failure("validation_failed", "coupon_amount_invalid");
+    }
+    if (value.amountOffMinor > MAX_AMOUNT_MINOR) {
+      return failure("validation_failed", "coupon_amount_too_large");
     }
     value.currency = currency;
   }

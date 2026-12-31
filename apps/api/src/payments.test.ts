@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 import {
   paymentProviderFromSettings,
+  installmentTerms,
+  paidReturnUrl,
   stripeCheckoutSessionParams,
   type PaymentCheckoutInput,
 } from "./payments.js";
@@ -338,6 +340,18 @@ describe("stripeCheckoutSessionParams", () => {
     expect(params["line_items[0][price_data][product_data][description]"]).toBe("Casey Pottery");
   });
 
+  it("marks only the return of a learner who paid", () => {
+    const params = stripeCheckoutSessionParams(checkoutInput);
+    expect(params.cancel_url).toBe(checkoutInput.returnUrl);
+    expect(params.success_url).toBe(paidReturnUrl(checkoutInput.returnUrl));
+    expect(paidReturnUrl("https://a.test/checkout?session=cse_1")).toBe(
+      "https://a.test/checkout?session=cse_1&payment=submitted",
+    );
+    expect(paidReturnUrl("https://a.test/done#top")).toBe(
+      "https://a.test/done?payment=submitted#top",
+    );
+  });
+
   it("leaves the description out without a school name", () => {
     for (const schoolName of [undefined, "", "   "]) {
       const params = stripeCheckoutSessionParams({ ...checkoutInput, schoolName });
@@ -362,6 +376,59 @@ describe("stripeCheckoutSessionParams", () => {
     expect(params["subscription_data[metadata][courselit_checkout_id]"]).toBe("chk_test");
     expect(params["subscription_data[metadata][courselit_installment_count]"]).toBe(3);
     expect("payment_intent_data[metadata][courselit_checkout_id]" in params).toBe(false);
+  });
+});
+
+describe("installmentTerms", () => {
+  const installments = (overrides: Record<string, unknown> = {}) => ({
+    ...checkoutInput,
+    currency: "USD",
+    locale: "en",
+    paymentPlan: {
+      ...checkoutInput.paymentPlan,
+      kind: "installment" as const,
+      amountMinor: 700,
+      installmentCount: 3,
+      billingInterval: "month" as const,
+    },
+    ...overrides,
+  });
+
+  it("names the payments and their total on Stripe's page, changing nothing else", () => {
+    const params = stripeCheckoutSessionParams(installments());
+    expect(params["custom_text[submit][message]"]).toBe(
+      "3 monthly payments of $7.00, $21.00 in total. Payments stop after the last one.",
+    );
+    expect(params["line_items[0][price_data][unit_amount]"]).toBe(700);
+    expect(params["line_items[0][price_data][recurring][interval]"]).toBe("month");
+  });
+
+  it("takes a discount on the first payments off the total", () => {
+    const discount = (payments: number, amountOffMinor = 200) =>
+      installmentTerms(installments({ discount: { code: "A", amountOffMinor, payments } }));
+    expect(discount(1)).toStartWith("3 monthly payments, $19.00 in total with your discount.");
+    expect(discount(2)).toContain("$17.00 in total");
+    // The first payment free.
+    expect(discount(1, 700)).toContain("$14.00 in total");
+  });
+
+  it("follows the school's language and yearly payments", () => {
+    expect(installmentTerms(installments({ locale: "fr", currency: "EUR" }))).toMatch(
+      /^3 paiements mensuels de 7,00\s€, soit 21,00\s€ au total\./,
+    );
+    const yearly = installments();
+    yearly.paymentPlan.billingInterval = "year" as never;
+    expect(installmentTerms(yearly)).toStartWith("3 yearly payments of $7.00");
+  });
+
+  it("says nothing for plans that aren't paid in installments", () => {
+    expect(installmentTerms(checkoutInput)).toBeNull();
+    const subscription = installments();
+    subscription.paymentPlan.kind = "subscription" as never;
+    expect(installmentTerms(subscription)).toBeNull();
+    expect("custom_text[submit][message]" in stripeCheckoutSessionParams(checkoutInput)).toBe(
+      false,
+    );
   });
 });
 
@@ -472,6 +539,20 @@ describe.serial("Razorpay cancel at period end", () => {
     );
   });
 
+  it("takes an immediate cancel as done when the subscription is already over", async () => {
+    const refused = { status: 400, body: { error: { description: "not cancellable" } } };
+    for (const [status, done] of [["cancelled", true], ["completed", true], ["active", false]] as const) {
+      await withRazorpay(
+        (method) => (method === "GET" ? { body: { id: "sub_test", status } } : refused),
+        async () => {
+          const cancelled = provider().cancelSubscription!("sub_test");
+          if (done) expect(await cancelled).toEqual({ endsAt: null });
+          else await expect(cancelled).rejects.toThrow("not cancellable");
+        },
+      );
+    }
+  });
+
   it("cancels immediately with one call when asked to", async () => {
     await withRazorpay(
       () => ({ body: { id: "sub_test", status: "cancelled" } }),
@@ -536,5 +617,31 @@ describe("Stripe trial checkout completion", () => {
     );
     expect(charged.eventType).toBe("payment.succeeded");
     expect(charged.data.amount).toBe(2500);
+  });
+});
+
+describe.serial("Stripe immediate cancel", () => {
+  const settings = { provider: "stripe" as const, stripe: { secretKey: "sk_test_x" } };
+
+  async function cancelWith(lookup: Response) {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (_input, init) =>
+      init?.method === "DELETE"
+        ? new Response("{}", { status: 404 })
+        : lookup) as typeof fetch;
+    try {
+      return await paymentProviderFromSettings(settings)!.cancelSubscription!("sub_test");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }
+
+  it("is done when Stripe says the subscription was cancelled before", async () => {
+    expect(await cancelWith(Response.json({ status: "canceled" }))).toEqual({ endsAt: null });
+  });
+
+  it("fails for one that still runs or that this account doesn't have", async () => {
+    await expect(cancelWith(Response.json({ status: "active" }))).rejects.toThrow("404");
+    await expect(cancelWith(new Response("{}", { status: 404 }))).rejects.toThrow("404");
   });
 });

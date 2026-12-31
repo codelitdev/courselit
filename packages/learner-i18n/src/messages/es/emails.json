@@ -62,7 +62,9 @@
     "item": "Artículo: {item} ({plan})",
     "itemWithAmount": "Artículo: {item} ({plan}), {amount}",
     "included": "Incluido en tu plan: {items}",
+    "noLongerIncluded": "Ya no se incluye en tu plan: {items}",
     "amount": "Monto: {amount}",
+    "installment": "Pago {number} de {count}",
     "date": "Fecha: {date}",
     "orderNumber": "Número de pedido: {order}",
     "free": "Gratis",
@@ -92,6 +94,19 @@
     "firstCharge": "Si no cancelas, tu primer pago de {amount} se cobrará el {date}.",
     "cancel": "¿No quieres continuar? Cancela antes del {date} desde tu cuenta y no se te cobrará nada.",
     "noCard": "Para mantener tu acceso después del {date}, agrega un método de pago antes de que termine la prueba. Si no lo haces, tu acceso terminará ese día y no se te cobrará nada."
+  },
+  "refunded": {
+    "subject": "Se reembolsó tu pago de {item}",
+    "body": "Se reembolsó por completo tu pago de {amount} por {item}.",
+    "accessEnded": "Ya no tienes acceso a {items}."
+  },
+  "subscriptionCancelled": {
+    "subject": "Tu suscripción a {item} está cancelada",
+    "body": "Tu suscripción a {item} se canceló y no se te volverá a cobrar.",
+    "trialSubject": "Tu prueba gratuita de {item} está cancelada",
+    "trialBody": "Tu prueba gratuita de {item} se canceló y no se te cobrará nada.",
+    "accessUntil": "Mantienes el acceso a {item} hasta el {date}.",
+    "accessUntilPeriodEnd": "Mantienes el acceso a {item} hasta el final de tu período de facturación actual."
   },
   "communityLeft": {
     "subjectCancelled": "Tu suscripción a {community} está cancelada",

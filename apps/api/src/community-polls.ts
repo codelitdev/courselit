@@ -310,6 +310,13 @@ export async function saveCommunityPollVote(
 ): Promise<void> {
   const now = clock.now();
   await db.transaction(async (tx) => {
+    // Votes in a poll are saved one after another: two at once from the same
+    // member would each find nothing to replace, and both would count.
+    await tx
+      .select({ id: schema.communityPosts.id })
+      .from(schema.communityPosts)
+      .where(eq(schema.communityPosts.id, input.postId))
+      .for("update");
     await tx
       .delete(schema.communityPollVotes)
       .where(

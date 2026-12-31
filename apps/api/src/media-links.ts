@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { Clock } from "@codelitdev/platform";
-import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import type { MediaRef } from "@courselit/api-contract";
+import { and, eq, inArray, isNotNull, or, type SQL, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { isAssetOfMedia, type MediaLitClient } from "./media.js";
 import type { AppDb } from "./types.js";
@@ -341,4 +343,83 @@ export async function withStoredMediaLinks(
   return content.replace(LINK, (link) =>
     isSigned(link) ? (stored.get(withoutQuery(link)) ?? link) : link,
   );
+}
+
+// Covers, logos, blog images, certificate artwork and exported uploads are
+// built outside the routes above, so they renew their links where they are read.
+
+type LinkDeps = { mediaLit: MediaLitClient; clock: Clock };
+const requestDeps = new AsyncLocalStorage<LinkDeps>();
+
+/** Runs a request with the media service that `withFreshLinks` asks. */
+export function withMediaLinkClient<T>(deps: LinkDeps, run: () => T): T {
+  return requestDeps.run(deps, run);
+}
+
+/** Media rows with links that work now. A row whose link can't be renewed in
+ * time keeps its saved one. */
+export async function withFreshLinks<T extends MediaRow>(
+  rows: readonly T[],
+  deps: LinkDeps | undefined = requestDeps.getStore(),
+): Promise<T[]> {
+  if (!deps) return [...rows];
+  const now = deps.clock.now();
+  const stale = rows.filter((row) => linkNeedsRenewal(row.canonicalUrl, now));
+  if (stale.length === 0) return [...rows];
+  const fresh = await freshLinks(deps.mediaLit, stale, deps.clock);
+  return rows.map((row) => {
+    const url = stale.includes(row) ? fresh.get(withoutQuery(row.canonicalUrl)) : null;
+    return url ? { ...row, canonicalUrl: url } : row;
+  });
+}
+
+/** `withFreshLinks` for one row. */
+export async function withFreshLink<T extends MediaRow>(row: T): Promise<T> {
+  return (await withFreshLinks([row]))[0]!;
+}
+
+/**
+ * Saved media references (a blog post keeps a copy of its image, link and
+ * all) with working links, for those that name a file of the school's library.
+ */
+export async function withFreshRefs(
+  db: AppDb,
+  schoolId: string,
+  refs: readonly (MediaRef | null)[],
+): Promise<(MediaRef | null)[]> {
+  const signed = refs.flatMap((ref) =>
+    ref?.mediaId && isSigned(ref.url) ? [ref.mediaId] : [],
+  );
+  if (signed.length === 0) return [...refs];
+  const rows = await db
+    .select()
+    .from(schema.media)
+    .where(
+      and(
+        eq(schema.media.schoolId, schoolId),
+        eq(schema.media.status, "active"),
+        inArray(schema.media.publicId, [...new Set(signed)]),
+      ),
+    );
+  const urls = new Map(
+    (await withFreshLinks(rows)).map((row) => [row.publicId, row.canonicalUrl]),
+  );
+  return refs.map((ref) => {
+    const url = ref?.mediaId && isSigned(ref.url) ? urls.get(ref.mediaId) : null;
+    return ref && url ? { ...ref, url } : ref;
+  });
+}
+
+/** A signed link without its signature, which is the same each time the link
+ * is made again; any other link as it is. */
+export function linkWithoutSignature(link: string): string {
+  return isSigned(link) ? withoutQuery(link) : link;
+}
+
+/** Matches media rows by link, however many times a link was made again. Only
+ * for text and choices of the school's team: it doesn't check the signature. */
+export function mediaLinkIn(links: readonly string[]): SQL {
+  const exact = inArray(schema.media.canonicalUrl, [...links]);
+  const signed = links.filter(isSigned).map(withoutQuery);
+  return signed.length === 0 ? exact : or(exact, inArray(storedPath, signed))!;
 }

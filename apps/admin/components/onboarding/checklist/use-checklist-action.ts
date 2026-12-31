@@ -10,7 +10,6 @@ import {
   pickHomePage,
   pickLegalPage,
 } from "./checklist-model";
-import { useOnboarding } from "./use-onboarding";
 
 async function fetchPages() {
   const response = await fetch("/api/v1/school/website/pages", {
@@ -31,7 +30,6 @@ async function fetchPages() {
  */
 export function useChecklistAction(returnTo: string) {
   const router = useRouter();
-  const { update } = useOnboarding();
   const [busy, setBusy] = useState<ChecklistKey | null>(null);
 
   const go = useCallback(
@@ -49,7 +47,6 @@ export function useChecklistAction(returnTo: string) {
           router.push("/website/pages");
           return;
         }
-        if (key === "home") await update({ markDone: ["home"] });
         router.push(pageEditorHref(page.id, returnTo));
       } catch {
         toast.error("Could not open the page editor. Try again.");
@@ -57,7 +54,7 @@ export function useChecklistAction(returnTo: string) {
         setBusy(null);
       }
     },
-    [returnTo, router, update],
+    [returnTo, router],
   );
 
   return { go, busy };

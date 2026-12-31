@@ -5,6 +5,7 @@ import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 describe.serial("product listing", () => {
   it("requires an active payment plan before publishing", async () => {
@@ -24,6 +25,7 @@ describe.serial("product listing", () => {
     expect(created.status).toBe(201);
     const productId = (created.body as { id: string }).id;
 
+    await ensureLiveLesson(runtime, productId);
     const withoutPlan = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -70,6 +72,47 @@ describe.serial("product listing", () => {
     });
 
     await runtime.close();
+  });
+
+  it("keeps the letters under accents in new addresses", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const slugOf = async (path: string, body: Record<string, unknown>) => {
+        const created = await dispatch(runtime, {
+          method: "POST",
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body,
+        });
+        expect(created.status).toBe(201);
+        return (created.body as { slug: string }).slug;
+      };
+      expect(await slugOf("/v1/products", { title: "Übung im Café" })).toBe(
+        "ubung-im-cafe",
+      );
+      expect(await slugOf("/v1/school/website/pages", { name: "Über uns" })).toBe(
+        "uber-uns",
+      );
+      expect(await slugOf("/v1/school/website/blogs", { title: "Größe & Süße" })).toBe(
+        "grosse-susse",
+      );
+      expect(await slugOf("/v1/spaces", { name: "Straße" })).toBe("strasse");
+      // Nothing Latin to use: the address falls back to the kind and an id.
+      expect(await slugOf("/v1/products", { title: "日本語" })).toMatch(
+        /^product-[a-z0-9]{8}$/,
+      );
+      expect(await slugOf("/v1/school/website/pages", { name: "日本語" })).toBe("page");
+      expect(await slugOf("/v1/spaces", { name: "日本語" })).toMatch(
+        /^space-[a-z0-9]{8}$/,
+      );
+    } finally {
+      await runtime.close();
+    }
   });
 
   it("names a new download's section and free plan in the school's language", async () => {
@@ -442,6 +485,7 @@ describe.serial("product listing", () => {
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
     expect(freePlan.status).toBe(201);
+    await ensureLiveLesson(runtime, world.noteA.publicId);
     const published = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${world.noteA.publicId}`,
@@ -480,6 +524,9 @@ describe.serial("product listing", () => {
           currency: "USD",
           priceMinor: 0,
           onSale: true,
+          planType: "free",
+          billingInterval: null,
+          installmentCount: null,
         },
       ],
       nextCursor: null,
@@ -563,6 +610,63 @@ describe.serial("product listing", () => {
       headers: {},
     });
     expect(otherSchool.status).toBe(404);
+
+    await runtime.close();
+  });
+
+  it("refuses to make a course a lead magnet (#1343)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    const world = await seedWorld(runtime, clock);
+    const patch = (body: Record<string, unknown>) =>
+      dispatch(runtime, {
+        method: "PATCH",
+        path: `/v1/products/${world.noteA.publicId}`,
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+        body,
+      });
+    const refused = await patch({ leadMagnet: true });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({
+      details: { reason: "lead_magnet_invalid_settings" },
+    });
+
+    // A course saved as one before can still be edited, and switched off.
+    await runtime.db
+      .update(schema.products)
+      .set({ leadMagnet: true })
+      .where(eq(schema.products.publicId, world.noteA.publicId));
+    expect((await patch({ title: "Renamed", leadMagnet: true })).status).toBe(200);
+    const off = await patch({ leadMagnet: false });
+    expect(off.status).toBe(200);
+    expect(off.body).toMatchObject({ title: "Renamed", leadMagnet: false });
+
+    await runtime.close();
+  });
+
+  it("refuses product titles made only of spaces (#1345)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    const world = await seedWorld(runtime, clock);
+    const send = (method: "POST" | "PATCH", path: string, title: string) =>
+      dispatch(runtime, {
+        method,
+        path,
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+        body: { title },
+      });
+    const product = `/v1/products/${world.noteA.publicId}`;
+    expect((await send("POST", "/v1/products", "   ")).status).toBe(400);
+    expect((await send("PATCH", product, "   ")).status).toBe(400);
+    const renamed = await send("PATCH", product, " Sketching ");
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ title: "Sketching" });
 
     await runtime.close();
   });

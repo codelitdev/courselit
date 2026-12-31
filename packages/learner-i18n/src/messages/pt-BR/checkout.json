@@ -63,11 +63,14 @@
       "coupon_not_applicable": "Este código não pode ser usado com este plano.",
       "coupon_gateway_unsupported": "Este código não pode ser usado com este plano.",
       "coupon_trial_unsupported": "Este código não pode ser usado com um teste grátis.",
+      "coupon_below_minimum": "Com este código, o valor restante ficaria abaixo do mínimo para um pagamento on-line, por isso ele não pode ser usado aqui.",
       "rate_limited": "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
       "generic": "Não foi possível aplicar este código."
     }
   },
   "freePlan": "Plano gratuito",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# pagamento anual} other {# pagamentos anuais}}} other {{count, plural, one {# pagamento mensal} other {# pagamentos mensais}}}} de {price}, {total} no total. Não há mais cobranças após o último.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# pagamento anual} other {# pagamentos anuais}}} other {{count, plural, one {# pagamento mensal} other {# pagamentos mensais}}}}, {total} no total com o seu desconto. Não há mais cobranças após o último.",
   "paymentSubmitted": "Pagamento enviado. Vamos atualizar seu acesso após a confirmação.",
   "paymentProcessing": "Seu pagamento está sendo processado. Esta página será atualizada automaticamente.",
   "access": {
@@ -94,6 +97,9 @@
     "underReview": "Este pagamento está em análise. Entre em contato com a escola para obter ajuda.",
     "thankYouTrial": "Seu teste grátis começou!",
     "trialStarted": "Seu teste grátis começou. Seu acesso está pronto.",
+    "notCompletedTitle": "Pagamento não concluído",
+    "notCompleted": "Não recebemos nenhum pagamento para este pedido. Se você acabou de pagar, esta página será atualizada sozinha em instantes. Se não, você pode continuar para o pagamento.",
+    "continuePayment": "Continuar para o pagamento",
     "checking": "Verificando…",
     "checkAgain": "Verificar status novamente",
     "startLearning": "Começar a aprender",
@@ -109,7 +115,8 @@
     "statusFailed": "Não foi possível verificar o status do pagamento.",
     "selectPlanFailed": "Não foi possível selecionar este plano.",
     "paymentsRefused": "Esta escola não pode receber pagamentos no momento. Já avisamos a escola. Tente novamente mais tarde.",
-    "subscriptionPastDue": "Seu último pagamento não foi concluído, então não é possível comprar de novo enquanto essa assinatura estiver aberta. Fale com a escola para resolver.",
+    "subscriptionPastDue": "Seu último pagamento não foi concluído, então não é possível comprar de novo enquanto essa assinatura estiver aberta. Veja Compras na sua conta ou fale com a escola para resolver.",
+    "viewPurchases": "Ver compras",
     "providerUnavailable": "Esta escola ainda não está configurada para receber pagamentos.",
     "startFailed": "Não foi possível iniciar o pagamento.",
     "continueFailed": "Não foi possível continuar."
@@ -120,5 +127,7 @@
     "unavailable": "O Razorpay não está disponível."
   },
   "upgradeNotice": "Você já é membro. Escolha o plano para o upgrade: seu plano atual continua valendo até o pagamento ser confirmado.",
+  "upgradeEndsProducts": "Seu plano atual inclui {items}, mas {plan} não. Você perderá esse acesso ao mudar, a menos que também o tenha obtido separadamente.",
+  "upgradeEndsAllProducts": "Seu plano atual inclui todos os produtos, mas {plan} não. Ao mudar, você perderá o acesso aos que ele não inclui, a menos que também os tenha obtido separadamente.",
   "upgradeNoticeRecurring": "Você já é membro. Escolha o plano para o upgrade: seu plano atual continua valendo até o pagamento ser confirmado. Depois, sua assinatura ou suas parcelas atuais param, sem reembolso pelo tempo já pago."
 }

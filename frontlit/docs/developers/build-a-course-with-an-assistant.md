@@ -27,7 +27,7 @@ Review the course in the admin under **Products**. Everything the assistant crea
 
 ## Publish it
 
-When you are happy, ask the assistant to publish. It calls `update_product` with the status `published`. The call fails with `payment_plan_required` if the course has no active plan, and the assistant should add one and try again.
+When you are happy, ask the assistant to publish. It calls `update_product` with the status `published`. The call fails with `payment_plan_required` if the course has no active plan, and with `course_lessons_required` if none of its lessons is published. The assistant should add the plan or publish the lessons with `update_lesson`, then try again.
 
 Publishing a product is an ordinary write tool, so it does not ask you for explicit confirmation the way deleting or publishing website pages does. Ask the assistant to wait for your go-ahead before it publishes.
 

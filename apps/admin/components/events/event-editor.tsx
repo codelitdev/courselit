@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { CommunityCard } from "@/components/communities/community-shared";
 import { EmptyState } from "@/components/empty-state";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { RichTextEditor } from "@/components/products/rich-text-editor";
 import { Button } from "@/components/ui/codelit/button";
 import { Checkbox } from "@/components/ui/codelit/checkbox";
@@ -54,11 +54,13 @@ import {
   emptyEventForm,
   eventErrorMessage,
   eventFormToBody,
+  eventPublishWarnings,
   eventTimeSummary,
   eventToForm,
   scheduleTimeZone,
   timeZoneOptions,
 } from "@/lib/events";
+import { createLatestLoad } from "@/lib/latest-load";
 import { schoolRequest } from "@/lib/school-api";
 import { EventStatusBadge } from "./event-list";
 
@@ -114,8 +116,11 @@ function EventRsvps({ schoolId, eventId }: { schoolId: string; eventId: string }
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [loads] = useState(createLatestLoad);
+
   const load = useCallback(
     async (cursor: string | null) => {
+      const isLatest = cursor ? loads.join() : loads.start();
       const query = new URLSearchParams({ limit: "50" });
       if (filter !== "all") query.set("response", filter);
       if (cursor) query.set("cursor", cursor);
@@ -123,6 +128,7 @@ function EventRsvps({ schoolId, eventId }: { schoolId: string; eventId: string }
         schoolId,
         `/api/v1/events/${encodeURIComponent(eventId)}/rsvps?${query.toString()}`,
       );
+      if (!isLatest()) return;
       if (!result.ok) {
         setError(eventErrorMessage(result, "Unable to load RSVPs."));
         setItems((current) => current ?? []);
@@ -135,11 +141,12 @@ function EventRsvps({ schoolId, eventId }: { schoolId: string; eventId: string }
       ]);
       setNextCursor(result.body?.nextCursor ?? null);
     },
-    [eventId, filter, schoolId],
+    [eventId, filter, loads, schoolId],
   );
 
   useEffect(() => {
     setItems(null);
+    setNextCursor(null);
     void load(null);
   }, [load]);
 
@@ -166,7 +173,7 @@ function EventRsvps({ schoolId, eventId }: { schoolId: string; eventId: string }
         </p>
       ) : null}
       {items === null ? (
-        <CourseLitLoading label="Loading RSVPs…" className="py-6" />
+        <CourseLitInlineLoading label="Loading RSVPs…" className="py-6" />
       ) : items.length === 0 ? (
         <EmptyState icon={Users} title="No answers yet" className="p-6" />
       ) : (
@@ -497,7 +504,7 @@ export function EventEditor({
           ) : null}
           {form.audience === "product" ? (
             products === null ? (
-              <CourseLitLoading label="Loading products…" className="py-4" />
+              <CourseLitInlineLoading label="Loading products…" className="py-4" />
             ) : products.length === 0 ? (
               <p className="text-sm text-muted-foreground">Create a product first.</p>
             ) : (
@@ -528,7 +535,7 @@ export function EventEditor({
           ) : null}
           {form.audience === "community" ? (
             plans === undefined ? (
-              <CourseLitLoading label="Loading community plans…" className="py-4" />
+              <CourseLitInlineLoading label="Loading community plans…" className="py-4" />
             ) : plans === null ? (
               <p className="text-sm text-muted-foreground">
                 Set up your community first.
@@ -623,6 +630,13 @@ export function EventEditor({
                   : "The event and its RSVPs are deleted for good and nobody is emailed. To tell attendees, cancel the event instead."}
             </DialogDescription>
           </DialogHeader>
+          {confirm === "publish" && event
+            ? eventPublishWarnings(event).map((warning) => (
+                <p key={warning} role="alert" className="text-sm font-medium">
+                  {warning}
+                </p>
+              ))
+            : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(null)}>
               {confirm === "publish" ? "Keep as draft" : "Keep event"}

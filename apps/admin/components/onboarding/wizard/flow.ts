@@ -7,17 +7,19 @@
 import type { MediaRef } from "@courselit/api-contract";
 import { formatMoney, majorToMinor, priceDecimals } from "@courselit/api-contract/money";
 import { schoolNameSchema } from "@courselit/api-contract/school-name";
+import { slugify } from "@courselit/api-contract/slugs";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
+import {
+  LEARNER_LOCALE_LABELS,
+  LEARNER_LOCALES,
+  resolveLearnerLocale,
+} from "@courselit/learner-i18n/locales";
 import currencyList from "@/data/currencies.json";
 import {
   type CreatorProfile,
   emptyCreatorProfile,
   parseCreatorProfile,
 } from "@/lib/creator-profile";
-import {
-  LEARNER_LOCALE_LABELS,
-  LEARNER_LOCALES,
-  resolveLearnerLocale,
-} from "@courselit/learner-i18n/locales";
 
 export type WizardStep =
   | "about"
@@ -94,7 +96,8 @@ export function stepperGroups(
  * Whether the step bar shows "Plan". A school on its trial (or already paid)
  * skips the plan picker, so showing the step would promise one that never
  * comes: a first school always gets the trial, and once a school exists its
- * own status decides. The step stays while the wizard is on it.
+ * own status decides. The step stays once the wizard has been on it, so the
+ * count doesn't drop from "5 of 5" to "4 of 4" on the last screen.
  */
 export function showsPlanStep(env: {
   hosted: boolean;
@@ -102,9 +105,11 @@ export function showsPlanStep(env: {
   schoolKnown: boolean;
   siteOnline: boolean;
   step: WizardStep;
+  /** The wizard has shown the step, so the last screen keeps counting it. */
+  planVisited?: boolean;
 }): boolean {
   if (!env.hosted) return false;
-  if (env.step === "plan") return true;
+  if (env.step === "plan" || env.planVisited) return true;
   return env.schoolKnown ? !env.siteOnline : !env.firstRun;
 }
 
@@ -180,19 +185,9 @@ export function isValidSubdomain(value: string): boolean {
   return SUBDOMAIN_RE.test(value);
 }
 
-/** Apostrophes join a word ("Lena's" is "lenas", not "lena-s"). */
-const APOSTROPHES = /['’ʼ]/g;
-
-export function slugify(value: string, max = 63): string {
-  return String(value ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(APOSTROPHES, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, max)
-    .replace(/-+$/g, "");
+/** The subdomain suggested for a school's name. */
+export function subdomainFromName(name: string): string {
+  return slugify(name, 63);
 }
 
 /**
@@ -565,7 +560,11 @@ export function validateSchool(
 
 export function validateBuild(
   data: WizardData,
-  options: { paymentsConnected?: boolean | null } = {},
+  options: {
+    paymentsConnected?: boolean | null;
+    /** The school has no plan yet, so files can't be added until it has one. */
+    uploadsNeedPlan?: boolean;
+  } = {},
 ): FieldErrors {
   const errors: FieldErrors = {};
   // A price is asked for only once payments are connected.
@@ -582,7 +581,10 @@ export function validateBuild(
     }
   } else if (data.offer === "download") {
     if (blank(data.download.title)) errors.title = ERROR_COPY.downloadTitle;
-    if (!data.download.files.some((file) => file.status === "done")) {
+    if (
+      !options.uploadsNeedPlan &&
+      !data.download.files.some((file) => file.status === "done")
+    ) {
       errors.files = ERROR_COPY.files;
     }
   }
@@ -596,6 +598,7 @@ export function validateStep(
     name: string;
     availability: SubdomainStatus;
     paymentsConnected?: boolean | null;
+    uploadsNeedPlan?: boolean;
   },
 ): FieldErrors {
   switch (step) {
@@ -604,7 +607,10 @@ export function validateStep(
     case "school":
       return validateSchool(data, extras.availability);
     case "build":
-      return validateBuild(data, { paymentsConnected: extras.paymentsConnected });
+      return validateBuild(data, {
+        paymentsConnected: extras.paymentsConnected,
+        uploadsNeedPlan: extras.uploadsNeedPlan,
+      });
     default:
       return {};
   }
@@ -668,7 +674,7 @@ export function offerSharePath(data: WizardData): string {
   if (data.offer === "course" || data.offer === "download") {
     const slug =
       data.refs.productSlug ||
-      slugify(offerTitle(data), 200) ||
+      slugify(offerTitle(data)) ||
       (data.offer === "course" ? "your-course" : "your-download");
     return `/p/${slug}`;
   }
@@ -683,12 +689,20 @@ export function shareLabel(offer: OfferKind | null): string {
 
 export function buildCopy(
   offer: OfferKind | null,
-  options: { leadMagnet?: boolean } = {},
+  options: { leadMagnet?: boolean; uploadsNeedPlan?: boolean } = {},
 ): {
   eyebrow: string;
   title: string;
   sub: string;
 } {
+  if (offer === "download" && options.uploadsNeedPlan) {
+    return {
+      ...buildCopy(offer, { leadMagnet: options.leadMagnet }),
+      sub: options.leadMagnet
+        ? "Describe it now and add its files once you've chosen a plan. People enter their email to get them and join your contacts."
+        : "Describe it and set a price now. You can add its files once you've chosen a plan.",
+    };
+  }
   if (offer === "download" && options.leadMagnet) {
     return {
       eyebrow: "Your free download",
@@ -823,11 +837,13 @@ export function pickOfferPatch(
   }
   const name = options.schoolName.trim() || "your school";
   if (offer === "community" && !current.community.name) {
+    // Stored as the school's own content, so in the school's language.
+    const { t } = createLearnerTranslator(current.locale);
     next.community = {
       ...current.community,
-      name: `${name} community`,
-      description: `A place for ${name} members to share their work, ask questions and learn together.`,
-      welcome: "Welcome in! Start by saying hello and sharing what you'd like to work on.",
+      name: t("layout.siteDefaults.communityName", { school: name }),
+      description: t("layout.siteDefaults.communityDescription", { school: name }),
+      welcome: t("layout.siteDefaults.communityWelcome"),
     };
   }
   return next;
@@ -940,7 +956,34 @@ export function offerSavedToast(data: WizardData): string {
   const title = offerTitleOr(data);
   return isHiddenPaidOffer(data)
     ? `${title} is saved as a draft. Add a price and publish it from your dashboard`
-    : `${title} is saved. It goes live with your school`;
+    : data.offer === "course" && !wantsCourseLesson(data)
+      ? `${title} is saved. It goes live with your school once it has a live lesson`
+      : data.offer === "download" && !hasDownloadFile(data)
+        ? `${title} is saved as a draft. Add its files after choosing a plan`
+        : `${title} is saved. It goes live with your school`;
+}
+
+/** Whether the course step has a first lesson with something in it, saved live. */
+export function wantsCourseLesson(data: Pick<WizardData, "course">): boolean {
+  const { lessonKind, lessonBody, video } = data.course;
+  return lessonKind === "video" ? Boolean(video?.mediaId) : Boolean(lessonBody.trim());
+}
+
+/** A course that stayed a draft because it has no live lesson (#1353). */
+export function courseWaitsForLesson(data: WizardData): boolean {
+  return data.offer === "course" && data.refs.published === false && !isHiddenPaidOffer(data);
+}
+
+/** Whether the download step has an uploaded file. */
+function hasDownloadFile(data: Pick<WizardData, "download">): boolean {
+  return data.download.files.some((file) => file.status === "done");
+}
+
+/** A download that stayed a draft because it has no files (#1393). */
+export function downloadWaitsForFiles(data: WizardData): boolean {
+  return (
+    data.offer === "download" && data.refs.published === false && !isHiddenPaidOffer(data)
+  );
 }
 
 /** A paid offer that goes live without a price: it is saved, hidden. */
@@ -980,18 +1023,27 @@ export function offerIsLive(data: WizardData): boolean {
 /**
  * The "You're live" step's heading. A school whose CourseLit plan isn't in
  * place yet (an additional school waits in `pending_checkout`) is offline, so
- * it never says "is live" (see `schoolGoesLive`).
+ * it never says "is live" (see `schoolGoesLive`). Neither does one that is
+ * still being switched on (`siteSwitchingOn`).
  */
 export function liveStepCopy(
   data: WizardData,
   schoolName: string,
   online: boolean,
+  switchingOn = false,
 ): { eyebrow: string; title: string; sub: string } {
   if (!online) {
     return {
       eyebrow: "Saved",
       title: `${schoolName} isn't live yet`,
       sub: "Everything you entered is saved. Your site stays offline until you pick a CourseLit plan.",
+    };
+  }
+  if (switchingOn) {
+    return {
+      eyebrow: "Almost live",
+      title: `${schoolName} is almost live`,
+      sub: "We're switching your site on. It can take a few minutes, and this page tells you when it's ready.",
     };
   }
   return { eyebrow: "You're live", title: `${schoolName} is live`, sub: liveSubtitle(data) };
@@ -1001,6 +1053,12 @@ export function liveSubtitle(data: WizardData): string {
   const title = offerTitleOr(data);
   if (!data.offer) {
     return "Your site is up. Add your first course, community or download from the dashboard.";
+  }
+  if (courseWaitsForLesson(data)) {
+    return `Your site is up. ${title} is saved as a draft. Add a live lesson to publish it.`;
+  }
+  if (downloadWaitsForFiles(data)) {
+    return `Your site is up. ${title} is saved as a draft. Add its files to publish it.`;
   }
   if (!offerIsLive(data)) {
     return `Your site is up. ${title} appears once you connect payments and add a price.`;
@@ -1013,7 +1071,11 @@ export function liveSubtitle(data: WizardData): string {
 export function laterItems(data: WizardData, online = true): string[] {
   const items: string[] = [];
   if (!online) items.push("Pick a CourseLit plan to put your site online");
-  if (data.offer && !offerIsLive(data)) {
+  if (courseWaitsForLesson(data)) {
+    items.push(`Add a live lesson to publish ${offerTitleInSentence(data)}`);
+  } else if (downloadWaitsForFiles(data)) {
+    items.push(`Add files to publish ${offerTitleInSentence(data)}`);
+  } else if (data.offer && !offerIsLive(data)) {
     items.push(
       `Connect payments and add a price to publish ${offerTitleInSentence(data)}`,
     );

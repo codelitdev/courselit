@@ -6,10 +6,25 @@ import type { SignInMethod } from "./sign-in-policy.js";
 import type { AppDb } from "./types.js";
 
 /**
+ * Who reaches a course's discussion: the team while discussions are on, and
+ * learners only while the course is also published, like its lessons.
+ */
+export function courseDiscussionReach(product: {
+  discussions: boolean;
+  status: "draft" | "published";
+}): { learners: boolean; team: boolean } {
+  return {
+    learners: product.discussions && product.status === "published",
+    team: product.discussions,
+  };
+}
+
+/**
  * Who owns each space: a product's discussions, or the school's community
  * (every other space). A space is live, and visible to learners, only while
- * its owner is switched on: the product has discussions enabled, or the
- * community is launched.
+ * its owner is switched on: the product is published with discussions
+ * enabled, or the community is launched. The school's team also reaches the
+ * discussion of a course that is offline.
  */
 export async function spaceOwnership(db: AppDb, schoolId: string) {
   const [productRows, communityRows] = await Promise.all([
@@ -17,6 +32,7 @@ export async function spaceOwnership(db: AppDb, schoolId: string) {
       .select({
         spaceId: schema.products.discussionSpaceId,
         discussions: schema.products.discussions,
+        status: schema.products.status,
       })
       .from(schema.products)
       .where(
@@ -28,22 +44,27 @@ export async function spaceOwnership(db: AppDb, schoolId: string) {
       .where(and(eq(schema.communities.schoolId, schoolId), isNull(schema.communities.deletedAt)))
       .limit(1),
   ]);
-  /** Course discussion space id → whether the course's discussions are on. */
-  const productSpaces = new Map<string, boolean>();
+  /** Course discussion space id → whether learners and the team reach it. */
+  const productSpaces = new Map<string, { learners: boolean; team: boolean }>();
   for (const row of productRows) {
-    if (row.spaceId) productSpaces.set(row.spaceId, row.discussions);
+    if (row.spaceId) productSpaces.set(row.spaceId, courseDiscussionReach(row));
   }
   const communityLaunched = communityRows[0]?.enabled === true;
   return {
     productSpaces,
+    /** Whether learners with access may open the space now. */
     isLive(spaceId: string) {
-      return productSpaces.get(spaceId) ?? communityLaunched;
+      return productSpaces.get(spaceId)?.learners ?? communityLaunched;
+    },
+    /** Whether the team members who manage the space may open it now. */
+    isOpenToTeam(spaceId: string) {
+      return productSpaces.get(spaceId)?.team ?? communityLaunched;
     },
   };
 }
 
 /**
- * The live spaces a school account reaches as a member of the school's team,
+ * The open spaces a school account reaches as a member of the school's team,
  * without buying or joining anything. A product's discussion belongs to the
  * course, so it follows `products:write`; the community's spaces follow
  * `communities:moderate`. The owner has both. Team members may also post in
@@ -107,7 +128,7 @@ function staffSpacesFrom(
 ): Set<string> {
   return new Set(
     spaceIds.filter((id) => {
-      if (!ownership.isLive(id)) return false;
+      if (!ownership.isOpenToTeam(id)) return false;
       return ownership.productSpaces.has(id) ? reach.products : reach.community;
     }),
   );

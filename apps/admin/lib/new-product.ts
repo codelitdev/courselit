@@ -7,17 +7,6 @@ export type NewProductKind = "course" | "download";
 /** How people get a download: bought (or joined on a plan), or free for an email. */
 export type DownloadAccess = "sell" | "lead";
 
-/** The slug the API gives a new product with this title (see products.ts). */
-export function productSlugPreview(title: string): string {
-  return title
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 200)
-    .replace(/-$/g, "");
-}
-
 /** "school.example/p/", or a placeholder when the school has no address yet. */
 export function storefrontLinkPrefix(origin: string | null | undefined): string {
   if (origin) {

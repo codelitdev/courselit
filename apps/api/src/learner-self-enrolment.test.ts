@@ -187,4 +187,67 @@ describe.serial("learners enrolling themselves", () => {
     });
     expect(await memberships(id)).toMatchObject([{ status: "rejected" }]);
   });
+
+  const grant = (productId: string, email: string) =>
+    dispatch(runtime, {
+      method: "POST",
+      path: "/v1/memberships",
+      headers: staff,
+      body: { productId, email },
+    });
+
+  it("lets staff give access to a product that is only sold", async () => {
+    const { id } = await course("Paid only, given", [PAID]);
+    expect(await grant(id, "paid-elsewhere@example.com")).toMatchObject({
+      status: 201,
+      body: { status: "active", paymentPlanId: null, subscriptionId: null },
+    });
+    const [membership] = await memberships(id);
+    expect(membership).toMatchObject({
+      status: "active",
+      paymentPlanId: null,
+      subscriptionId: null,
+      sessionId: null,
+    });
+    // No sale: no checkout, payment, invoice or purchase.
+    expect(await runtime.db.select().from(schema.storefrontPayments)).toEqual([]);
+    const purchases = await runtime.db
+      .select()
+      .from(schema.activities)
+      .where(eq(schema.activities.entityId, id));
+    expect(purchases.map((activity) => activity.type)).toEqual(["enrolled"]);
+    // Learners themselves still have to pay.
+    expect(await enrol(id)).toMatchObject({
+      status: 409,
+      body: { details: { reason: "checkout_required" } },
+    });
+  });
+
+  it("takes over from a learner's unpaid checkout when staff give access", async () => {
+    const { id, planIds } = await course("Given instead", [PAID]);
+    const checkout = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/learner/checkout",
+      headers: { ...learner, "idempotency-key": "given-instead" },
+      body: { planId: planIds[0] },
+    });
+    expect(checkout.status).toBe(201);
+    expect((await grant(id, "enrols@example.com")).status).toBe(201);
+    expect(await memberships(id)).toMatchObject([
+      { status: "active", paymentPlanId: null, sessionId: null },
+    ]);
+  });
+
+  it("doesn't let staff's grant bring back a learner they turned away", async () => {
+    const { id } = await course("Turned away, paid", [PAID]);
+    expect((await grant(id, "enrols@example.com")).status).toBe(201);
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "rejected" })
+      .where(eq(schema.learnerMemberships.entityId, id));
+    expect(await grant(id, "enrols@example.com")).toMatchObject({
+      status: 409,
+      body: { details: { reason: "membership_rejected" } },
+    });
+  });
 });

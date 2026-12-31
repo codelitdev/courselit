@@ -56,7 +56,8 @@ export async function ownerEmail(db: AppDb, schoolId: string): Promise<string | 
 
 /**
  * Emails the owner once per notice and grace period. The notice is recorded
- * in `rate_limit_events`, so running the job again never sends it twice.
+ * in `rate_limit_events`, in one transaction with the queued email, so running
+ * the job again never sends it twice and a crash never loses it.
  */
 async function noticeOwnerOnce(
   deps: LifecycleDeps,
@@ -86,34 +87,37 @@ async function noticeOwnerOnce(
   if (sent) return false;
   const to = await ownerEmail(deps.db, input.schoolId);
   if (!to) return false;
-  await deps.db.insert(schema.rateLimitEvents).values({
-    id: uuidv7(deps.clock),
-    schoolId: input.schoolId,
-    userId: "system",
-    scope: "lifecycle_notice",
-    action: input.notice,
-    subjectId: marker,
-    fingerprint: null,
-    createdAt: deps.clock.now(),
-  });
   const rendered = renderSchoolEmail({
     schoolName: input.schoolName,
     paragraphs: input.lines,
     button: input.button ?? { label: "Choose a plan", url: `${adminOrigin()}/account/billing` },
     footer: { text: "You're receiving this because you own this school." },
   });
-  await queueSchoolEmail(
-    deps.db,
-    input.schoolId,
-    {
-      to,
-      subject: input.subject,
-      ...rendered,
-      idempotencyKey: `lifecycle:${input.notice}:${marker}`,
-    },
-    deps.clock,
-    "staff",
-  );
+  await deps.db.transaction(async (transaction) => {
+    const tx = transaction as unknown as AppDb;
+    await tx.insert(schema.rateLimitEvents).values({
+      id: uuidv7(deps.clock),
+      schoolId: input.schoolId,
+      userId: "system",
+      scope: "lifecycle_notice",
+      action: input.notice,
+      subjectId: marker,
+      fingerprint: null,
+      createdAt: deps.clock.now(),
+    });
+    await queueSchoolEmail(
+      tx,
+      input.schoolId,
+      {
+        to,
+        subject: input.subject,
+        ...rendered,
+        idempotencyKey: `lifecycle:${input.notice}:${marker}`,
+      },
+      deps.clock,
+      "staff",
+    );
+  });
   return true;
 }
 
@@ -291,6 +295,10 @@ async function applySchoolLifecycle(
   if (plan.reason === "imported") return "unchanged";
   if (plan.reason === "pending_checkout") {
     if (now.getTime() - school.createdAt.getTime() >= PENDING_CHECKOUT_DAYS * DAY) {
+      // Its owner may be paying right now. Checkouts expire, so this only
+      // puts the removal off.
+      const { pendingCheckout } = await deps.billing.commercialState(schoolId);
+      if (pendingCheckout) return "unchanged";
       // It never paid and holds nothing: remove it.
       await deps.db
         .update(schema.schools)
@@ -303,26 +311,34 @@ async function applySchoolLifecycle(
 
   if (school.status === "active") {
     const graceEndsAt = new Date(now.getTime() + GRACE_DAYS * DAY);
-    await deps.db
-      .update(schema.schools)
-      .set({ status: "read_only", graceEndsAt, updatedAt: now })
-      .where(eq(schema.schools.id, schoolId));
-    await deps.db
-      .update(schema.schoolTrials)
-      .set({ endedAt: now, endReason: "expired" })
-      .where(and(eq(schema.schoolTrials.schoolId, schoolId), isNull(schema.schoolTrials.endedAt)));
-    await noticeOwnerOnce(deps, {
-      schoolId,
-      schoolName: school.name,
-      notice: "read_only",
-      graceEndsAt,
-      subject: `${school.name} is now read-only`,
-      lines: [
-        `${school.name} no longer has a CourseLit plan, so it's read-only: learners can still reach what they have, but nobody can buy or join, and nothing can be changed.`,
-        `Pick Pro or Business before ${formatDate(graceEndsAt)} to bring everything back. After that date the school and all of its data, including your learners' access, are deleted.`,
-      ],
+    // Together: once the school is read-only, nothing sends this notice again.
+    const changed = await deps.db.transaction(async (transaction) => {
+      const tx = transaction as unknown as AppDb;
+      const closed = await tx
+        .update(schema.schools)
+        .set({ status: "read_only", graceEndsAt, updatedAt: now })
+        .where(and(eq(schema.schools.id, schoolId), eq(schema.schools.status, "active")))
+        .returning({ id: schema.schools.id });
+      // Another worker got here first, and told the owner.
+      if (closed.length === 0) return false;
+      await tx
+        .update(schema.schoolTrials)
+        .set({ endedAt: now, endReason: "expired" })
+        .where(and(eq(schema.schoolTrials.schoolId, schoolId), isNull(schema.schoolTrials.endedAt)));
+      await noticeOwnerOnce({ ...deps, db: tx }, {
+        schoolId,
+        schoolName: school.name,
+        notice: "read_only",
+        graceEndsAt,
+        subject: `${school.name} is now read-only`,
+        lines: [
+          `${school.name} no longer has a CourseLit plan, so it's read-only: learners can still reach what they have, but nobody can buy or join, and nothing can be changed.`,
+          `Pick Pro or Business before ${formatDate(graceEndsAt)} to bring everything back. After that date the school and all of its data, including your learners' access, can be permanently deleted at any time.`,
+        ],
+      });
+      return true;
     });
-    return "read_only";
+    return changed ? "read_only" : "unchanged";
   }
 
   if (school.status === "read_only" && school.graceEndsAt) {
@@ -336,11 +352,11 @@ async function applySchoolLifecycle(
         graceEndsAt: school.graceEndsAt,
         subject:
           notice === "deletion_1d"
-            ? `${school.name} will be deleted tomorrow`
-            : `${school.name} will be deleted in 7 days`,
+            ? `${school.name} can be deleted from tomorrow`
+            : `${school.name} can be deleted in 7 days`,
         lines: [
-          `${school.name} has been read-only since its plan ended. On ${formatDate(school.graceEndsAt)} it will be deleted with all of its data, and your learners will lose access.`,
-          "Pick Pro or Business to keep it.",
+          `${school.name} has been read-only since its plan ended. After ${formatDate(school.graceEndsAt)}, the school and all of its data can be permanently deleted at any time, and your learners will lose access.`,
+          "Pick Pro or Business before then to keep it.",
         ],
       });
       return sent ? "warned" : "unchanged";

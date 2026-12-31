@@ -166,6 +166,8 @@ When someone posts, comments, replies, reacts or mentions them, members are noti
 
 A member can move to another paid plan of your community, for example to open a space their plan doesn't include. **Upgrade to** on a locked space opens checkout for that plan. Checkout says they're already a member and lists your paid plans other than theirs. They keep their current plan, and their role, until the payment goes through; then their membership moves to the new plan and the space opens. If the payment fails, nothing changes.
 
+If their current plan includes products the new one doesn't, checkout names them, because the member loses that access when they switch. See [When a member changes plan](/docs/communities/included-products#when-a-member-changes-plan).
+
 A member paying by subscription or installments can switch too. Checkout tells them their current billing stops once the new plan is paid. When the payment goes through, their old subscription, or their remaining installments, is cancelled right away through your payment provider. Nothing is prorated or refunded for time already paid. Later notices from your payment provider about the old subscription, such as its cancellation, don't change the new membership.
 
 If your payment provider doesn't cancel the old subscription, the member still moves to the new plan. You and everyone who manages payments get a notification with the subscription's ID, so you can cancel it in your payment provider's dashboard and the member isn't charged twice. CourseLit also tries the cancellation again the next time it hears about the new plan's payment.

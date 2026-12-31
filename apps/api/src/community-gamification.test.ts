@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import type { Clock } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
-import { learnerLeaderboardEntries } from "./community-gamification.js";
+import {
+  learnerLeaderboardEntries,
+  pointsForNewComment,
+  pointsForNewPost,
+} from "./community-gamification.js";
 import * as schema from "./db/schema/index.js";
 import { createPgliteRuntime, type Runtime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
@@ -382,6 +386,40 @@ describe.serial("community gamification (#993)", () => {
     expect(rows.filter((row) => row.points > 0)).toHaveLength(5);
     expect(rows.filter((row) => row.points < 0)).toHaveLength(5);
     expect(rows.reduce((sum, row) => sum + row.points, 0)).toBe(0);
+  });
+
+  it("earns a muted member nothing for writing in a course discussion", async () => {
+    const t = await setup();
+    await t.settings({ enabled: true });
+    const alice = await t.member("alice@example.com");
+    const input = { schoolId: t.world.schoolA.id, schoolAccountId: alice.accountId };
+    const mute = (mutedUntil: Date | null) =>
+      t.runtime.db
+        .update(schema.learnerMemberships)
+        .set({ mutedAt: t.clock.now(), mutedUntil })
+        .where(eq(schema.learnerMemberships.schoolAccountId, alice.accountId));
+
+    await mute(null);
+    await pointsForNewPost(
+      t.runtime.db,
+      { ...input, postId: crypto.randomUUID() },
+      t.clock,
+    );
+    await pointsForNewComment(
+      t.runtime.db,
+      { ...input, commentId: crypto.randomUUID() },
+      t.clock,
+    );
+    expect(await t.ledger()).toHaveLength(0);
+
+    // A mute that has run out no longer counts.
+    await mute(new Date(t.clock.now().getTime() - 1));
+    await pointsForNewComment(
+      t.runtime.db,
+      { ...input, commentId: crypto.randomUUID() },
+      t.clock,
+    );
+    expect(await t.total(alice)).toBe(2);
   });
 
   it("caps reaction points a day in the school's time zone", async () => {

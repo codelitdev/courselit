@@ -42,6 +42,8 @@ const READ_ONLY_LEARNER_WRITES: ReadonlySet<string> = new Set([
   "updateLearnerCommunityProfile",
   "updateLearnerCommunityWelcome",
   "cancelLearnerProductSubscription",
+  // Leaving stops the community subscription's billing.
+  "leaveLearnerCommunity",
   "learnerCompleteLesson",
   "evaluateLearnerQuiz",
   "updateLearnerScormRuntime",
@@ -57,7 +59,13 @@ const READ_ONLY_LEARNER_WRITES: ReadonlySet<string> = new Set([
   "linkLearnerCookieConsent",
 ]);
 
-const isRead = (method: string) => method === "GET" || method === "HEAD";
+/** Operations that only read, but are a POST because their input is a body. */
+const READING_POSTS: ReadonlySet<string> = new Set(["filterPreviewContacts"]);
+
+const isRead = (method: string, operationId: string | null) =>
+  method === "GET" ||
+  method === "HEAD" ||
+  (operationId !== null && READING_POSTS.has(operationId));
 
 /**
  * Whether a school in `status` lets `actor` run `operationId`. It is an
@@ -73,7 +81,7 @@ export function schoolStateAllows(input: {
   operationId: string | null;
 }): boolean {
   const { status, actor, method, operationId } = input;
-  const read = isRead(method);
+  const read = isRead(method, operationId);
   switch (status) {
     case "active":
     case "maintenance":

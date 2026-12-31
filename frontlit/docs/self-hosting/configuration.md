@@ -45,6 +45,14 @@ Anyone can still sign in. Others join the school when its owner invites them to 
 | `CUSTOM_DOMAIN_A_RECORDS` | Optional | none | Comma-separated IP addresses shown to schools as A records for apex domains |
 | `PAYMENT_WEBHOOK_BASE_URL` | Optional | `WEB_ORIGIN` followed by `/api` | The public address payment providers call with events. Set it when the admin origin cannot be reached from the internet. |
 
+### Proxy and website cache
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `TRUST_PROXY` | Needed when your proxy has a public address | Private and loopback addresses | Which proxies the API trusts to report a visitor's address. Set a number of hops, such as `1`, or a comma-separated list of addresses and subnets. Without it, all visitors behind a proxy with a public address count as one address for rate limits. |
+| `STOREFRONT_INTERNAL_URL` | Recommended | none | The address at which the API reaches the storefront, for example `http://storefront:3001`. The API uses it to tell the storefront that a website changed. |
+| `STOREFRONT_REVALIDATE_SECRET` | Recommended | none | A long random value shared with the storefront. Without both this and `STOREFRONT_INTERNAL_URL`, website changes appear only when the storefront's one-minute cache runs out. It also gives the storefront its own request limit, so filling its page cache isn't limited like a single visitor. |
+
 ### Media storage
 
 | Variable | Required | Default | Purpose |
@@ -78,18 +86,33 @@ In the email service, give the organization a default email provider and turn on
 
 | Variable | Purpose |
 | --- | --- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on Google sign-in. Set both. The Google redirect address is `PUBLIC_API_URL` followed by `/api/auth/callback/google`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on Google sign-in for learners and for your team. Set both, and add two redirect addresses to the Google OAuth client. See [Google sign-in](#google-sign-in). |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Turn on Cloudflare Turnstile on sign-in and public forms. Set both. |
+| `TERMS_URL`, `PRIVACY_URL` | Full `https` addresses of your terms of service and privacy policy. The sign-in page for connected apps then says that people who continue agree to the terms and acknowledge the policy. Set either or both, and give the admin the same values. |
 | `UNSPLASH_ACCESS_KEY` | Turn on the Unsplash image search in the media picker |
 | `GIPHY_API_KEY` | Turn on GIF search in community posts |
 | `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` | Turn on [push notifications](/docs/learners/install-app#push-notifications) for learners. Generate the pair once with `bunx web-push generate-vapid-keys` and keep it: a new pair breaks every existing push subscription, and learners must turn push on again. |
 | `WEB_PUSH_VAPID_SUBJECT` | A `mailto:` address or `https:` URL that push services can use to contact you about your server's pushes. Defaults to `mailto:support@courselit.app`; set your own. |
+
+### Google sign-in
+
+Create an OAuth client of the type **Web application** in the Google Cloud console and add both of these under **Authorized redirect URIs**:
+
+| Address | Used for |
+| --- | --- |
+| `PUBLIC_API_URL` followed by `/api/auth/callback/google` | Learners on school websites, and connecting apps such as AI assistants |
+| `WEB_ORIGIN` followed by `/api/auth/callback/google` | School owners and team members on the admin sign-in page |
+
+For example, `https://api.example.com/api/auth/callback/google` and `https://admin.example.com/api/auth/callback/google`. If the admin and the API share one address, you need only that one.
+
+People must open the admin at the exact address in `WEB_ORIGIN`. If your proxy changes the `Host` header on the way to the admin, have it send the original in `X-Forwarded-Host`. Otherwise Google sign-in returns to the wrong address and fails. Without the keys, neither sign-in page shows a Google button.
 
 ### Limits and logging
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `RATE_LIMIT_PER_MINUTE` | `1200` per address in production, 10,000 otherwise | Requests per client address per minute. See [Rate limits and retries](/docs/developers/rate-limits-and-retries). |
+| `SYSTEM_EMAIL_CONCURRENCY` | `8` | How many system emails each worker sends at the same time, from 1 to 50 |
 | `SIGNUP_BLOCK_DISPOSABLE` | `true` | Refuse new admin accounts on disposable (temporary) email domains. Set to `false` to allow them. Existing accounts and learners are not affected. |
 | `LOG_LEVEL` | `info` | Log verbosity |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | unset; host `https://us.i.posthog.com` | Send product analytics (sign-up, school setup, billing and learner milestones, grouped by school), error reports and logs to PostHog |
@@ -104,6 +127,7 @@ Payment provider keys for learner purchases are not environment variables. Each 
 | --- | --- | --- | --- |
 | `API_URL` | Required | `http://127.0.0.1:4000` | The address of the API that the admin server calls. It is read at runtime. |
 | `PORT` | Optional | `3000` in the image | The listening port |
+| `TERMS_URL`, `PRIVACY_URL` | Optional | unset | The same values as on the API. The admin sign-in page then shows the same notice. |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | Optional | unset | Browser analytics, browser errors and server rendering errors |
 | `DEPLOY_ENV` | Optional | none | A label for the environment, passed to analytics |
 
@@ -113,6 +137,7 @@ Payment provider keys for learner purchases are not environment variables. Each 
 | --- | --- | --- | --- |
 | `API_URL` | Required | `http://127.0.0.1:4000` | The address of the API that the storefront server calls |
 | `PORT` | Optional | `3001` in the image | The listening port |
+| `STOREFRONT_REVALIDATE_SECRET` | Recommended | none | The same value as on the API. Without it, website changes wait for the one-minute cache. |
 | `SCORM_CACHE_DIR` | Optional | A `courselit-scorm` folder in the system temp directory | Where SCORM packages are unpacked for learners |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | Optional | unset | Server rendering error reports. Learners' browsers are never tracked. |
 | `DEPLOY_ENV` | Optional | none | A label for the environment, passed to error reports |

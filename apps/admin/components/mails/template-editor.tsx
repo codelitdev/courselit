@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/codelit/button";
 import { Input } from "@/components/ui/codelit/input";
 import { CourseLitEmailEditor } from "@/components/mails/courselit-email-editor";
 import { EditorBackButton, useUnsavedChangesWarning } from "@/components/mails/unsaved-changes";
+import { assertPickedImagesExist } from "@/lib/email-library-images";
 
 type MailTemplate = {
   id: string;
@@ -66,7 +67,7 @@ export function MailTemplateEditor({ templateId }: { templateId: string }) {
   const emailRef = useRef<Email | null>(null);
   const revisionRef = useRef(0);
   const savingRef = useRef(false);
-  useUnsavedChangesWarning(!saved && Boolean(email));
+  useUnsavedChangesWarning(!saved && Boolean(email), saveTemplate);
 
   useEffect(() => {
     let active = true;
@@ -147,6 +148,10 @@ export function MailTemplateEditor({ templateId }: { templateId: string }) {
     setSaving(true);
     setError(null);
     try {
+      await assertPickedImagesExist(
+        (path, init) => fetch(path, { ...init, headers: { "x-school-id": schoolId } }),
+        emailRef.current,
+      );
       const response = await fetch(
         `/api/v1/school/mails/templates/${encodeURIComponent(templateId)}`,
         {

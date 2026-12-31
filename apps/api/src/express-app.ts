@@ -1,24 +1,33 @@
-import { billingWebhookPath, handleBillingWebhook } from "@codelitdev/platform/billing";
-import { createOAuthPagesRouter } from "@codelitdev/oauth-server-kit/express";
+import {
+  createClientIpMiddleware,
+  createOAuthPagesRouter,
+  parseTrustProxy,
+} from "@codelitdev/oauth-server-kit/express";
 import { createMcpOAuthDiscoveryRoutes } from "@codelitdev/oauth-server-kit/mcp";
 import {
   createPlatformError,
   readOrCreateRequestId,
   toPublicHttpError,
 } from "@codelitdev/platform";
+import { billingWebhookPath, handleBillingWebhook } from "@codelitdev/platform/billing";
 import { contract } from "@courselit/api-contract";
+import { googleSignInErrorMessage } from "@courselit/api-contract/google-sign-in";
 import { createExpressEndpoints, initServer } from "@ts-rest/express";
 import { toNodeHandler } from "better-auth/node";
 import express, { type Express, type RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
-import {
-  createClientIpMiddleware,
-  parseTrustProxy,
-} from "@codelitdev/oauth-server-kit/express";
-import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
-import { captchaSettings } from "./captcha.js";
 import swaggerUi from "swagger-ui-express";
+import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
+import { authenticateHttpRequest } from "./auth/authenticate.js";
+import { isDashboardGoogleRequest } from "./auth/better-auth.js";
+import {
+  authorizeOperationCredential,
+  type CredentialKind,
+  operationPermissionsAllow,
+} from "./auth/operation-policy.js";
 import { AUTH_BASE_PATH, MCP_SCOPES_SUPPORTED } from "./auth/options.js";
+import { captchaSettings } from "./captcha.js";
+import { connectAppProblem } from "./consent-account.js";
 import type { DispatchDeps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { attachmentDisposition, serveLearnerDownload } from "./downloads.js";
@@ -29,19 +38,19 @@ import {
   authenticateLearner,
   isSecureCookieUrl,
 } from "./learners.js";
+import { subscribeToNotifications } from "./notification-stream.js";
 import { createOpenApiDocument } from "./openapi.js";
-import { authenticateHttpRequest } from "./auth/authenticate.js";
-import {
-  authorizeOperationCredential,
-  type CredentialKind,
-  operationPermissionsAllow,
-} from "./auth/operation-policy.js";
-import { resolveSchoolContext } from "./school-context.js";
 import {
   fixedWindowRetryAfterSeconds,
   mirrorBetterAuthRetryAfter,
 } from "./rate-limit-retry.js";
-import { subscribeToNotifications } from "./notification-stream.js";
+import { resolveSchoolContext } from "./school-context.js";
+import { platformGoogleAvailable } from "./sign-in-policy.js";
+import {
+  isStorefrontRequest,
+  STOREFRONT_HEADER,
+  STOREFRONT_REQUESTS_PER_MINUTE,
+} from "./storefront-identity.js";
 
 export function createExpressApp(deps: DispatchDeps): Express {
   const app = express();
@@ -68,7 +77,9 @@ export function createExpressApp(deps: DispatchDeps): Express {
     res.setHeader("X-Request-ID", requestId);
     const now = Date.now();
     const clientIp = String(req.headers[CLIENT_IP_HEADER] ?? "unknown");
-    const key = clientIp;
+    const storefront = isStorefrontRequest(req.headers[STOREFRONT_HEADER]);
+    delete req.headers[STOREFRONT_HEADER];
+    const key = storefront ? "storefront" : clientIp;
     const isLoopback =
       clientIp === "127.0.0.1" ||
       clientIp === "::1" ||
@@ -78,9 +89,14 @@ export function createExpressApp(deps: DispatchDeps): Express {
     const configuredLimit = process.env.RATE_LIMIT_PER_MINUTE
       ? Number.parseInt(process.env.RATE_LIMIT_PER_MINUTE, 10)
       : undefined;
-    const maxRequests =
-      configuredLimit ??
-      (process.env.NODE_ENV === "production" ? (isLoopback ? 10_000 : 1_200) : 10_000);
+    const maxRequests = storefront
+      ? STOREFRONT_REQUESTS_PER_MINUTE
+      : (configuredLimit ??
+        (process.env.NODE_ENV === "production"
+          ? isLoopback
+            ? 10_000
+            : 1_200
+          : 10_000));
 
     const window = Math.floor(now / 60_000);
     if (buckets.size > 10_000) buckets.clear();
@@ -102,6 +118,9 @@ export function createExpressApp(deps: DispatchDeps): Express {
     next();
   });
   const authNodeHandler = toNodeHandler(deps.auth.auth);
+  const dashboardGoogleHandler = deps.auth.dashboardGoogleAuth
+    ? toNodeHandler(deps.auth.dashboardGoogleAuth)
+    : null;
   app.use(
     createMcpOAuthDiscoveryRoutes({
       auth: deps.auth.auth,
@@ -134,7 +153,15 @@ export function createExpressApp(deps: DispatchDeps): Express {
       Buffer.isBuffer(req.body) && req.body.length > 0
         ? req.body.toString("utf8")
         : undefined;
-    authNodeHandler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
+    const handler =
+      dashboardGoogleHandler &&
+      isDashboardGoogleRequest(deps.auth.webOrigin, {
+        path: req.path,
+        forwardedHost: req.headers["x-forwarded-host"],
+      })
+        ? dashboardGoogleHandler
+        : authNodeHandler;
+    handler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
   });
   registerLearnerGoogleRoutes(app, deps);
   registerLearnerSsoRoutes(app, deps);
@@ -148,10 +175,28 @@ export function createExpressApp(deps: DispatchDeps): Express {
       logoUrl: new URL("/icon.svg", deps.auth.webOrigin).toString(),
       faviconUrl: new URL("/icon.svg", deps.auth.webOrigin).toString(),
       primaryColor: "oklch(0.6 0.14 30)",
-      loginMethods: [{ type: "email-otp" }],
+      loginMethods: [
+        { type: "email-otp" },
+        ...(platformGoogleAvailable()
+          ? [
+              {
+                type: "social" as const,
+                providerId: "google",
+                label: "Continue with Google",
+              },
+            ]
+          : []),
+      ],
+      signInErrorMessage: googleSignInErrorMessage,
       ...(captcha
         ? { captcha: { provider: "cloudflare-turnstile", siteKey: captcha.siteKey } }
         : {}),
+      termsUrl: process.env.TERMS_URL?.trim() || undefined,
+      privacyUrl: process.env.PRIVACY_URL?.trim() || undefined,
+      consent: {
+        auth: deps.auth.auth,
+        accountProblem: ({ id }) => connectAppProblem(deps, id),
+      },
     }),
   );
   // Swagger typings can resolve a separate Express type version, so
@@ -170,10 +215,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     }) as unknown as RequestHandler,
   );
   app.post(
-    [
-      "/v1/storefront/webhooks/stripe",
-      "/v1/storefront/webhooks/razorpay",
-    ],
+    ["/v1/storefront/webhooks/stripe", "/v1/storefront/webhooks/razorpay"],
     express.raw({ type: "application/json", limit: "256kb" }),
     async (req, res, next) => {
       try {
@@ -509,6 +551,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     ready: forward,
     resolvePublicHost: forward,
     getCaptchaConfig: forward,
+    getDashboardSignInMethods: forward,
     getPublicProduct: forward,
     getPublicLoginMethods: forward,
     signUpForLeadMagnet: forward,

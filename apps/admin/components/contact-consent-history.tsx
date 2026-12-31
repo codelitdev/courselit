@@ -4,7 +4,7 @@ import { Badge } from "@codelitdev/design-system";
 import type { ContactConsentRecord } from "@courselit/api-contract";
 import { ChevronDown, History, MailCheck, MailX, ShieldOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import {
   Card,
   CardContent,
@@ -199,7 +199,7 @@ export function ContactConsentHistory({
             </Button>
           </div>
         ) : !records ? (
-          <CourseLitLoading label="Loading consent history…" className="p-6" />
+          <CourseLitInlineLoading label="Loading consent history…" className="p-6" />
         ) : records.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No consent records. This contact hasn't opted in to marketing email.

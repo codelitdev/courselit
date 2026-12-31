@@ -79,7 +79,10 @@
     "freePlan": "Free",
     "gettingStarted": "Getting started",
     "firstLesson": "First lesson",
-    "firstSection": "First section"
+    "firstSection": "First section",
+    "communityName": "{school} community",
+    "communityDescription": "A place for {school} members to share their work, ask questions and learn together.",
+    "communityWelcome": "Welcome in! Start by saying hello and sharing what you'd like to work on."
   },
   "previewMode": "Preview mode",
   "cookieConsent": {

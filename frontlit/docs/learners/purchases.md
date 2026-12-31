@@ -12,7 +12,7 @@ A learner starts checkout from a product page with **Buy now**, or from your com
 
 - **Personal Information**: the signed-in learner's email and name. A learner who is not signed in uses the same sign-in form described in [Learner sign-in](/docs/learners/sign-in), so they can sign in without leaving checkout.
 - **Select Your Plan**: each plan with its name, description, price and the products it includes.
-- A question for the learner, only on free community plans where you approve members yourself.
+- A question for the learner, on every plan of a community where you approve members yourself.
 - An offer to add another product, when the plan has an [order bump](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump). Ticking it adds the product to the order.
 - An **Order summary** with the item, the plan and the **Total**. With an add-on ticked, it lists both items.
 
@@ -32,7 +32,7 @@ A learner who already has access sees "You already have access" with a button to
 
 ### After paying
 
-The page shows **Thank you for your purchase!** and confirms "Payment verified successfully. Your access is ready." once the payment provider confirms it. Until then it says the payment has not been received yet and offers **Check status again**. Other outcomes are shown as well: verification failed, payment cancelled, payment refunded, or under review.
+The page shows **Thank you for your purchase!** and confirms "Payment verified successfully. Your access is ready." once the payment provider confirms it. Until then it says the payment has not been received yet and offers **Check status again**. A learner who leaves the payment page without paying sees **Payment not completed** instead, with **Continue to payment** and a way back to the product. Other outcomes are shown as well: verification failed, payment cancelled, payment refunded, or under review.
 
 <Callout type="note" title="Payments need a connected provider">
 
@@ -43,7 +43,9 @@ Paid plans can only be created and sold when your school has a payment provider 
 ## Emails and notifications
 
 - The learner gets a receipt email for each payment, with the item, amount, date and order number. Free plans get a confirmation email instead. Renewals of subscriptions get a "Payment received" email.
-- You and team members who manage the product or community get a **New sale** notification in the admin.
+- When a payment is refunded in full, the learner gets an email with the amount and what they can no longer open.
+- When a subscription or free trial to a product is cancelled, by the learner or by you, the learner gets an email that says when their access ends. Members who leave a paid community get one too.
+- You and team members who manage the product or community get a notification in the admin for a new sale, a full refund, and a subscription or trial the learner cancelled.
 
 ## Purchases page
 
@@ -54,7 +56,9 @@ Learners open **Purchases** from the menu at the bottom of the dashboard sidebar
 - The amount, and how much was refunded for partly refunded orders.
 - A status: **Paid**, **Refunded**, **Disputed**, **Failed**, **Partly refunded** or **Free trial**.
 - A button to **Open course**, **Open download** or **Go to the community**, shown for paid purchases.
-- **Manage subscription** or **Manage membership** for paid subscriptions.
+- **Manage subscription** or **Manage membership** for paid subscriptions that still renew.
+- For a subscription whose last payment failed, a note that says so and a **Cancel subscription** button, so the learner can stop it and buy again. Installment plans for a product don't have the button.
+- For a cancelled subscription or trial, "Cancelled, access until" and the date. Once it's over, the card says "Subscription ended".
 
 The order number is the reference your learners can quote when they contact you. A learner with no purchases sees "No purchases yet" and a **Browse products** button.
 
@@ -64,7 +68,7 @@ The order number is the reference your learners can quote when they contact you.
 | --- | --- |
 | Subscription to a product | On **Products**, the card shows "Subscription active, renews on" and a date. **Cancel subscription** stops future charges and keeps access until the end of the paid period, then access ends. |
 | Installments | The card shows how many installments are paid, for example "2 of 6 installments paid". Installment plans cannot be cancelled by the learner. Remaining installments are charged automatically, and once all are paid the learner has lifetime access. |
-| Community subscription | Leaving the community cancels the billing and ends access right away. See [What members see](/docs/communities/member-experience). |
+| Community subscription | Leaving the community stops future charges and keeps access until the end of the paid period, then access ends. If the last payment failed, or the plan is paid in installments, leaving ends it right away. See [What members see](/docs/communities/member-experience). |
 
 You can also cancel a customer's subscription yourself, or remove access, from the product's [Customers](/docs/learners/product-customers) screen.
 
@@ -76,7 +80,7 @@ A subscription plan can have a [free trial](/docs/sales/free-trials). The learne
 
 The plan shows the trial, for example "Free for 7 days, then $29.00 / month". The order summary shows **Due today** with no amount to pay, the date of the first payment ("First charge on" and the date), and "Cancel any time before then and you won't be charged." The button reads **Start free trial**.
 
-- With Stripe, the learner enters a card, unless the school lets learners start without one. Then checkout says "No card needed to start your trial."
+- With Stripe, the learner enters a card. Nothing is charged.
 - With Razorpay, the learner approves a small payment that Razorpay refunds straight away, for example "A refundable ₹5 check confirms your payment method."
 - A discount code can't be used together with a trial: "This code can't be used with a free trial."
 - A learner who has already had a trial of the same product or community, or has paid for it before, sees "Your free trial has already been used." and pays the normal price straight away.
@@ -92,7 +96,7 @@ The learner isn't charged if they cancel before the trial ends:
 
 Access continues until the trial ends, then stops. For trials longer than 3 days, a reminder email arrives 3 days before the trial ends, with the date and amount of the first payment and a link to cancel.
 
-If the learner doesn't cancel, the first payment is taken when the trial ends, and the learner gets a normal receipt. If the learner started without a card and doesn't add one, access stops when the trial ends, and they get an email saying the trial has ended, with a link to subscribe.
+If the learner doesn't cancel, the first payment is taken when the trial ends, and the learner gets a normal receipt.
 
 ### On the Purchases page
 

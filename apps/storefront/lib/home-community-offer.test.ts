@@ -17,7 +17,14 @@ describe("communityHomeOffer", () => {
     expect(
       communityHomeOffer(community, [
         { amountMinor: 1000, currency: "USD", isDefault: false },
-        { amountMinor: 0, currency: "USD", isDefault: true },
+        {
+          amountMinor: 1200,
+          currency: "USD",
+          isDefault: true,
+          type: "subscription",
+          billingInterval: "month",
+          installmentCount: null,
+        },
       ]),
     ).toEqual({
       id: "com_1",
@@ -26,7 +33,10 @@ describe("communityHomeOffer", () => {
       title: "Desk Yoga Circle",
       description: "Daily practice together.",
       featuredImage: null,
-      priceMinor: 0,
+      priceMinor: 1200,
+      planType: "subscription",
+      billingInterval: "month",
+      installmentCount: null,
       currency: "USD",
       membersCount: 12,
     });

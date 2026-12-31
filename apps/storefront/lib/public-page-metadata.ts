@@ -1,6 +1,11 @@
 import { ogLocaleFor } from "@courselit/learner-i18n/locales";
 import type { Metadata } from "next";
-import type { PublicArticle, PublicPage, PublicSettings } from "./courselit-public";
+import type {
+  PublicArticle,
+  PublicPage,
+  PublicProductSummary,
+  PublicSettings,
+} from "./courselit-public";
 import { appleTouchIconPath, pwaIconPath, pwaIconVersion } from "./pwa";
 import {
   DEFAULT_SITE_LOGO_URL,
@@ -23,6 +28,25 @@ export function fallbackSocialImage(settings?: PublicSettings | null): string {
     settings?.logo?.mimeType === "image/svg+xml" ||
     /\.svg(\?|#|$)/i.test(logoUrl);
   return isSvg ? pwaIconPath("512", pwaIconVersion(settings)) : logoUrl;
+}
+
+/**
+ * The metadata of a product's sales page. An unlisted product is only for
+ * people with the link, so search engines never list it, whatever the page's
+ * own search setting says.
+ */
+export function metadataForProductPage(
+  page: PublicPage | null,
+  product: Pick<PublicProductSummary, "id" | "slug" | "title" | "privacy">,
+  settings?: PublicSettings | null,
+): Metadata {
+  return {
+    ...metadataForPublicPage(page, product.title, settings),
+    ...(product.privacy === "unlisted"
+      ? { robots: { index: false, follow: false } }
+      : {}),
+    alternates: { canonical: `/p/${encodeURIComponent(product.slug || product.id)}` },
+  };
 }
 
 export function metadataForPublicPage(

@@ -1,4 +1,5 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
+import { canonicalTimeZone } from "@courselit/api-contract";
 import { createLearnerTranslator, type LearnerTranslator } from "@courselit/learner-i18n";
 import { and, count, eq, gte } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -25,6 +26,14 @@ import type { AppDb } from "./types.js";
  * lead-magnet deliveries. Delivered by the worker through the school's
  * mailing team, so a slow or unavailable mailing service never fails the
  * request that caused the email. */
+/**
+ * The time zone for dates in a school's emails: the school's own, or UTC when
+ * it hasn't set one (or its zone is unknown).
+ */
+export function emailTimeZone(schoolTimeZone: string | null): string {
+  return (schoolTimeZone && canonicalTimeZone(schoolTimeZone)) || "UTC";
+}
+
 export type SendSchoolEmailPayload = {
   to: string;
   subject: string;

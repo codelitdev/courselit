@@ -1,4 +1,5 @@
 import type { PlatformRequestContext } from "@codelitdev/platform";
+import { SCORM_MAX_UPDATES } from "@courselit/api-contract/scorm";
 import {
   type Clock,
   createPlatformError,
@@ -8,7 +9,7 @@ import {
 } from "@codelitdev/platform";
 import { and, asc, eq } from "drizzle-orm";
 import { unzipSync } from "fflate";
-import { lessonUnlockAt, sectionUnlockAt } from "./catalog.js";
+import { lessonUnlockAt, replaceLessonMedia, sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { isScorm2004, organizationTitle, tagAttributes } from "./scorm-manifest.js";
@@ -16,7 +17,6 @@ import type { AppDb } from "./types.js";
 
 const DEFAULT_SCORM_STATE: Record<string, unknown> = { cmi: {} };
 const UNSAFE_PATH_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);
-const MAX_UPDATE_COUNT = 100;
 const MAX_PATH_LENGTH = 255;
 const MAX_STATE_BYTES = 256 * 1024;
 const MAX_PACKAGE_BYTES = 300 * 1024 * 1024;
@@ -243,7 +243,7 @@ export async function updateScormRuntimeState(
   { ok: true; value: ScormRuntimeStateDto } | { ok: false; error: PlatformError }
 > {
   const updateEntries = Object.entries(updates);
-  if (updateEntries.length === 0 || updateEntries.length > MAX_UPDATE_COUNT) {
+  if (updateEntries.length === 0 || updateEntries.length > SCORM_MAX_UPDATES) {
     return invalid("invalid_update_count");
   }
   if (
@@ -257,6 +257,13 @@ export async function updateScormRuntimeState(
   const access = await loadScormLessonAccess(db, input, clock.now());
   if (!access.ok) return access;
   return db.transaction(async (tx) => {
+    // Packages save several values at once. Each save rewrites the whole state,
+    // so they take turns, or the later one would drop what the other saved.
+    await tx
+      .select({ id: schema.learnerMemberships.id })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.id, access.value.membership.id))
+      .for("no key update");
     const rows = await tx
       .select({ state: schema.scormRuntimeStates.state })
       .from(schema.scormRuntimeStates)
@@ -473,10 +480,14 @@ export async function processScormPackage(
       scoCount: packageInfo.scoCount,
       fileCount: packageInfo.fileCount,
     };
-    await db
-      .update(schema.lessons)
-      .set({ content, updatedAt: now })
-      .where(eq(schema.lessons.id, row.lesson.id));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.lessons)
+        .set({ content, updatedAt: now })
+        .where(eq(schema.lessons.id, row.lesson.id));
+      // The player opens the lesson's own file, so the package becomes it.
+      await replaceLessonMedia(tx as unknown as AppDb, row.lesson, row.media.id, clock);
+    });
     return { ok: true, value: packageInfo };
   } catch (error) {
     const reason =

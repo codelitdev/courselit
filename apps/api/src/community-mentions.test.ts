@@ -263,6 +263,20 @@ describe("the @ picker", () => {
     expect(await suggestedNames("bob", "%")).toEqual([]);
   });
 
+  it("leaves out people who left the community, whatever they wrote in it", async () => {
+    const setStatus = async (status: "active" | "expired") =>
+      runtime.db
+        .update(schema.learnerMemberships)
+        .set({ status })
+        .where(
+          eq(schema.learnerMemberships.schoolAccountId, await accountIdOf("carol")),
+        );
+    await setStatus("expired");
+    expect(await suggestedNames("bob", "car")).toEqual([]);
+    await setStatus("active");
+    expect(await suggestedNames("bob", "car")).toEqual(["Carol Cook"]);
+  });
+
   it("adds members listed in the directory, only while it is on", async () => {
     expect(
       (
@@ -368,6 +382,23 @@ describe("mention notifications", () => {
     expect(comment_!.href).toBe(
       `/dashboard/s/${hangoutSpaceId}/${postId}#${created.id}`,
     );
+  });
+
+  it("follows a post that is edited and moved in one go", async () => {
+    const postId = await post("alice", hangoutSpaceId, doc("Moving"));
+    const bobBefore = await mentionCount("bob");
+    const moved = await request(
+      "PATCH",
+      `/v1/learner/community-posts/${postId}`,
+      people.alice!.headers,
+      { content: doc("Moving ", "@owner", " ", "@bob"), spaceId: loungeSpaceId },
+    );
+    expect(moved.status).toBe(200);
+    expect((await mentionNotifications("owner")).map((note) => note.href)).toContainEqual(
+      expect.stringContaining(`/dashboard/s/${loungeSpaceId}/${postId}`),
+    );
+    // Bob can't read the lounge, where the post is now.
+    expect(await mentionCount("bob")).toBe(bobBefore);
   });
 
   it("respects the learner's preference for mentions", async () => {

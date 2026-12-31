@@ -1,6 +1,7 @@
 import { contract } from "@courselit/api-contract";
 import { generateOpenApi } from "@ts-rest/open-api";
 import { getOperationPolicy } from "./auth/operation-policy.js";
+import { operationReference, operationTitle } from "./openapi-descriptions/index.js";
 
 const operationIdByRoute = new Map<unknown, string>(
   Object.entries(contract).map(([operationId, route]) => [route, operationId]),
@@ -238,6 +239,8 @@ export function createOpenApiDocument(publicApiUrl: string) {
           // The contract key, so tools such as the docs API reference get
           // stable, readable operation URLs (and MCP tool names match).
           operationId,
+          summary: operation.summary ?? operationTitle(operationId),
+          description: operationReference(operationId),
           tags: [tagForPath((route as { path?: string }).path)],
           ...(security ? { security } : {}),
         };

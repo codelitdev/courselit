@@ -27,7 +27,7 @@ SCORM lessons you already added keep playing. If you try to replace a package, y
 
 ### Create the lesson
 
-On the **Content** tab, select **Add lesson** in a section, choose **SCORM** in the **Add a lesson** dialog, enter a **Title** and select **Save draft** or **Save and make live**. Under **SCORM package**, you see "Save the lesson first, then upload its SCORM package." CourseLit reopens the lesson after saving.
+On the **Content** tab, select **Add lesson** in a section, choose **SCORM** in the **Add a lesson** dialog, enter a **Title** and select **Save draft**. Under **SCORM package**, you see "Save the lesson first, then upload its SCORM package." CourseLit reopens the lesson after saving.
 
 </Step>
 
@@ -35,7 +35,7 @@ On the **Content** tab, select **Add lesson** in a section, choose **SCORM** in 
 
 ### Upload the package
 
-Under **SCORM package**, select **Upload SCORM package** and choose your ZIP file in the dialog **Select SCORM package**. CourseLit checks the package and shows its title, version and file count, for example "Version 1.2 · 42 files".
+Under **SCORM package**, select **Upload SCORM package** and choose your ZIP file in the dialog **Select SCORM package**. CourseLit checks the package and shows its title, version and file count, for example "Version 1.2 · 42 files". The lesson can go live once its package is uploaded.
 
 </Step>
 

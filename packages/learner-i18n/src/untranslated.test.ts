@@ -25,8 +25,9 @@ const ALLOWED: Array<{ file: string; text?: string; reason: string }> = [
     reason: "Block settings fields, shown only in the admin page editor",
   },
   {
-    file: "packages/page-blocks/src/blocks/banner/admin-widget.tsx",
-    reason: "Block settings, shown only in the admin page editor",
+    file: "packages/page-blocks/src/blocks/banner/widget.tsx",
+    text: "Product: shows the product, its plans and the buy button on its sales page.",
+    reason: "Placeholder shown only while editing in the admin",
   },
   {
     file: "packages/page-blocks/src/blocks/newsletter-signup/admin-widget.tsx",

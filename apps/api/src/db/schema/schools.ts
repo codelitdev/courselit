@@ -108,6 +108,9 @@ export const schools = pgTable("schools", {
   hideFromSearch: boolean("hide_from_search").notNull().default(false),
   /** robots.txt blocks AI training crawlers; AI search crawlers stay allowed. */
   blockAiTraining: boolean("block_ai_training").notNull().default(true),
+  /** Send visitors of the default subdomain to the custom domain while that is
+   * verified. Turned on when a custom domain is added, off when it is removed. */
+  redirectDefaultDomain: boolean("redirect_default_domain").notNull().default(false),
   /** The "email me about other courses" box at checkout and on the free
    * enroll button: `ticked` (the default), `unticked`, or `hidden`. */
   checkoutMarketingBox: text("checkout_marketing_box").notNull().default("ticked"),
@@ -127,6 +130,18 @@ export const schools = pgTable("schools", {
     sql`${table.status} IN ('active', 'pending_checkout', 'imported', 'read_only', 'suspended', 'maintenance', 'migrating', 'deleted')`,
   ),
 ]);
+
+/**
+ * Subdomains of deleted schools, kept back until `heldUntil` so nobody else
+ * gets their visitors, old email links and sign-in traffic (S19). The school's
+ * owner may take theirs again.
+ */
+export const heldSubdomains = pgTable("held_subdomains", {
+  subdomain: text("subdomain").primaryKey(),
+  /** No foreign key: the hold stands when the owner's account is deleted. */
+  ownerUserId: text("owner_user_id"),
+  heldUntil: timestamp("held_until", { withTimezone: true }).notNull(),
+});
 
 /** Setup wizard progress and onboarding checklist state, one row per school. */
 export const schoolOnboarding = pgTable("school_onboarding", {

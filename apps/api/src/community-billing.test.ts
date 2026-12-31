@@ -562,6 +562,11 @@ describe.serial("leaving a community", () => {
   it("keeps a subscriber's access until the paid period ends, then ends it", async () => {
     const setup = await setupMember("subscription");
     try {
+      // Emails give dates in the school's time zone, where it ends on April 9.
+      await setup.runtime.db
+        .update(schema.schools)
+        .set({ timeZone: "America/New_York" })
+        .where(eq(schema.schools.id, setup.world.schoolA.id));
       setup.provider.periodEnd = periodEnd;
       expect(await leave(setup)).toMatchObject({
         status: 200,
@@ -598,12 +603,12 @@ describe.serial("leaving a community", () => {
         email.idempotencyKey.startsWith("community-left:"),
       );
       expect(confirmation?.subject).toContain("subscription is cancelled");
-      expect(confirmation?.text).toContain("April 10, 2026");
+      expect(confirmation?.text).toContain("April 9, 2026");
       expect(confirmation?.text).toContain("won't be charged again");
       const alerts = await memberLeftAlerts(setup);
       expect(alerts.length).toBeGreaterThan(0);
       expect(alerts[0]!.title).toStartWith("Member cancelled");
-      expect(alerts[0]!.body).toContain("April 10, 2026");
+      expect(alerts[0]!.body).toContain("April 9, 2026");
       expect(alerts[0]!.body).toContain("Monthly access");
       const ownerEmails = await emailsTo(setup, setup.world.owner.email);
       expect(ownerEmails.some((email) => email.subject.includes("Member cancelled"))).toBe(
@@ -738,6 +743,7 @@ describe("memberLeftAlertText", () => {
           accessEndsAt: new Date("2026-04-10T00:00:00.000Z"),
         },
         "Ada",
+        "UTC",
       ),
     ).toEqual({
       title: "Member cancelled: Makers",
@@ -745,11 +751,24 @@ describe("memberLeftAlertText", () => {
     });
   });
 
+  it("dates the end of access in the school's time zone (#1373)", () => {
+    const leave = {
+      communityName: "Makers",
+      planName: null,
+      ending: "scheduled" as const,
+      accessEndsAt: new Date("2026-04-10T00:00:00.000Z"),
+    };
+    expect(memberLeftAlertText(leave, "Ada", "America/New_York").body).toContain(
+      "until April 9, 2026",
+    );
+  });
+
   it("falls back to the billing period when the end date is unknown", () => {
     expect(
       memberLeftAlertText(
         { communityName: "Makers", planName: null, ending: "scheduled", accessEndsAt: null },
         "Ada",
+        "UTC",
       ).body,
     ).toBe(
       "Ada cancelled their subscription to Makers. They keep access until the end of their current billing period, and won't be charged again.",
@@ -761,6 +780,7 @@ describe("memberLeftAlertText", () => {
       memberLeftAlertText(
         { communityName: "Makers", planName: "Lifetime", ending: "ended", accessEndsAt: null },
         "Ada",
+        "UTC",
       ),
     ).toEqual({ title: "Member left: Makers", body: "Ada left Makers (Lifetime plan)." });
   });

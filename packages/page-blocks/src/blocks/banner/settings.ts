@@ -9,7 +9,6 @@ export type BannerSettings = WidgetDefaultSettings & {
   customTitle?: string;
   customDescription?: TextEditorContent;
   buttonCaption?: string;
-  productId?: string;
   /** Which side the text sits on; read through `textSide()`. */
   textPosition?: "left" | "right";
   textAlignment?: "left" | "center" | "right";

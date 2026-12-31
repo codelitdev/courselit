@@ -17,6 +17,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { signUpLearner } from "./test-trial-fixtures.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const NOW = new Date("2026-05-01T00:00:00.000Z");
 const DAY = 86_400_000;
@@ -93,6 +94,7 @@ async function createProductPlan(env: Env, body: Record<string, unknown>) {
     body,
   });
   if (created.status === 201) {
+    await ensureLiveLesson(env.runtime, env.productId);
     const published = await dispatch(env.runtime, {
       method: "PATCH",
       path: `/v1/products/${env.productId}`,
@@ -156,7 +158,7 @@ describe("plan trial settings", () => {
     });
     const planId = idOf(created);
 
-    // Stripe can start a trial without a card.
+    // A provider that takes trials without a card.
     const noCard = await patchPlan(env, planId, {
       trialDays: 14,
       trialRequiresPaymentMethod: false,
@@ -510,7 +512,7 @@ describe("payment settings trials", () => {
       .where(eq(schema.schools.id, env.world.schoolA.id));
     expect((await read()).trials).toMatchObject({
       supported: true,
-      paymentMethod: "optional",
+      paymentMethod: "always",
     });
   });
 });

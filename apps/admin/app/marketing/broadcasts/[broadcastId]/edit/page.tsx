@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
@@ -22,6 +23,10 @@ import {
   MailingAddressNotice,
   useMailingAddressMissing,
 } from "@/components/mails/mailing-address-notice";
+import {
+  AllowanceNote,
+  useMarketingAllowance,
+} from "@/components/mails/marketing-allowance";
 import { SendTestEmailButton } from "@/components/mails/send-test-email-dialog";
 import { ViewInBrowserSetting } from "@/components/mails/view-in-browser-setting";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,12 +63,14 @@ import {
 import { MARKETING_EMAIL_BLOCKS } from "@/lib/email-editor-blocks";
 import { emailReadinessMessage } from "@/lib/email-readiness";
 import { isMailingAddressRequiredError } from "@/lib/mail-errors";
+import { broadcastAllowanceWarning, broadcastWaitingNotice } from "@/lib/marketing-allowance";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
 
 type School = {
   id: string;
   name: string;
+  isOwner?: boolean;
   permissions?: readonly string[];
   selected?: boolean;
 };
@@ -143,7 +150,7 @@ export default function BroadcastDetailsPage({
   const { broadcastId } = use(params);
   const router = useRouter();
   const [school, setSchool] = useState<School | null>(null);
-  const filterDefinitions = useContactFilterDefinitions(school?.id);
+  const filterDefinitions = useContactFilterDefinitions(school);
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
   const [title, setTitle] = useState("");
   const [filter, setFilter] = useState<ContactFilterWithAggregator>(EVERYONE_FILTER);
@@ -155,7 +162,8 @@ export default function BroadcastDetailsPage({
   const [matchingCount, setMatchingCount] = useState<number | null>(null);
   const [eligibleCounted, setEligibleCounted] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [loadingRecipients, setLoadingRecipients] = useState(false);
+  // True from the start: the count is unknown, not unavailable, until it loads.
+  const [loadingRecipients, setLoadingRecipients] = useState(true);
   const [saving, setSaving] = useState(false);
   const [working, setWorking] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -173,6 +181,16 @@ export default function BroadcastDetailsPage({
   const sending = isBroadcastSending(broadcast);
   /** Bumped by the refresh while sending, so the numbers reload too. */
   const [statsVersion, setStatsVersion] = useState(0);
+  const allowance = useMarketingAllowance(school, `${broadcast?.status}:${statsVersion}`);
+  const scheduleTime = parseBroadcastScheduleTime(scheduleDateTime);
+  const allowanceNotice = sending
+    ? broadcastWaitingNotice(allowance)
+    : scheduled
+      ? broadcastAllowanceWarning(allowance, {
+          recipients: recipientCount,
+          sendAt: scheduledAt?.getTime(),
+        })
+      : null;
   const email = broadcast?.emails?.[0];
   // Both stay the same object across renders, so typing elsewhere on the
   // page doesn't re-render the email preview.
@@ -665,6 +683,8 @@ export default function BroadcastDetailsPage({
               </div>
             ) : null}
 
+            <AllowanceNote>{allowanceNotice}</AllowanceNote>
+
             {editable && canWrite ? (
               <MailingAddressNotice
                 missing={mailingAddressMissing}
@@ -884,6 +904,7 @@ export default function BroadcastDetailsPage({
           </>
         ) : null}
 
+        <DocsResources area="broadcasts" />
         <Dialog
           open={activeDialog !== null}
           onOpenChange={(open) => {
@@ -929,6 +950,12 @@ export default function BroadcastDetailsPage({
                       {scheduleError}
                     </p>
                   ) : null}
+                  <AllowanceNote>
+                    {broadcastAllowanceWarning(allowance, {
+                      recipients: recipientCount,
+                      sendAt: scheduleTime.ok ? scheduleTime.sendAt : null,
+                    })}
+                  </AllowanceNote>
                 </div>
                 <DialogFooter>
                   <Button
@@ -959,6 +986,9 @@ export default function BroadcastDetailsPage({
                     cannot be undone.
                   </DialogDescription>
                 </DialogHeader>
+                <AllowanceNote>
+                  {broadcastAllowanceWarning(allowance, { recipients: recipientCount })}
+                </AllowanceNote>
                 <DialogFooter>
                   <Button
                     type="button"

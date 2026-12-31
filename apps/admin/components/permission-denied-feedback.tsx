@@ -15,9 +15,13 @@ export function showPermissionDeniedToast() {
   toast.error(PERMISSION_DENIED_MESSAGE, { id: PERMISSION_DENIED_TOAST_ID });
 }
 
-// Screens that explain their own 403s: the team invitation page tells someone
-// signed in as another account to switch (#1165).
-const SELF_EXPLAINING_PATH_PREFIXES = ["/api/v1/team-invitations/"];
+// Requests whose 403s need no toast: the team invitation page tells someone
+// signed in as another account to switch (#1165), and screens look up the
+// plan's features on their own and work without them.
+const SELF_EXPLAINING_PATH_PREFIXES = [
+  "/api/v1/team-invitations/",
+  "/api/v1/school/plan-features",
+];
 
 /** Whether a 403 from this request gets the generic permission toast. */
 export function isCourseLitAdminApiRequest(input: RequestInfo | URL): boolean {

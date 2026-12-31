@@ -1,17 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createExpressApp } from "./express-app.js";
 import {
   finishLearnerGoogleSignIn,
+  learnerGoogleFailureUrl,
   requestLearnerEmailCode,
   startLearnerGoogleSignIn,
   verifyLearnerEmailCode,
 } from "./learner-sign-in.js";
-import { learnerNameIsPlaceholder } from "./learners.js";
+import { authenticateLearner, digestToken, learnerNameIsPlaceholder } from "./learners.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 
@@ -277,6 +279,82 @@ describe.serial("learner authentication", () => {
     expect(right.ok).toBe(false);
 
     await runtime.close();
+  });
+
+  it("tells a deactivated learner so only after the right code, and starts no session", async () => {
+    let now = new Date("2026-03-01T00:00:00.000Z");
+    const clock = { now: () => new Date(now) };
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const codes = new Map<string, string>();
+      const request = (email: string) =>
+        requestLearnerEmailCode(
+          runtime.db,
+          { schoolPublicId: world.schoolA.publicId, email },
+          clock,
+          async (message) => {
+            codes.set(message.email, message.otp);
+          },
+        );
+      const verify = (email: string, code: string) =>
+        dispatch(runtime, {
+          method: "POST",
+          path: "/v1/learner/auth/email-code/verify",
+          headers: { "x-school-id": world.schoolA.publicId },
+          body: { email, code },
+        });
+      const wrong = (email: string) =>
+        codes.get(email) === "000000" ? "111111" : "000000";
+
+      const email = "deactivated@example.com";
+      const unknown = "never-seen@example.com";
+      await request(email);
+      expect((await verify(email, codes.get(email)!)).status).toBe(200);
+      const [account] = await runtime.db
+        .update(schema.schoolAccounts)
+        .set({ status: "deactivated" })
+        .where(eq(schema.schoolAccounts.email, email))
+        .returning();
+      await runtime.db
+        .delete(schema.schoolSessions)
+        .where(eq(schema.schoolSessions.schoolAccountId, account!.id));
+
+      // Asking for a code, and a wrong code, answer as for an unknown address.
+      now = new Date("2026-03-01T00:05:00.000Z");
+      expect(await request(email)).toEqual({ ok: true, value: null });
+      expect(await request(unknown)).toEqual({ ok: true, value: null });
+      const refused = await verify(email, wrong(email));
+      const refusedUnknown = await verify(unknown, wrong(unknown));
+      expect(refused.status).toBe(401);
+      expect(refused.body).toMatchObject({ details: { reason: "invalid_code" } });
+      expect(refused).toEqual(refusedUnknown);
+
+      const right = await verify(email, codes.get(email)!);
+      expect(right.status).toBe(401);
+      expect(right.body).toMatchObject({ details: { reason: "account_deactivated" } });
+      expect(right.headers?.["Set-Cookie"]).toBeUndefined();
+      expect(
+        await runtime.db
+          .select()
+          .from(schema.schoolSessions)
+          .where(eq(schema.schoolSessions.schoolAccountId, account!.id)),
+      ).toEqual([]);
+      // The code is used up.
+      expect((await verify(email, codes.get(email)!)).body).toMatchObject({
+        details: { reason: "invalid_code" },
+      });
+
+      // Too many wrong guesses hide it again, even from the right code.
+      now = new Date("2026-03-01T00:10:00.000Z");
+      await request(email);
+      for (let attempt = 0; attempt < 5; attempt++) await verify(email, wrong(email));
+      expect((await verify(email, codes.get(email)!)).body).toMatchObject({
+        details: { reason: "invalid_code" },
+      });
+    } finally {
+      await runtime.close();
+    }
   });
 
   it("no longer turns a CourseLit session into a school session", async () => {
@@ -708,5 +786,56 @@ describe("learnerNameIsPlaceholder", () => {
 
   it("is false once the learner has a name of their own", () => {
     expect(learnerNameIsPlaceholder("Ada Lovelace", "ada@example.com")).toBe(false);
+  });
+});
+
+describe("learner session lookup", () => {
+  it("reports a database failure instead of calling the learner signed out", async () => {
+    const failing = {
+      select() {
+        throw new Error("database unavailable");
+      },
+    } as unknown as Parameters<typeof authenticateLearner>[0];
+    const clock = freezeRuntimeClock(new Date("2026-03-03T00:00:00.000Z"));
+    await expect(
+      authenticateLearner(failing, { cookie: "courselit.learner.session=token" }, clock),
+    ).rejects.toThrow("database unavailable");
+    expect(await authenticateLearner(failing, {}, clock)).toEqual({ kind: "absent" });
+  });
+});
+
+describe("learner Google sign-in failures", () => {
+  it("names the refusal on the school's login page, and only a known one", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-03T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      await runtime.db.insert(schema.schoolLoginRequests).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        requestDigest: digestToken("request"),
+        returnOrigin: "http://school-a.localhost:3001",
+        nextPath: "/dashboard",
+        nonceDigest: "digest",
+        createdAt: clock.now(),
+        expiresAt: clock.now(),
+      });
+      const reasonFor = async (reason?: string) =>
+        new URL(
+          (await learnerGoogleFailureUrl(runtime.db, "request", reason))!,
+        ).searchParams.get("reason");
+      for (const reason of [
+        "account_deactivated",
+        "sso_required",
+        "sso_unavailable",
+        "sign_in_method_disabled",
+      ]) {
+        expect(await reasonFor(reason)).toBe(reason);
+      }
+      expect(await reasonFor("sign_in_request_expired")).toBeNull();
+      expect(await reasonFor()).toBeNull();
+    } finally {
+      await runtime.close();
+    }
   });
 });

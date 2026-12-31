@@ -1339,6 +1339,8 @@ describe.serial("school import's enrolments", () => {
     expect(home.layout.map((widget) => widget.name)).toEqual(["header", "hero", "rich-text", "faq", "footer"]);
     expect(home.draftLayout).toEqual(home.layout);
     expect(home.publishedAt).not.toBeNull();
+    // The import replaced the starter homepage, so an editor open on it is told.
+    expect(home.contentVersion).toBe(2);
     const hero = home.layout[1]!.settings!;
     expect(hero).toMatchObject({ title: "Welcome", description: doc("Learn here"), buttonAction: "/about-us", secondaryButtonAction: "/about-us#team", media: { mediaId: expect.stringMatching(/^med_/), url: "https://media.example/hero" } });
     expect(hero).not.toHaveProperty("titleFontSize");

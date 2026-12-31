@@ -365,6 +365,8 @@ export function LearnerConversation({ conversationId }: { conversationId: string
           <LearnerRichTextEditor
             key={`${conversationId}-${editorVersion}`}
             initialContent=""
+            // Sending empties the box, so nothing may be typed meanwhile.
+            editable={!sending}
             mentions={false}
             onChange={(document) => setDraft(JSON.stringify(document))}
             placeholder={t("placeholder")}
@@ -451,9 +453,19 @@ export function LearnerConversation({ conversationId }: { conversationId: string
             </LearnerAlertDialogDescription>
           </LearnerAlertDialogHeader>
           <LearnerAlertDialogFooter>
-            <LearnerAlertDialogCancel>{tCommon("cancel")}</LearnerAlertDialogCancel>
-            <LearnerAlertDialogAction onClick={() => void setBlocked(true)}>
-              {t("block")}
+            <LearnerAlertDialogCancel asChild>
+              <LearnerButton type="button" variant="outline">
+                {tCommon("cancel")}
+              </LearnerButton>
+            </LearnerAlertDialogCancel>
+            <LearnerAlertDialogAction asChild>
+              <LearnerButton
+                type="button"
+                variant="destructive"
+                onClick={() => void setBlocked(true)}
+              >
+                {t("block")}
+              </LearnerButton>
             </LearnerAlertDialogAction>
           </LearnerAlertDialogFooter>
         </LearnerAlertDialogContent>

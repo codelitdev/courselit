@@ -9,6 +9,7 @@ import {
   isPaidPlanKind,
   purchasablePlans,
 } from "@courselit/api-contract/payment-readiness";
+import { maximumPriceMinor } from "@courselit/api-contract/payment-maximums";
 import { minimumChargeMinor } from "@courselit/api-contract/payment-minimums";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -24,6 +25,7 @@ export { isPaidPlanKind, purchasablePlans };
 
 export const PAYMENT_PROVIDER_REQUIRED = "payment_provider_required";
 export const AMOUNT_BELOW_MINIMUM = "amount_below_minimum";
+export const AMOUNT_ABOVE_MAXIMUM = "amount_above_maximum";
 
 /** The same rule as the admin: the selected provider has its keys saved. */
 export function paymentSettingsConfigured(settings: StoredPaymentSettings): boolean {
@@ -86,12 +88,25 @@ export async function planPriceProblem(
   if (current?.kind === plan.kind && current.amountMinor === plan.amountMinor) {
     return null;
   }
+  const maximum = maximumPriceMinor(provider, currency, plan.kind);
+  if (plan.amountMinor > maximum) return amountAboveMaximum(maximum, currency);
   const minimum = minimumChargeMinor(provider, currency);
   if (minimum === null || plan.amountMinor >= minimum) return null;
   return createPlatformError("validation_failed", {
     safeDetails: {
       reason: AMOUNT_BELOW_MINIMUM,
       minimumAmountMinor: minimum,
+      currency,
+    },
+  });
+}
+
+/** A price or discount higher than `maximum`, in the currency's minor unit. */
+export function amountAboveMaximum(maximum: number, currency: string): PlatformError {
+  return createPlatformError("validation_failed", {
+    safeDetails: {
+      reason: AMOUNT_ABOVE_MAXIMUM,
+      maximumAmountMinor: maximum,
       currency,
     },
   });

@@ -78,10 +78,16 @@ describe("which files a purpose takes", () => {
         expect(mediaTypeAllowed(type, purpose, "public")).toBe(false);
       }
     }
-    for (const type of ["image/heic", "video/mp4", "audio/mpeg", "application/pdf"]) {
+    for (const type of ["image/heic", "video/mp4", "application/pdf"]) {
       expect(mediaTypeAllowed(type, "community_content", "private")).toBe(true);
     }
-    for (const type of ["application/zip", "image/svg+xml", "application/x-msdownload"]) {
+    // Posts and comments can't show audio, so it isn't uploaded for them either.
+    for (const type of [
+      "application/zip",
+      "image/svg+xml",
+      "application/x-msdownload",
+      "audio/mpeg",
+    ]) {
       expect(mediaTypeAllowed(type, "community_content", "private")).toBe(false);
     }
     expect(mediaTypeAllowed("image/gif", "learner_avatar", "public")).toBe(false);

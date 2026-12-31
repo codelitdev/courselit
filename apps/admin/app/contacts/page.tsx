@@ -10,9 +10,11 @@ import {
 import { ChevronRight, Contact as ContactIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/empty-state";
-import { CourseLitLoading } from "@/components/loading";
+import { RestrictedPage } from "@/components/permission-message";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { AuthGate } from "../../components/auth-gate";
 import { ImportContactsDialog } from "@/components/import-contacts-dialog";
@@ -23,6 +25,7 @@ import {
   fromContactFilterSet,
   toContactFilterSet,
 } from "@/lib/contact-filters";
+import { contactErrorMessage } from "@/lib/contact-errors";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
 
 type School = {
@@ -54,7 +57,8 @@ type ContactItem = {
 
 export default function ContactsPage() {
   const [school, setSchool] = useState<School | null>(null);
-  const filterDefinitions = useContactFilterDefinitions(school?.id);
+  const canRead = hasSchoolPermission(school, "contacts:read");
+  const filterDefinitions = useContactFilterDefinitions(school);
 
   // Contacts state
   const [contacts, setContacts] = useState<ContactItem[]>([]);
@@ -152,8 +156,9 @@ export default function ContactsPage() {
         const selected =
           body.items?.find((item) => item.selected) ?? body.items?.[0] ?? null;
         setSchool(selected);
-        if (selected) await loadSegments(selected);
-        else setLoadingContacts(false);
+        if (hasSchoolPermission(selected, "contacts:read")) {
+          await loadSegments(selected!);
+        } else setLoadingContacts(false);
       })
       .catch(() => {
         setError("Unable to load school context.");
@@ -164,13 +169,13 @@ export default function ContactsPage() {
   // The server filters and pages the contacts; typing in a filter value waits
   // for a pause before asking again.
   useEffect(() => {
-    if (!school) return;
+    if (!school || !canRead) return;
     const timer = setTimeout(
       () => void loadContacts(school, filter, page, selectedSegmentId),
       300,
     );
     return () => clearTimeout(timer);
-  }, [school, filter, page, selectedSegmentId, loadContacts]);
+  }, [school, canRead, filter, page, selectedSegmentId, loadContacts]);
 
   function applyFilter(next: ContactFilterWithAggregator) {
     setFilter(next);
@@ -195,8 +200,8 @@ export default function ContactsPage() {
         body: JSON.stringify({ name, filter: toContactFilterSet(filterValue) }),
       });
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || "Unable to save segment.");
+        const data = await response.json().catch(() => null);
+        throw new Error(contactErrorMessage(data, "Unable to save segment."));
       }
       const created = (await response.json()) as {
         id?: string;
@@ -244,6 +249,10 @@ export default function ContactsPage() {
     }
   }
 
+  if (school && !hasSchoolPermission(school, "contacts:read")) {
+    return <RestrictedPage title="Contacts" permission="contacts:read" />;
+  }
+
   return (
     <AuthGate>
       <main className="page-shell">
@@ -278,6 +287,7 @@ export default function ContactsPage() {
           <ContactFilterBuilder
             value={filter}
             filterDefinitions={filterDefinitions}
+            searchPlaceholder="Search by name or email"
             onChange={(next) => {
               setSelectedSegmentId("");
               applyFilter(next);
@@ -298,7 +308,7 @@ export default function ContactsPage() {
         {/* Contacts List */}
         <div className="space-y-4">
           {loadingContacts && contacts.length === 0 ? (
-            <CourseLitLoading label="Loading contacts…" className="py-12" />
+            <CourseLitInlineLoading label="Loading contacts…" className="py-12" />
           ) : contacts.length === 0 && filter.filters.length === 0 && page === 1 ? (
             <EmptyState
               icon={ContactIcon}
@@ -421,6 +431,7 @@ export default function ContactsPage() {
             </>
           )}
         </div>
+        <DocsResources area="contacts" />
       </main>
     </AuthGate>
   );

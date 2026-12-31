@@ -206,6 +206,17 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "public.dashboard.sign-in-methods",
+    rest: { operationId: "getDashboardSignInMethods" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "Tells the browser sign-in page which buttons to show; agents authenticate with credentials instead.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "public.products.get",
     rest: { operationId: "getPublicProduct" },
     parity: "exempt",
@@ -1303,6 +1314,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "removeProductCustomerAccess",
   "cancelProductCustomerSubscription",
   "grantLearnerMembership",
+  // Emails the person an invitation.
+  "inviteCommunityMember",
   "archivePlan",
   "archiveCommunityPlan",
   // An order bump sells a product at a price of its own, like a discount code.
@@ -1336,6 +1349,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "publishLessonContent",
   "discardLessonDraft",
   "startMailSequence",
+  // Saving an email of a running sequence changes what contacts receive.
+  "updateMailSequenceEmail",
   // Can subscribe up to 1000 people to marketing email in one call.
   "importContacts",
   "renameContactTag",

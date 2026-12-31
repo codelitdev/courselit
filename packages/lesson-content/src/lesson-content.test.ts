@@ -545,6 +545,10 @@ describe("format reference", () => {
       "trial",
     );
     expect(format.markdown.headingLevels).toEqual([2, 3, 4]);
+    const heading = format.markdown.nodes.find((node) => node?.includes("Heading"));
+    expect(heading).toBe("## Heading (optional anchor: ## Heading {#custom-id})");
+    expect(prepared({ markdown: "## Heading" }).ok).toBe(true);
+    expect(prepareLessonContent({ markdown: "# Heading" }).ok).toBe(false);
     expect(format.limits).toEqual({ bytes: 1024 * 1024, nodes: 20_000, depth: 64 });
     const quiz = format.blocks.find((block) => block.name === "quiz");
     expect(prepared({ markdown: quiz?.example ?? "" }).ok).toBe(true);

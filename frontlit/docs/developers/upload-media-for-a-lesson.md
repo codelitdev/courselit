@@ -34,14 +34,14 @@ curl -X POST "$COURSELIT_API_URL/v1/media/upload-authorizations" \
 | `fileName` | The file name, up to 255 characters |
 | `mimeType` | The content type, such as `video/mp4`, `application/pdf` or `image/png` |
 | `byteSize` | The size in bytes, from 1 up to 1,000,000,000 |
-| `purpose` | What the file is for. One of `lesson_media`, `lesson_content`, `product_artwork`, `product_content`, `downloadable_file`, `blog_artwork`, `website_page`, `school_branding`, `community_artwork`, `community_content`, `learner_avatar` or `certificate_template` |
+| `purpose` | What the file is for. One of `lesson_media`, `lesson_content`, `product_artwork`, `product_content`, `downloadable_file`, `blog_artwork`, `website_page`, `school_branding`, `community_artwork`, `community_content`, `learner_avatar`, `certificate_template` or `email_content` |
 | `accessPolicy` | `private`, the default, or `public`. Use `private` for course content, which learners can only reach with access to the product. |
 
 The purpose decides which files are accepted:
 
 | Purpose | Files |
 | --- | --- |
-| `product_artwork`, `blog_artwork`, `community_artwork`, `school_branding`, `website_page`, `certificate_template` | PNG, JPEG, WebP, GIF and AVIF images. `school_branding` also takes SVG, up to 2 MB. |
+| `product_artwork`, `blog_artwork`, `community_artwork`, `school_branding`, `website_page`, `certificate_template`, `email_content` | PNG, JPEG, WebP, GIF and AVIF images. `school_branding` also takes SVG, up to 2 MB. |
 | `learner_avatar` | PNG, JPEG and WebP images up to 2 MB |
 | `community_content` | Images, video, audio and PDF |
 | `lesson_media`, `lesson_content`, `product_content`, `downloadable_file` | Any file when `private`. When `public`, only images, video, audio and PDF. |
@@ -173,7 +173,9 @@ curl -X POST "$COURSELIT_API_URL/v1/products/$PRODUCT_ID/lessons" \
 
 If the file doesn't match its block, the call fails with `lesson_media_type_mismatch`. A media ID that isn't in the school's library fails with `lesson_media_not_found`. A SCORM lesson takes its package as `mediaId` instead.
 
-To use an image as a product image, send `featuredImage` in the product update with the library item's `id` as `mediaId` and its `canonicalUrl` as `url`. The file must be an image.
+The `canonicalUrl` of a private file works for about an hour. Read the file again to get a new one.
+
+A product image is shown to everyone, so it can't be the private file you uploaded here. Upload the image again with `purpose` set to `product_artwork` and `accessPolicy` set to `public`. Then send `featuredImage` in the product update with that library item's `id` as `mediaId` and its `canonicalUrl` as `url`. A private file fails with `private_media_not_allowed`.
 
 </Step>
 

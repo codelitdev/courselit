@@ -311,6 +311,11 @@ describe("community report notifications", () => {
     const moderator = await t.person("moderator@example.com", {
       permissions: ["communities:moderate"],
     });
+    // Learners reach the discussion once the course is live.
+    await t.runtime.db
+      .update(schema.products)
+      .set({ status: "published" })
+      .where(eq(schema.products.publicId, productId));
     const buyer = await t.person("buyer@example.com", { joins: [productId] });
     const postId = await t.post(manager.headers, course!.publicId);
     await t.report(buyer.headers, course!.publicId, {

@@ -237,6 +237,8 @@ describe.serial("one MCP tool per operation", () => {
       "delete_section",
       "publish_school_website_page",
       "start_mail_sequence",
+      "update_mail_sequence_email",
+      "invite_community_member",
       "update_school_code_injection",
     ]) {
       expect(tools.get(name)?.annotations?.destructiveHint).toBe(true);
@@ -508,5 +510,74 @@ describe.serial("lesson page tools", () => {
     );
     expect(read.markdown).toBe(created.markdown);
     await runtime.close();
+  });
+});
+
+describe("list_products paging", () => {
+  it("reaches every product and says when there are more", async () => {
+    const { runtime, world } = await setup();
+    try {
+      const headers = {
+        authorization: `Bearer ${world.owner.oauthToken}`,
+        "x-school-id": world.schoolA.publicId,
+      };
+      const [seeded] = await runtime.db
+        .select()
+        .from(schema.products)
+        .where(eq(schema.products.schoolId, world.schoolA.id))
+        .limit(1);
+      await runtime.db.insert(schema.products).values(
+        Array.from({ length: 30 }, (_, index) => ({
+          ...seeded!,
+          id: crypto.randomUUID(),
+          publicId: `prd_paging_${index}`,
+          slug: `paging-${index}`,
+          kind: index % 2 ? ("course" as const) : ("download" as const),
+        })),
+      );
+      const rows = await runtime.db
+        .select({ publicId: schema.products.publicId, kind: schema.products.kind })
+        .from(schema.products)
+        .where(eq(schema.products.schoolId, world.schoolA.id));
+
+      const page = async (args: Record<string, unknown>) => {
+        const response = await call(runtime, headers, "list_products", args);
+        return (response.body as ToolResult).result!;
+      };
+      const all = async (args: Record<string, unknown>) => {
+        const ids: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const { structuredContent } = await page({
+            ...args,
+            ...(cursor && { cursor }),
+          });
+          const { items, nextCursor } = structuredContent as unknown as {
+            items: { id: string }[];
+            nextCursor: string | null;
+          };
+          ids.push(...items.map((item) => item.id));
+          cursor = nextCursor ?? undefined;
+        } while (cursor);
+        return ids.sort();
+      };
+
+      const first = (await page({})).structuredContent as unknown as {
+        items: unknown[];
+        nextCursor: string | null;
+      };
+      expect(first.items).toHaveLength(25);
+      expect(first.nextCursor).toBeString();
+      expect(await all({})).toEqual(rows.map((row) => row.publicId).sort());
+      expect(await all({ limit: 7, kind: "download" })).toEqual(
+        rows
+          .filter((row) => row.kind === "download")
+          .map((row) => row.publicId)
+          .sort(),
+      );
+      expect((await page({ cursor: "nonsense" })).isError).toBe(true);
+    } finally {
+      await runtime.close();
+    }
   });
 });

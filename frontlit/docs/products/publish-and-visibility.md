@@ -60,7 +60,9 @@ Open the **Settings** tab and use **Who can find it**. The choice saves as soon 
 | Option | Effect |
 | --- | --- |
 | Anyone | Listed on your site's products page. |
-| Only people with the link | Hidden from your site. Share the link yourself. |
+| Only people with the link | Hidden from your site, and search engines are told not to list its sales page. Share the link yourself. |
+
+For a product set to **Only people with the link**, search engines are told not to list the sales page even when **Search engine visibility** is on in the page's [SEO settings](/docs/website/page-editor#set-seo-details). A search engine that already lists the page removes it after its next visit. Anyone who has the link can still open the page.
 
 New products start as **Only people with the link**. A product only appears on your site while it is live, whichever option you pick.
 
@@ -81,6 +83,10 @@ Open the **More actions** menu and choose **Take course offline** (or **Take dow
 - Nothing is deleted.
 
 When the product is offline, select **Go live again** in the product header to republish it. The product comes back with the same plans and content.
+
+## A live product that nobody can join
+
+A live product can lose its last way to join, for example when a community plan stops including it. Overview then says that nobody can join it and offers **Add a plan**. The product stays live and listed until you add a plan or take it offline.
 
 ## Draft and live lessons
 

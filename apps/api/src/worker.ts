@@ -1,4 +1,5 @@
 import { startBillingWorkers } from "@codelitdev/platform/billing";
+import { startBackgroundTask, stopWithin } from "./background-task.js";
 import { liftExpiredCommunityBans } from "./community-moderation.js";
 import { processScheduledCommunityPosts } from "./community-post-drafts.js";
 import { DATA_RETENTION_INTERVAL_MS, runDataRetention } from "./data-retention.js";
@@ -18,6 +19,10 @@ import {
 import { startSsoJobs } from "./sso-jobs.js";
 import { processTrialEnds, processTrialReminders } from "./trial-jobs.js";
 import { createPostgresRuntime } from "./runtime.js";
+
+/** How long a stopping worker waits for the jobs in hand: less than the 30
+ * seconds Kubernetes gives it, with time left to close the database. */
+const SHUTDOWN_WAIT_MS = 20_000;
 
 const databaseUrl = process.env.DATABASE_URL;
 const authSecret = process.env.AUTH_SECRET;
@@ -88,144 +93,75 @@ try {
     onError: (task, error) =>
       observability.captureException({ error, source: "worker.sso", context: { task } }),
   });
-  let dripRunning = false;
-  const dripTimer = setInterval(async () => {
-    if (dripRunning) return;
-    dripRunning = true;
-    try {
-      await processDripEmails(runtime.db, runtime.clock, {
-        logger: observability.logger,
-      });
-    } catch (error) {
-      observability.captureException({ error, source: "worker.drip_emails" });
-    } finally {
-      dripRunning = false;
-    }
-  }, 60_000);
-  // Daily digests of community notification emails, for learners who chose
-  // them. Each learner is locked while their digest is sent, so several
-  // workers can run the pass at once.
-  let digestRunning = false;
-  const digestTimer = setInterval(async () => {
-    if (digestRunning) return;
-    digestRunning = true;
-    try {
-      await processNotificationDigests(runtime.db, runtime.clock, {
-        logger: observability.logger,
-      });
-    } catch (error) {
-      observability.captureException({ error, source: "worker.notification_digests" });
-    } finally {
-      digestRunning = false;
-    }
-  }, DIGEST_PASS_INTERVAL_MS);
-  // Reminder emails before live events; claims make concurrent workers safe.
-  let remindersRunning = false;
-  const reminderTimer = setInterval(async () => {
-    if (remindersRunning) return;
-    remindersRunning = true;
-    try {
-      await processEventReminders(runtime.db, runtime.clock, {
-        logger: observability.logger,
-      });
-    } catch (error) {
-      observability.captureException({ error, source: "worker.event_reminders" });
-    } finally {
-      remindersRunning = false;
-    }
-  }, 60_000);
-  // Ends community suspensions and mutes whose time is up. Requests end them
-  // on the spot too; this keeps member lists and spaces right in between.
-  let moderationRunning = false;
-  const moderationTimer = setInterval(async () => {
-    if (moderationRunning) return;
-    moderationRunning = true;
-    try {
-      await liftExpiredCommunityBans(runtime.db, {}, runtime.clock);
-    } catch (error) {
-      observability.captureException({ error, source: "worker.community_moderation" });
-    } finally {
-      moderationRunning = false;
-    }
-  }, 60_000);
-  // Publishes scheduled community posts that are due, then sends their
-  // notifications. Each post is locked (FOR UPDATE SKIP LOCKED) while it is
-  // published, so several workers never publish one twice.
-  let scheduledPostsRunning = false;
-  const scheduledPostsTimer = setInterval(async () => {
-    if (scheduledPostsRunning) return;
-    scheduledPostsRunning = true;
-    try {
-      await processScheduledCommunityPosts(runtime.db, runtime.clock, {
-        logger: observability.logger,
-      });
-    } catch (error) {
-      observability.captureException({ error, source: "worker.scheduled_community_posts" });
-    } finally {
-      scheduledPostsRunning = false;
-    }
-  }, 60_000);
-  // Ages out read and old notifications, finished jobs, expired counters and
-  // sign-in leftovers (data-retention.ts has the defaults). Batches lock with
-  // SKIP LOCKED, so several workers can run it. First pass five minutes in.
-  let retentionRunning = false;
-  const retention = async () => {
-    if (retentionRunning) return;
-    retentionRunning = true;
-    try {
-      await runDataRetention(runtime.db, runtime.clock, { logger: observability.logger });
-    } catch (error) {
-      observability.captureException({ error, source: "worker.data_retention" });
-    } finally {
-      retentionRunning = false;
-    }
-  };
-  const firstRetention = setTimeout(retention, 5 * 60_000);
-  const retentionTimer = setInterval(retention, DATA_RETENTION_INTERVAL_MS);
-  // Ends access for cancelled free trials once their end has passed.
-  let trialEndRunning = false;
-  const trialEndTimer = setInterval(async () => {
-    if (trialEndRunning) return;
-    trialEndRunning = true;
-    try {
-      await processTrialEnds(runtime.db, runtime.clock, {
-        logger: observability.logger,
-      });
-    } catch (error) {
-      observability.captureException({ error, source: "worker.trial_ends" });
-    } finally {
-      trialEndRunning = false;
-    }
-  }, 60_000);
-  // Reminds learners 3 days before their free trial ends.
-  let trialReminderRunning = false;
-  const trialReminderTimer = setInterval(async () => {
-    if (trialReminderRunning) return;
-    trialReminderRunning = true;
-    try {
-      await processTrialReminders(runtime.db, runtime.clock, {
-        logger: observability.logger,
-      });
-    } catch (error) {
-      observability.captureException({ error, source: "worker.trial_reminders" });
-    } finally {
-      trialReminderRunning = false;
-    }
-  }, 60_000);
+  const logger = observability.logger;
+  const every = (
+    intervalMs: number,
+    source: string,
+    run: () => Promise<unknown>,
+    firstRunMs?: number,
+  ) =>
+    startBackgroundTask({
+      intervalMs,
+      firstRunMs,
+      run,
+      onError: (error) => observability.captureException({ error, source }),
+    });
+  const { db, clock } = runtime;
+  const stopTasks = [
+    every(60_000, "worker.drip_emails", () => processDripEmails(db, clock, { logger })),
+    // Daily digests of community notification emails, for learners who chose
+    // them. Each learner is locked while their digest is sent, so several
+    // workers can run the pass at once.
+    every(DIGEST_PASS_INTERVAL_MS, "worker.notification_digests", () =>
+      processNotificationDigests(db, clock, { logger }),
+    ),
+    // Reminder emails before live events; claims make concurrent workers safe.
+    every(60_000, "worker.event_reminders", () =>
+      processEventReminders(db, clock, { logger }),
+    ),
+    // Ends community suspensions and mutes whose time is up. Requests end them
+    // on the spot too; this keeps member lists and spaces right in between.
+    every(60_000, "worker.community_moderation", () =>
+      liftExpiredCommunityBans(db, {}, clock),
+    ),
+    // Publishes scheduled community posts that are due and queues their
+    // notifications. Each post is locked (FOR UPDATE SKIP LOCKED) while it is
+    // published, so several workers never publish one twice.
+    every(60_000, "worker.scheduled_community_posts", () =>
+      processScheduledCommunityPosts(db, clock, { logger }),
+    ),
+    // Ages out read and old notifications, finished jobs, expired counters and
+    // sign-in leftovers (data-retention.ts has the defaults). Batches lock with
+    // SKIP LOCKED, so several workers can run it. First pass five minutes in.
+    every(
+      DATA_RETENTION_INTERVAL_MS,
+      "worker.data_retention",
+      () => runDataRetention(db, clock, { logger }),
+      5 * 60_000,
+    ),
+    // Ends access for cancelled free trials once their end has passed.
+    every(60_000, "worker.trial_ends", () => processTrialEnds(db, clock, { logger })),
+    // Reminds learners 3 days before their free trial ends.
+    every(60_000, "worker.trial_reminders", () =>
+      processTrialReminders(db, clock, { logger }),
+    ),
+  ];
   await new Promise<void>((resolve) => {
     const stop = () => {
-      clearTimeout(firstRetention);
-      clearInterval(retentionTimer);
-      clearInterval(scheduledPostsTimer);
-      clearInterval(moderationTimer);
-      clearInterval(dripTimer);
-      clearInterval(digestTimer);
-      clearInterval(reminderTimer);
-      clearInterval(trialEndTimer);
-      clearInterval(trialReminderTimer);
-      stopIntegrationWorker();
-      stopSsoJobs();
-      void (billingWorkers?.stop() ?? Promise.resolve()).finally(resolve);
+      // The database closes next, and a job still running then can't record
+      // that it is done.
+      void stopWithin(
+        [
+          ...stopTasks.map((stopTask) => stopTask()),
+          stopIntegrationWorker(),
+          stopSsoJobs(),
+          billingWorkers?.stop() ?? Promise.resolve(),
+        ],
+        SHUTDOWN_WAIT_MS,
+      ).then((finished) => {
+        if (!finished) logger.warn("worker stopped with jobs still running");
+        resolve();
+      });
     };
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);

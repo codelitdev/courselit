@@ -81,7 +81,7 @@ Anyone who opens the link has the code applied automatically when they check out
 
 The order summary on the checkout page has a **Discount code** field. Once a code is applied, learners see the original price, the discount and the price they pay. For a subscription or payment plan, the summary also says which payments are discounted and what later payments cost.
 
-If a code can't be used, the field explains why: the code doesn't exist, hasn't started, has expired, has been used up, the learner has already used it, or it doesn't apply to the chosen plan.
+If a code can't be used, the field explains why: the code doesn't exist, hasn't started, has expired, has been used up, the learner has already used it, it doesn't apply to the chosen plan, or it leaves less to pay than your payment provider can charge (a code that makes the price zero is fine).
 
 A code that takes the whole price off gives the learner access straight away, without a payment.
 

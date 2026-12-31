@@ -74,6 +74,10 @@ While a ban or suspension lasts, the member can't rejoin the community in any wa
 
 The member sees a message that they were banned from the community, or suspended until a date, instead of the community. A muted member sees that they are muted, and until when, in place of the comment box.
 
+### Course discussions stay open
+
+Banning, suspending and muting apply to the community only. The member keeps the courses they have access to, and can still read and post in the discussions of those courses.
+
 ### Billing keeps running
 
 Banning, suspending or muting a member never stops or refunds their payments. If the member has a community subscription, the dialog warns you that it keeps renewing. To stop it, cancel the subscription with your payment provider; the dialog links to your payment settings. Products included in the member's plan are not changed either.

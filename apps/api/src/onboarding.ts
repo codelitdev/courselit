@@ -1,12 +1,13 @@
 import type { Clock } from "@codelitdev/platform";
 import { createPlatformError, type PlatformError } from "@codelitdev/platform";
-import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { legacySubdomainsAmong } from "./legacy-schools.js";
 import { schoolAcceptsPayments } from "./payment-readiness.js";
-import { getMailingSettings } from "./sendlit-service.js";
+import { getMailingSettings, listSequences } from "./sendlit-service.js";
 import type { AppDb } from "./types.js";
 import { isReservedSubdomain } from "@courselit/api-contract/school-subdomain";
+import { subdomainsHeldFrom } from "./held-subdomains.js";
 
 export const ONBOARDING_CHECKLIST_KEYS = [
   "pay",
@@ -136,6 +137,63 @@ async function legalDone(db: AppDb, schoolId: string): Promise<boolean> {
   return hasContent("terms") && hasContent("privacy");
 }
 
+/**
+ * Done once the homepage was published after the school was created with it.
+ * The editor only publishes when something changed.
+ */
+async function homeDone(db: AppDb, schoolId: string): Promise<boolean> {
+  const pages = await db
+    .select({ id: schema.websitePages.id })
+    .from(schema.websitePages)
+    .where(
+      and(
+        eq(schema.websitePages.schoolId, schoolId),
+        eq(schema.websitePages.slug, ""),
+        gt(schema.websitePages.publishedAt, schema.websitePages.createdAt),
+      ),
+    )
+    .limit(1);
+  return pages.length > 0;
+}
+
+/** What starts a sequence that greets someone new. */
+const WELCOME_TRIGGERS: ReadonlySet<string> = new Set([
+  "subscriber:added",
+  "community:joined",
+  "product:purchased",
+]);
+
+/** An active sequence that greets new people with at least one published email. */
+export function isWelcomeSequence(sequence: {
+  status?: string | null;
+  triggerType?: string | null;
+  emails?: ReadonlyArray<{ published?: boolean }> | null;
+}): boolean {
+  return (
+    sequence.status === "active" &&
+    WELCOME_TRIGGERS.has(sequence.triggerType ?? "") &&
+    Boolean(sequence.emails?.some((email) => email.published))
+  );
+}
+
+async function welcomeDone(
+  db: AppDb,
+  schoolId: string,
+  clock: Clock,
+): Promise<boolean> {
+  try {
+    const result = await listSequences(db, schoolId, clock, {
+      type: "sequence",
+      status: "active",
+      limit: 50,
+    });
+    return result.ok && result.value.items.some(isWelcomeSequence);
+  } catch {
+    // The mail service being down must never break onboarding.
+    return false;
+  }
+}
+
 async function count(db: AppDb, query: PromiseLike<Array<{ n: number | string }>>) {
   void db;
   return Number((await query)[0]?.n ?? 0);
@@ -147,10 +205,22 @@ export async function computeChecklist(
   clock: Clock,
 ): Promise<Array<{ key: OnboardingChecklistKey; done: boolean }>> {
   const { schoolId, principalId } = input;
-  const [pay, mail, legal, domain, ai, learners, course, team] = await Promise.all([
+  const [
+    pay,
+    mail,
+    legal,
+    home,
+    domain,
+    ai,
+    learners,
+    welcome,
+    course,
+    team,
+  ] = await Promise.all([
     paymentsDone(db, schoolId),
     mailDone(db, schoolId, clock),
     legalDone(db, schoolId),
+    homeDone(db, schoolId),
     count(
       db,
       db
@@ -177,6 +247,7 @@ export async function computeChecklist(
           ),
         ),
     ).then((n) => n > 0),
+    welcomeDone(db, schoolId, clock),
     count(
       db,
       db
@@ -192,11 +263,11 @@ export async function computeChecklist(
     pay,
     mail,
     legal,
-    home: false,
+    home,
     domain,
     ai,
     learners,
-    welcome: false,
+    welcome,
     course,
     team,
   };
@@ -352,7 +423,12 @@ export function isValidSubdomain(value: string): boolean {
   return value.length >= 3 && value.length <= 63 && SUBDOMAIN_PATTERN.test(value);
 }
 
-async function takenAmong(db: AppDb, candidates: string[]): Promise<Set<string>> {
+async function takenAmong(
+  db: AppDb,
+  candidates: string[],
+  userId: string,
+  now: Date,
+): Promise<Set<string>> {
   if (candidates.length === 0) return new Set();
   const [schools, hosts] = await Promise.all([
     db
@@ -364,11 +440,12 @@ async function takenAmong(db: AppDb, candidates: string[]): Promise<Set<string>>
       .from(schema.schoolHosts)
       .where(inArray(schema.schoolHosts.hostname, candidates)),
   ]);
-  // Reserved subdomains read as taken, so the address checker suggests others (S19),
-  // and so do subdomains of schools on the classic app.
+  // Reserved and held subdomains read as taken, so the address checker suggests
+  // others (S19), and so do subdomains of schools on the classic app.
   const taken = new Set([
     ...[...schools, ...hosts].map((row) => row.value),
     ...candidates.filter(isReservedSubdomain),
+    ...(await subdomainsHeldFrom(db, candidates, userId, now)),
   ]);
   // Only the first few still-free candidates are asked of the classic app, in one
   // round of parallel calls; the rest aren't offered. The wizard shows three.
@@ -380,6 +457,8 @@ async function takenAmong(db: AppDb, candidates: string[]): Promise<Set<string>>
 export async function checkSchoolSubdomain(
   db: AppDb,
   rawSubdomain: string,
+  userId: string,
+  now: Date,
 ): Promise<{
   subdomain: string;
   available: boolean;
@@ -390,13 +469,13 @@ export async function checkSchoolSubdomain(
   if (!isValidSubdomain(subdomain)) {
     return { subdomain, available: false, reason: "invalid", suggestions: [] };
   }
-  if ((await takenAmong(db, [subdomain])).size === 0) {
+  if ((await takenAmong(db, [subdomain], userId, now)).size === 0) {
     return { subdomain, available: true, reason: null, suggestions: [] };
   }
   const ideas = [`${subdomain}-studio`, `${subdomain}-art`, `${subdomain}-school`];
   for (let i = 2; i <= 9; i++) ideas.push(`${subdomain}${i}`);
   const candidates = ideas.filter(isValidSubdomain);
-  const taken = await takenAmong(db, candidates);
+  const taken = await takenAmong(db, candidates, userId, now);
   return {
     subdomain,
     available: false,

@@ -3,6 +3,7 @@ import {
   communityCheckoutAccess,
   sidebarCommunitySpaces,
   upgradeCheckoutPlans,
+  productsLostByUpgrade,
   upgradeEndsRecurringBilling,
   upgradePlansFor,
 } from "./locked-spaces";
@@ -103,5 +104,29 @@ describe("upgradeEndsRecurringBilling", () => {
     expect(upgradeEndsRecurringBilling(plans, "pro")).toBe(false);
     expect(upgradeEndsRecurringBilling(plans, "archived")).toBe(false);
     expect(upgradeEndsRecurringBilling(plans, null)).toBe(false);
+  });
+});
+
+describe("productsLostByUpgrade", () => {
+  const a = { id: "prd_a", title: "Course A" };
+  const b = { id: "prd_b", title: "Course B" };
+  const plans = [
+    { id: "free", includedProductSummaries: [a, b] },
+    { id: "pro", includedProductSummaries: [b] },
+    { id: "vip", includesAllProducts: true, includedProductSummaries: [] },
+    { id: "both", includedProductSummaries: [b, a] },
+  ];
+
+  it("names the products the new plan leaves out", () => {
+    expect(productsLostByUpgrade(plans, "free", "pro")).toEqual(["Course A"]);
+    expect(productsLostByUpgrade(plans, "vip", "pro")).toBe("all");
+  });
+
+  it("stays quiet when nothing is lost, for joins, and for other products' plans", () => {
+    expect(productsLostByUpgrade(plans, "free", "both")).toBeNull();
+    expect(productsLostByUpgrade(plans, "free", "vip")).toBeNull();
+    expect(productsLostByUpgrade(plans, null, "pro")).toBeNull();
+    expect(productsLostByUpgrade(plans, "archived", "pro")).toBeNull();
+    expect(productsLostByUpgrade(plans, "free", "product-plan")).toBeNull();
   });
 });

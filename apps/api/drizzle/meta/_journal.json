@@ -253,6 +253,41 @@
       "when": 1798111941866,
       "tag": "0035_custom_domain_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798265411040,
+      "tag": "0036_wide_money_amounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798266451449,
+      "tag": "0037_trials_need_a_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798382294710,
+      "tag": "0038_content_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798524530351,
+      "tag": "0039_redirect_default_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798565320744,
+      "tag": "0040_held_subdomains",
+      "breakpoints": true
     }
   ]
 }

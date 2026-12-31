@@ -8,6 +8,7 @@ import type { WidgetInstance } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
 import { unstable_cache } from "next/cache";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import type { LearnerEvent } from "./events";
 import { forwardedForHeaders } from "./forwarded-for";
 import { communityHomeOffer } from "./home-community-offer";
@@ -17,6 +18,7 @@ import {
   shareInFlight,
 } from "./public-api-json";
 import { schoolCacheTag } from "./school-cache-tag";
+import { storefrontHeaders } from "./storefront-identity";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 
@@ -84,12 +86,28 @@ function publicPath(schoolId: string, suffix: string): string {
 }
 
 /** The visitor's forwarded chain, so a read their visit causes counts against
- * them at the API rather than against the storefront. Empty outside a request. */
+ * them at the API rather than against the storefront. Empty outside a request.
+ * Reading it makes the page render on every visit, so only uncached reads do. */
 async function visitorForwardedFor(): Promise<Record<string, string>> {
   try {
     return forwardedForHeaders(await headers());
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return {};
+  }
+}
+
+/**
+ * After a failed read, keeps the page being rendered out of the page cache: an
+ * outage must not be stored as an empty site. Reading the request makes a
+ * cached page's render fail, so visitors keep getting its last good copy (or
+ * an error if there is none). Pages rendered per visit carry on without the data.
+ */
+async function keepOutOfPageCache(): Promise<void> {
+  try {
+    await headers();
+  } catch (error) {
+    unstable_rethrow(error);
   }
 }
 
@@ -101,23 +119,24 @@ async function getFromApi<T>(
   if (!schoolId) return null;
   const url = `${API_URL}${publicPath(schoolId, suffix)}`;
   try {
-    const visitor = await visitorForwardedFor();
     if (options.noStore || process.env.NODE_ENV === "development") {
-      return await loadPublicJson<T>(url, visitor);
+      return await loadPublicJson<T>(url, await visitorForwardedFor());
     }
     // Cached as parsed JSON rather than through the fetch cache, so a 404
-    // ("this school has no such page") is kept too. The key is the URL alone,
-    // so the visitor's headers on the read underneath don't split the cache.
+    // ("this school has no such page") is kept too. The read
+    // fills a cache for everyone, so it is made in the storefront's own name.
     const tags = options.tags ?? [schoolCacheTag(schoolId)];
     return await unstable_cache(
       () =>
         readUnchangedBySave(schoolId, () =>
-          shareInFlight(url, () => loadPublicJson<T>(url, visitor)),
+          shareInFlight(url, () => loadPublicJson<T>(url, storefrontHeaders())),
         ),
       ["public-api", url],
       { revalidate: 60, tags },
     )();
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
+    await keepOutOfPageCache();
     return null;
   }
 }
@@ -176,6 +195,8 @@ export interface PublicProductSummary {
   title: string;
   description: string;
   kind: "course" | "download";
+  /** `unlisted`: only people with the link should find it. */
+  privacy: "public" | "unlisted";
 }
 
 export interface PublicProductDetail extends PublicProductSummary {
@@ -311,6 +332,10 @@ type PublicOfferListItem = {
   currency: string;
   priceMinor: number | null;
   onSale?: boolean;
+  /** How the price is billed; unset in older API responses. */
+  planType?: "free" | "onetime" | "emi" | "subscription" | null;
+  billingInterval?: "month" | "year" | null;
+  installmentCount?: number | null;
   membersCount?: number;
 };
 
@@ -344,6 +369,9 @@ export async function listPublicHomeOffers(
       featuredImage: item.featuredImage ?? null,
       priceMinor: item.priceMinor,
       ...(item.onSale === false ? { onSale: false } : {}),
+      planType: item.planType ?? null,
+      billingInterval: item.billingInterval ?? null,
+      installmentCount: item.installmentCount ?? null,
       currency: item.currency,
       ...(item.membersCount !== undefined ? { membersCount: item.membersCount } : {}),
     });

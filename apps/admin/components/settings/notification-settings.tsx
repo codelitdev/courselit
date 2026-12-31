@@ -35,7 +35,7 @@ const TYPE_LABELS: Record<string, string> = {
   community_content_reported: "Reported posts, comments and replies",
   community_membership_requested: "Community membership requests",
   community_joined: "New community members",
-  new_sale: "New sales",
+  new_sale: "New sales, refunds and cancelled subscriptions",
   new_enrolment: "New free enrollments",
   community_member_left: "Paying members leaving the community",
   checkout_refused: "Checkouts your payment provider refused",

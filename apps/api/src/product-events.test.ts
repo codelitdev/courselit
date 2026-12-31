@@ -23,6 +23,7 @@ import {
   setTelemetrySink,
   type TelemetrySink,
 } from "./telemetry.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 type Captured = Parameters<TelemetrySink["captureEvent"]>[0];
 type Group = Parameters<TelemetrySink["identifyGroup"]>[0];
@@ -291,6 +292,7 @@ describe("product events through the API", () => {
       body: { name: "Free access", kind: "free" },
     });
     expect(plan.status).toBe(201);
+    await ensureLiveLesson(runtime, productId);
     const published = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -451,6 +453,7 @@ describe("people in PostHog", () => {
       body: { name: "Free access", kind: "free" },
     });
     events.length = 0;
+    await ensureLiveLesson(runtime, productId);
     const publish = () =>
       dispatch(runtime, {
         method: "PATCH",

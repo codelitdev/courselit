@@ -31,6 +31,7 @@
     "continueLearning": "Weiterlernen",
     "startLearning": "Loslegen",
     "viewCourse": "Kurs ansehen",
+    "noLessonsYet": "Hier gibt es noch keine Lektionen. Schau später wieder vorbei.",
     "previewMode": "Vorschaumodus",
     "openDiscussions": "Diskussionen öffnen"
   },
@@ -44,6 +45,7 @@
     "notEnrolled": "Du bist nicht in diesen Kurs eingeschrieben.",
     "enrollToView": "Schreib dich ein, um diese Lektion zu sehen.",
     "enrollToRead": "Schreib dich ein, um diese Lektion zu lesen.",
+    "getToDownload": "Hol dir diesen Download, um diese Datei zu öffnen.",
     "cannotShow": "Diese Lektion kann nicht angezeigt werden.",
     "loadingMedia": "Medien der Lektion werden geladen…",
     "mediaUnavailable": "Dieses Medium ist nicht verfügbar.",
@@ -87,6 +89,7 @@
       "yourAnswer": "Deine Antwort"
     },
     "errors": {
+      "noAnswers": "Beantworte mindestens eine Frage, bevor du abschickst.",
       "quizChanged": "Dieses Quiz wurde geändert, seit du es geöffnet hast. Das neue Quiz wird geladen…",
       "tooManyAttempts": "Du hast in kurzer Zeit viele Versuche gemacht. Bitte warte ein paar Minuten und versuch es dann erneut.",
       "notAvailable": "Dieses Quiz ist noch nicht verfügbar.",

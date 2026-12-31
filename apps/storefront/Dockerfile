@@ -2,7 +2,7 @@
 # the output is JavaScript, the same for every target, and emulating arm64 on
 # an x86 builder (or the reverse) is several times slower. Only the runtime
 # stage below is the target platform, with sharp's native binaries for it.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4-alpine AS base
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS base
 
 FROM base AS deps
 WORKDIR /app
@@ -38,7 +38,7 @@ RUN version=$(sed -n 's/^ *"sharp": \["sharp@\([0-9.]*\)".*/\1/p' bun.lock | hea
     && bun install --production --os=linux --libc=musl \
         --cpu=$([ "$TARGETARCH" = amd64 ] && echo x64 || echo "$TARGETARCH")
 
-FROM oven/bun:1.4.4-alpine AS runner
+FROM oven/bun:1.5.0-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

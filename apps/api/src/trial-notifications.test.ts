@@ -6,6 +6,7 @@ import {
   notifyPaymentSucceeded,
   notifyTrialEnded,
   notifyTrialStarted,
+  queueTrialReminderEmail,
   trialAlertText,
 } from "./purchase-notifications.js";
 import {
@@ -85,6 +86,44 @@ describe.serial("notifyTrialStarted", () => {
     expect(alerts[0]!.title).toBe("New trial: Exam prep");
     expect(alerts[0]!.href).toBe(`/products/${setup.product.publicId}/customers`);
     await setup.runtime.close();
+  });
+
+  it("dates the trial and its reminder in the school's time zone (#1373)", async () => {
+    const setup = await setUpTrials();
+    try {
+      await setup.runtime.db
+        .update(schema.schools)
+        .set({ timeZone: "Asia/Kolkata" })
+        .where(eq(schema.schools.id, setup.world.schoolA.id));
+      const learner = await signUpLearner(setup.runtime, setup.world, "asha@example.com");
+      const trial = await startTrial(setup, "product", learner.schoolAccountId);
+      // 00:30 on April 9 in India, still April 8 in UTC.
+      const trialEndsAt = new Date("2026-04-08T19:00:00.000Z");
+      const [subscription] = await setup.runtime.db
+        .update(schema.storefrontSubscriptions)
+        .set({ trialEndsAt })
+        .where(eq(schema.storefrontSubscriptions.checkoutId, trial.attemptId))
+        .returning();
+      const input = { resourceType: "product" as const, checkoutId: trial.attemptId };
+      await notifyTrialStarted(setup.runtime.db, input, setup.clock);
+      const ended = { resourceType: "product" as const, subscriptionId: subscription!.id };
+      await queueTrialReminderEmail(setup.runtime.db, ended, setup.clock);
+      setup.clock.advance(8 * DAY);
+      await notifyTrialEnded(setup.runtime.db, ended, setup.clock);
+
+      const emails = await emailsTo(setup.runtime, "asha@example.com");
+      for (const key of ["trial-started:", "trial-reminder:", "trial-ended:"]) {
+        const email = emails.find((sent) => sent.idempotencyKey.startsWith(key));
+        expect(email?.text).toContain("April 9, 2026");
+        expect(email?.text).not.toContain("April 8, 2026");
+      }
+      const alert = (await ownerNotifications(setup)).find(
+        (row) => row.type === "new_sale",
+      );
+      expect(alert?.body).toContain("April 9, 2026");
+    } finally {
+      await setup.runtime.close();
+    }
   });
 
   it("names the first charge for trials of 3 days or fewer", async () => {

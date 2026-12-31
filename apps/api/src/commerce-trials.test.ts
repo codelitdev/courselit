@@ -10,6 +10,7 @@ import { type PaymentProvider, paymentProviderFromSettings } from "./payments.js
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const NOW = new Date("2026-03-05T00:00:00.000Z");
 const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
@@ -60,6 +61,8 @@ let refuseCheckouts = false;
 let duringCall: ((call: ProviderCall) => Promise<void>) | null = null;
 /** Provider calls to these URLs fail. */
 let failingUrl: RegExp | null = null;
+/** What Stripe last said about each subscription in an event; asking it says the same. */
+const reportedStatuses = new Map<string, string>();
 const originalFetch = globalThis.fetch;
 
 function providerResponse(method: string, url: string): unknown {
@@ -83,7 +86,8 @@ function providerResponse(method: string, url: string): unknown {
     return {
       id,
       object: "subscription",
-      status: method === "DELETE" ? "canceled" : "active",
+      status:
+        method === "DELETE" ? "canceled" : (reportedStatuses.get(id) ?? "active"),
     };
   }
   if (url === "https://api.razorpay.com/v1/plans") return { id: `plan_rzp_${n}` };
@@ -97,6 +101,7 @@ function providerResponse(method: string, url: string): unknown {
 }
 
 beforeEach(() => {
+  reportedStatuses.clear();
   calls = [];
   refuseCheckouts = false;
   duringCall = null;
@@ -288,6 +293,7 @@ async function trialProduct(
       trialRequiresPaymentMethod: options.requirePaymentMethod ?? true,
     })
     .where(eq(schema.storefrontPlans.publicId, planId));
+  await ensureLiveLesson(env.runtime, productId);
   await dispatch(env.runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,
@@ -399,6 +405,7 @@ function stripeSubscription(
   status: string,
   extra: Record<string, unknown> = {},
 ) {
+  reportedStatuses.set(id, status);
   return {
     id,
     object: "subscription",

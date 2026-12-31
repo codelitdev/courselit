@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import { isLearnerActorId, listAuditEvents } from "./audit-log.js";
+import { changesProfile } from "./contacts.js";
 import * as schema from "./db/schema/index.js";
+import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 
@@ -74,5 +76,99 @@ describe("listAuditEvents", () => {
       email: null,
     });
     expect(actorFor("team-member")?.email).toBe(world.owner.email);
+  });
+});
+
+describe("changes the audit log records (#1366)", () => {
+  it("records spaces, learner profiles, contacts and community posts", async () => {
+    process.env.AUTH_SECRET ??= "integration-test-auth-secret";
+    const clock = freezeRuntimeClock(new Date("2026-04-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    openRuntimes.push(runtime);
+    const world = await seedWorld(runtime, clock);
+    const headers = {
+      cookie: world.owner.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const call = async (method: string, path: string, body: unknown, status: number) => {
+      const response = await dispatch(runtime, { method, path, headers, body });
+      expect({ path, status: response.status }).toEqual({ path, status });
+      return response.body as { id: string };
+    };
+    const actionsFor = async (resourceId: string) =>
+      (
+        await runtime.db
+          .select()
+          .from(schema.auditEvents)
+          .where(eq(schema.auditEvents.resourceId, resourceId))
+      )
+        .filter((row) => row.actorId === world.owner.id)
+        .map((row) => row.action)
+        .sort();
+
+    const space = await call("POST", "/v1/spaces", { name: "Private" }, 201);
+    await call("PATCH", `/v1/spaces/${space.id}`, { name: "general" }, 409);
+    await call(
+      "PATCH",
+      `/v1/spaces/${space.id}`,
+      { unlocks: [{ entityType: "community" }] },
+      200,
+    );
+    const post = await call(
+      "POST",
+      `/v1/spaces/${space.id}/posts`,
+      { title: "Hello", content: "Hello" },
+      201,
+    );
+    await call("DELETE", `/v1/community-posts/${post.id}`, undefined, 200);
+    expect(await actionsFor(post.id)).toContain("community_post.deleted");
+    const draft = await call(
+      "POST",
+      "/v1/community-post-drafts",
+      { spaceId: space.id, title: "Draft", content: "Hello" },
+      201,
+    );
+    await call("PATCH", `/v1/community-post-drafts/${draft.id}`, { title: "New" }, 200);
+    expect(await actionsFor(draft.id)).toEqual(["community_post_draft.updated"]);
+    const other = await call("POST", "/v1/spaces", { name: "Other" }, 201);
+    await call("DELETE", `/v1/spaces/${space.id}`, { destinationSpaceId: other.id }, 200);
+    expect(await actionsFor(space.id)).toEqual([
+      "space.created",
+      "space.deleted",
+      "space.updated",
+    ]);
+
+    const contact = await call(
+      "POST",
+      "/v1/contacts",
+      { email: "ana@example.com", name: "Ana", subscribedToUpdates: false },
+      201,
+    );
+    const path = `/v1/contacts/${contact.id}`;
+    await call("PATCH", path, { name: "Ana" }, 200);
+    expect(await actionsFor(contact.id)).toEqual(["contact.created"]);
+    await call("PATCH", path, { bio: "Teaches yoga" }, 200);
+    await call("DELETE", path, undefined, 200);
+    expect(await actionsFor(contact.id)).toEqual([
+      "contact.created",
+      "contact.deleted",
+      "learner.profile_updated",
+    ]);
+  });
+});
+
+describe("changesProfile", () => {
+  const account = { displayName: "Ana", bio: "", avatar: null };
+  const avatar = { mediaId: "med_1" } as never;
+
+  it("is true only when the name, bio or picture changes", () => {
+    expect(changesProfile(account, { updatedAt: new Date(), status: "active" })).toBe(false);
+    expect(changesProfile(account, { displayName: "Ana", bio: "", avatar: null })).toBe(
+      false,
+    );
+    expect(changesProfile(account, { displayName: "Ann" })).toBe(true);
+    expect(changesProfile(account, { bio: "Teaches yoga" })).toBe(true);
+    expect(changesProfile(account, { avatar })).toBe(true);
+    expect(changesProfile({ ...account, avatar }, { avatar: null })).toBe(true);
   });
 });

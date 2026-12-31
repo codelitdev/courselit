@@ -4,6 +4,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { textDoc } from "./test-content.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 describe.serial("lesson drip access", () => {
   it("uses the later of relative and fixed unlock times", () => {
@@ -45,12 +46,14 @@ describe.serial("lesson drip access", () => {
       headers: adminHeaders,
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
       headers: adminHeaders,
       body: { status: "published" },
     });
+    await removePlaceholder();
     const createdSection = await dispatch(runtime, {
       method: "POST",
       path: `/v1/products/${productId}/sections`,

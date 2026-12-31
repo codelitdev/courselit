@@ -5,6 +5,7 @@ import {
   includedProductsSummary,
   selectionLabel,
   toggleIncludedProduct,
+  upgradeLossWarning,
 } from "./included-products";
 
 describe("included products of a community plan", () => {
@@ -54,5 +55,37 @@ describe("included products of a community plan", () => {
     expect(selectionLabel(["prd_a"], products)).toBe("Watercolor");
     expect(selectionLabel(["prd_gone"], products)).toBe("1 product");
     expect(selectionLabel(["prd_a", "prd_b"], products)).toBe("2 products");
+  });
+});
+
+describe("upgradeLossWarning", () => {
+  const plan = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    name: id,
+    kind: "subscription",
+    amountMinor: 1000,
+    billingInterval: "month" as const,
+    includedProducts: [] as string[],
+    ...over,
+  });
+  const free = plan("Free", { kind: "free", amountMinor: 0, billingInterval: null, includedProducts: ["prd_a"] });
+
+  it("warns when a cheaper plan includes a product this one doesn't", () => {
+    const pro = plan("Pro", { includedProducts: ["prd_b"] });
+    const vip = plan("VIP", { amountMinor: 5000 });
+    expect(upgradeLossWarning(pro, [free, pro, vip])).toBe(
+      "Members who move here from “Free” lose the products this plan doesn't include.",
+    );
+    expect(upgradeLossWarning(vip, [free, pro, vip])).toContain("“Free” or “Pro”");
+  });
+
+  it("stays quiet when nothing is lost, or for a step down", () => {
+    const pro = plan("Pro", { amountMinor: 5000, includedProducts: ["prd_a", "prd_b"] });
+    const basic = plan("Basic", { includedProducts: ["prd_a"] });
+    const all = plan("All", { includesAllProducts: true });
+    expect(upgradeLossWarning(pro, [free, pro, basic])).toBeNull();
+    expect(upgradeLossWarning(basic, [free, pro, basic])).toBeNull();
+    expect(upgradeLossWarning(all, [free, all])).toBeNull();
+    expect(upgradeLossWarning(free, [free, pro])).toBeNull();
   });
 });

@@ -19,6 +19,13 @@ export function catalogProducts(items: ListedProduct[]): PublicCatalogProduct[] 
             currency: item.currency,
             priceMinor: item.priceMinor,
             ...(item.onSale === false ? { onSale: false } : {}),
+            ...(item.planType
+              ? {
+                  planType: item.planType,
+                  billingInterval: item.billingInterval ?? null,
+                  installmentCount: item.installmentCount ?? null,
+                }
+              : {}),
           },
         ]
       : [],

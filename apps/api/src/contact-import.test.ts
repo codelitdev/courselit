@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { importedSignupDate } from "./contacts.js";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
@@ -199,6 +200,49 @@ describe("contact import", () => {
     await runtime.close();
   });
 
+  it("keeps the signup dates in the file (#1359)", async () => {
+    const { runtime, headers, account } = await setup();
+    const rows = [
+      { row: 2, email: "dated@example.com", createdAt: "2025-03-04" },
+      { row: 3, email: "opted@example.com", optedInAt: "2024-01-02T03:04:05Z" },
+      { row: 4, email: "vague@example.com", createdAt: "notadate" },
+      { row: 5, email: "dated@example.com", createdAt: "2020-01-01" },
+    ];
+    const calls = mockSendLit(() =>
+      jsonResponse({
+        importId: "imp_2",
+        contacts: rows
+          .slice(0, 3)
+          .map(({ row, email }) => ({ row, email, contactId: `c_${row}` })),
+        created: 3,
+        updated: 0,
+        unchanged: 0,
+        suppressed: 0,
+        skipped: [{ row: 5, email: "dated@example.com", reason: "duplicate" }],
+      }),
+    );
+    const res = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/contacts/import",
+      headers,
+      body: { contacts: rows, consentConfirmed: true },
+    });
+    expect(res.status).toBe(200);
+    const expected = [
+      ["dated@example.com", "2025-03-04T00:00:00.000Z"],
+      ["opted@example.com", "2024-01-02T03:04:05.000Z"],
+      ["vague@example.com", "2026-03-01T00:00:00.000Z"],
+    ];
+    for (const [index, [email, date]] of expected.entries()) {
+      // Both what the contact list shows and what the filter uses.
+      expect((await account(email!))?.createdAt.toISOString()).toBe(date);
+      expect(calls[0]!.body.contacts[index].customFields["courselit.signedUp"]).toBe(
+        date,
+      );
+    }
+    await runtime.close();
+  });
+
   it("refuses subscribed rows without consent confirmation", async () => {
     const { runtime, headers, account } = await setup();
     mockSendLit(() => jsonResponse({ error: "consent_confirmation_required" }, 400));
@@ -215,5 +259,22 @@ describe("contact import", () => {
     });
     expect(await account("new@example.com")).toBeUndefined();
     await runtime.close();
+  });
+});
+
+describe("importedSignupDate", () => {
+  const now = new Date("2026-03-01T00:00:00.000Z");
+  const read = (createdAt?: string, optedInAt?: string) =>
+    importedSignupDate({ createdAt, optedInAt }, now).toISOString().slice(0, 10);
+
+  it("prefers the signup date, then the opt-in date, then the import", () => {
+    expect(read("2025-03-04", "2025-04-05")).toBe("2025-03-04");
+    expect(read(" ", "2025-04-05")).toBe("2025-04-05");
+    expect(read("notadate", "2025-04-05")).toBe("2025-04-05");
+    expect(read()).toBe("2026-03-01");
+  });
+
+  it("ignores a date in the future", () => {
+    expect(read("2027-01-01")).toBe("2026-03-01");
   });
 });

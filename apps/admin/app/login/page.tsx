@@ -3,11 +3,19 @@
 import { Button } from "@codelitdev/design-system";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
+import { LegalNotice } from "@/components/legal-notice";
 import { useRetryCountdown } from "@/hooks/use-retry-countdown";
+import {
+  googleSignInAvailable,
+  googleSignInRequest,
+  takeGoogleSignInError,
+} from "@/lib/google-sign-in";
 import { retryAfterSeconds, tooManyAttemptsMessage } from "@/lib/rate-limit";
+import { NETWORK_ERROR_MESSAGE } from "@/lib/response-message";
 import { normalizeSignInCode } from "@/lib/sign-in-code";
 
 function destinationAfterSignIn() {
@@ -32,6 +40,11 @@ function SignInForm() {
   // Confirms that "Send a new code" sent one.
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [googleAvailable, setGoogleAvailable] = useState(false);
+  const [openingGoogle, setOpeningGoogle] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  // Holds the captcha checkbox, right above whichever send button is showing.
+  const captchaSlot = useRef<HTMLDivElement>(null);
   // After a 429 the send buttons wait out the limit with a live countdown.
   const cooldown = useRetryCountdown();
   const waiting = cooldown.remaining > 0;
@@ -53,7 +66,10 @@ function SignInForm() {
     }
     continueIfSignedIn();
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) continueIfSignedIn();
+      if (!event.persisted) return;
+      continueIfSignedIn();
+      // Back from Google's page: the button works again.
+      setOpeningGoogle(false);
     };
     window.addEventListener("pageshow", onPageShow);
     return () => {
@@ -61,6 +77,51 @@ function SignInForm() {
       window.removeEventListener("pageshow", onPageShow);
     };
   }, []);
+
+  useEffect(() => {
+    // Google sign-in comes back here with an error code when it fails.
+    const failed = takeGoogleSignInError(window.location.href);
+    if (failed) {
+      setError(failed.message);
+      window.history.replaceState(window.history.state, "", failed.path);
+    }
+    let active = true;
+    void googleSignInAvailable().then((available) => {
+      if (active) setGoogleAvailable(available);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function continueWithGoogle() {
+    if (openingGoogle || waiting) return;
+    setError(null);
+    setNotice(null);
+    setOpeningGoogle(true);
+    try {
+      const response = await fetch("/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(
+          googleSignInRequest(window.location.origin, destinationAfterSignIn()),
+        ),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        url?: string;
+      } | null;
+      if (response.ok && body?.url) {
+        window.location.assign(body.url);
+        return;
+      }
+      const seconds = retryAfterSeconds(response);
+      if (seconds) cooldown.start(seconds);
+      else setError("Google sign-in couldn't be started. Please try again.");
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
+    }
+    setOpeningGoogle(false);
+  }
 
   async function sendCode(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -71,7 +132,7 @@ function SignInForm() {
     try {
       let captcha: Record<string, string>;
       try {
-        captcha = await captchaHeaders("login");
+        captcha = await captchaHeaders("login", captchaSlot.current);
       } catch {
         setError(CAPTCHA_ERROR_MESSAGE);
         return;
@@ -104,6 +165,8 @@ function SignInForm() {
       }
       if (sent) setNotice(`We sent a new code to ${email}.`);
       setSent(true);
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
     } finally {
       setSending(false);
     }
@@ -111,24 +174,36 @@ function SignInForm() {
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (verifying) return;
     setError(null);
     setNotice(null);
-    const response = await fetch("/api/auth/sign-in/email-otp", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, otp, name: email.split("@")[0] }),
-    });
-    if (response.status === 429) {
-      const body = await response.json().catch(() => null);
-      setError(tooManyAttemptsMessage(retryAfterSeconds(response, body)));
-      return;
+    setVerifying(true);
+    try {
+      const response = await fetch("/api/auth/sign-in/email-otp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, otp, name: email.split("@")[0] }),
+      });
+      if (response.status === 429) {
+        const body = await response.json().catch(() => null);
+        setError(tooManyAttemptsMessage(retryAfterSeconds(response, body)));
+        return;
+      }
+      if (!response.ok) {
+        setError(
+          response.status >= 500
+            ? "Unable to sign in right now. Please try again."
+            : "That code is invalid or expired.",
+        );
+        return;
+      }
+      // Replace, not push: Back after signing in should not land on this form.
+      window.location.replace(destinationAfterSignIn());
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
+    } finally {
+      setVerifying(false);
     }
-    if (!response.ok) {
-      setError("That code is invalid or expired.");
-      return;
-    }
-    // Replace, not push: Back after signing in should not land on this form.
-    window.location.replace(destinationAfterSignIn());
   }
 
   return (
@@ -161,9 +236,18 @@ function SignInForm() {
                 required
               />
             </label>
-            <Button type="submit" disabled={sending || waiting}>
-              Send sign-in code
-            </Button>
+            <div className="flex flex-col">
+              <div ref={captchaSlot} />
+              <Button type="submit" disabled={sending || waiting}>
+                Send sign-in code
+              </Button>
+            </div>
+            {googleAvailable ? (
+              <GoogleSignInButton
+                disabled={openingGoogle || waiting}
+                onClick={() => void continueWithGoogle()}
+              />
+            ) : null}
           </form>
         ) : (
           <form onSubmit={verifyCode} className="stack">
@@ -184,18 +268,25 @@ function SignInForm() {
                 required
               />
             </label>
-            <Button type="submit">Sign in</Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={sending || waiting}
-              onClick={() => void sendCode()}
-            >
-              Send a new code
+            <Button type="submit" disabled={verifying}>
+              Sign in
             </Button>
+            <div className="flex flex-col">
+              <div ref={captchaSlot} />
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={sending || waiting}
+                onClick={() => void sendCode()}
+              >
+                Send a new code
+              </Button>
+            </div>
             <Button
               type="button"
               variant="ghost"
+              // Going back would remove a captcha that is still being answered.
+              disabled={sending}
               onClick={() => {
                 setSent(false);
                 setOtp("");
@@ -207,6 +298,7 @@ function SignInForm() {
             </Button>
           </form>
         )}
+        {sent ? null : <LegalNotice />}
         {waiting ? (
           <p role="alert">{tooManyAttemptsMessage(cooldown.remaining)}</p>
         ) : error ? (

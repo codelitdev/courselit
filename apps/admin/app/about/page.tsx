@@ -6,8 +6,6 @@ import adminPackage from "../../package.json";
 // Read on every visit: the API's status and the deployment's environment.
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "About" };
-
 /**
  * Technical details about this CourseLit install, like main's
  * /dashboard/courselit. Nothing links here; it's reached by typing /about.

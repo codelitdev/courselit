@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   currencyExponent,
   formatMoney,
+  isSchoolCurrency,
   majorToMinor,
   minorToMajor,
   priceDecimals,
@@ -46,5 +47,16 @@ describe("money", () => {
     expect(formatMoney(50050, "INR", { locale: "en-IN", compact: true })).toBe(
       "₹500.50",
     );
+  });
+});
+
+describe("isSchoolCurrency", () => {
+  it("knows the currencies a school can use (#1340)", () => {
+    for (const code of ["USD", "inr", " JPY ", "KWD", "ZMW"]) {
+      expect(isSchoolCurrency(code)).toBe(true);
+    }
+    for (const code of ["ZZZ", "XXX", "US", "", "US DOLLAR"]) {
+      expect(isSchoolCurrency(code)).toBe(false);
+    }
   });
 });

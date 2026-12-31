@@ -17,6 +17,8 @@ type Turnstile = {
       sitekey: string;
       action?: string;
       appearance?: "always" | "execute" | "interaction-only";
+      size?: "normal" | "flexible" | "compact";
+      "before-interactive-callback"?: () => void;
       callback: (token: string) => void;
       "error-callback": () => void;
       "expired-callback": () => void;
@@ -39,11 +41,10 @@ let scriptPromise: Promise<Turnstile> | null = null;
 
 function loadConfig(): Promise<CaptchaConfig> {
   configPromise ??= fetch("/api/v1/public/captcha", { credentials: "omit" })
-    .then((response) =>
-      response.ok
-        ? (response.json() as Promise<CaptchaConfig>)
-        : { provider: null, siteKey: null },
-    )
+    .then((response) => {
+      if (!response.ok) throw new Error("captcha_config_failed");
+      return response.json() as Promise<CaptchaConfig>;
+    })
     .catch(() => {
       // Let a later submit retry instead of caching the failure.
       configPromise = null;
@@ -78,8 +79,14 @@ function loadScript(): Promise<Turnstile> {
  * Returns a single-use token to send in the `x-captcha-response` header, or
  * `null` when captcha is turned off. Throws an error carrying
  * `CAPTCHA_ERROR_MESSAGE` when the visitor could not be verified.
+ *
+ * The checkbox, when Cloudflare asks for one, shows inside `slot`, or floats at
+ * the bottom of the screen without it. Keep `slot` mounted until this settles.
  */
-export async function getCaptchaToken(action?: string): Promise<string | null> {
+export async function getCaptchaToken(
+  action?: string,
+  slot?: HTMLElement | null,
+): Promise<string | null> {
   if (typeof window === "undefined") return null;
   const config = await loadConfig();
   if (config.provider !== "turnstile" || !config.siteKey) return null;
@@ -88,14 +95,16 @@ export async function getCaptchaToken(action?: string): Promise<string | null> {
   // Stays empty unless Cloudflare asks the visitor to tick the checkbox.
   const container = document.createElement("div");
   container.setAttribute("data-courselit-captcha", "");
-  Object.assign(container.style, {
-    position: "fixed",
-    left: "50%",
-    bottom: "24px",
-    transform: "translateX(-50%)",
-    zIndex: "2147483647",
-  });
-  document.body.appendChild(container);
+  if (!slot) {
+    Object.assign(container.style, {
+      position: "fixed",
+      left: "50%",
+      bottom: "24px",
+      transform: "translateX(-50%)",
+      zIndex: "2147483647",
+    });
+  }
+  (slot ?? document.body).appendChild(container);
 
   let widgetId: string | null = null;
   try {
@@ -106,6 +115,15 @@ export async function getCaptchaToken(action?: string): Promise<string | null> {
         sitekey: config.siteKey!,
         ...(action ? { action } : {}),
         appearance: "interaction-only",
+        ...(slot
+          ? {
+              size: "flexible" as const,
+              // Space below the checkbox only once there is one to show.
+              "before-interactive-callback": () => {
+                container.style.marginBottom = "16px";
+              },
+            }
+          : {}),
         callback: (token) => {
           window.clearTimeout(timer);
           resolve(token);
@@ -122,7 +140,10 @@ export async function getCaptchaToken(action?: string): Promise<string | null> {
 }
 
 /** Headers to add to a request, empty when captcha is off. */
-export async function captchaHeaders(action?: string): Promise<Record<string, string>> {
-  const token = await getCaptchaToken(action);
+export async function captchaHeaders(
+  action?: string,
+  slot?: HTMLElement | null,
+): Promise<Record<string, string>> {
+  const token = await getCaptchaToken(action, slot);
   return token ? { [CAPTCHA_HEADER]: token } : {};
 }

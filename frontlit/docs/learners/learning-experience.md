@@ -36,7 +36,7 @@ Locked lessons show "Content Locked". If the learner does not have access, a buy
 Learners click **Mark complete** at the bottom of a lesson. It then changes to a disabled **Completed** button. Their completed lessons count towards the progress bar on their dashboard and in your [Customers](/docs/learners/product-customers) screen.
 
 - A lesson with a quiz can only be marked complete after the learner passes the quiz. Otherwise they see "Pass the quiz to complete this lesson." Learners see their score and whether they passed, and which answers were correct only if the quiz's author turned that on. They can retry as often as they like, and when they come back the quiz shows their last attempt. See [Quizzes](/docs/products/quizzes).
-- A SCORM lesson can only be marked complete after the learner finishes the SCORM activity. Otherwise they see "Finish the SCORM activity to complete this lesson."
+- A SCORM lesson can only be marked complete after the package has reported progress, such as a completed status or recorded interaction. Otherwise they see "Finish the SCORM activity to complete this lesson."
 
 When a learner has completed every published lesson in a course that has a certificate switched on, a **View certificate** link appears. See [Certificates](/docs/learners/certificates).
 

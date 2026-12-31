@@ -119,9 +119,9 @@ import * as schema from "./db/schema/index.js";
 import { commentWasEdited, postWasEdited } from "./community-edits.js";
 import { commentThreadPage } from "./community-comment-threads.js";
 import {
+  type LearnerMembershipRow,
   findLearnerMembership,
   type LearnerMembershipStatus,
-  upsertLearnerMembership,
 } from "./learner-memberships.js";
 import {
   type MediaKind,
@@ -132,7 +132,8 @@ import {
   normalizeMediaRef,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
-import { withStoredMediaLinks } from "./media-links.js";
+import { withFreshLinks, withFreshRefs, withStoredMediaLinks } from "./media-links.js";
+import { privateArtworkRefusal } from "./public-artwork.js";
 import {
   createLearnerNotification,
   createLearnerNotifications,
@@ -517,17 +518,6 @@ export function communityContentHasText(value: string): boolean {
   }
 }
 
-function slugify(name: string, publicId: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 120)
-    .replace(/-$/g, "");
-  return slug || `community-${publicId.slice(-8).toLowerCase()}`;
-}
-
 function encodeCursor(date: Date, id: string): string {
   return Buffer.from(JSON.stringify({ date: date.toISOString(), id }), "utf8").toString(
     "base64url",
@@ -773,11 +763,12 @@ async function communityFeaturedImageMap(
     )
     .orderBy(asc(schema.mediaReferences.createdAt), asc(schema.mediaReferences.id));
   const media = new Map<string, MediaRef>();
-  for (const row of rows) {
+  const covers = await withFreshLinks(rows.map((row) => row.media));
+  for (const [index, row] of rows.entries()) {
     if (!media.has(row.reference.resourceInternalId)) {
       media.set(
         row.reference.resourceInternalId,
-        communityFeaturedImageToRef(row.media),
+        communityFeaturedImageToRef(covers[index]!),
       );
     }
   }
@@ -1785,76 +1776,6 @@ export async function savedPostSet(
   return new Set(rows.map((row) => row.postId));
 }
 
-export async function listCommunities(
-  db: AppDb,
-  context: AdminContext,
-  publicSchoolId: string,
-  options: { cursor?: string; limit: number },
-): Promise<Result<{ items: CommunityDto[]; nextCursor: string | null }>> {
-  const school = communityContext(context);
-  if (!school || !adminCan(context, "communities:read")) return forbidden();
-  const cursor = decodeCommunityNameCursor(options.cursor);
-  if (options.cursor && !cursor) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  const conditions = [
-    eq(schema.communities.schoolId, school.schoolId),
-    isNull(schema.communities.deletedAt),
-  ];
-  if (cursor) {
-    conditions.push(
-      or(
-        gt(schema.communities.name, cursor.name),
-        and(
-          eq(schema.communities.name, cursor.name),
-          gt(schema.communities.id, cursor.id),
-        ),
-      )!,
-    );
-  }
-  const rows = await db
-    .select()
-    .from(schema.communities)
-    .where(and(...conditions))
-    .orderBy(asc(schema.communities.name), asc(schema.communities.id))
-    .limit(options.limit + 1);
-  const page = rows.slice(0, options.limit);
-  const featuredImage = await communityFeaturedImageMap(
-    db,
-    school.schoolId,
-    page.map((row) => row.id),
-  );
-  const membersCount = await activeCommunityMemberCountMap(
-    db,
-    school.schoolId,
-    page.map((row) => row.id),
-  );
-  const postsCount = await communityPostCountMap(
-    db,
-    school.schoolId,
-    page.map((row) => row.id),
-  );
-  return {
-    ok: true,
-    value: {
-      items: page.map((row) =>
-        communityToDto(
-          row,
-          publicSchoolId,
-          null,
-          featuredImage.get(row.id) ?? null,
-          membersCount.get(row.id) ?? 0,
-          postsCount.get(row.id) ?? 0,
-        ),
-      ),
-      nextCursor:
-        rows.length > options.limit && page.at(-1)
-          ? encodeCommunityNameCursor(page.at(-1)!.name, page.at(-1)!.id)
-          : null,
-    },
-  };
-}
-
 /**
  * The communities a learner is an active member of, with any billing still
  * running for each. Offline communities are included so a learner can always
@@ -2254,175 +2175,6 @@ export async function getPublicCommunity(
   };
 }
 
-export async function createCommunity(
-  db: AppDb,
-  context: AdminContext,
-  publicSchoolId: string,
-  input: {
-    name: string;
-        gamificationEnabled: false,
-        gamificationPoints: {},
-        reactionPointsDailyCap: 20,
-    slug?: string;
-    description: string;
-    banner: string;
-    autoAcceptMembers: boolean;
-    joiningReasonText: string;
-  },
-  clock: Clock,
-): Promise<Result<CommunityDto>> {
-  const school = communityContext(context);
-  if (!school || !adminCan(context, "communities:write")) return forbidden();
-  const name = input.name.trim();
-  if (!name || name.length > 200) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  const publicId = createPublicId("com", clock);
-  const slug = input.slug?.trim() || slugify(name, publicId);
-  const now = clock.now();
-  try {
-    return await db.transaction(async (tx) => {
-      if (
-        await resourceSlugTaken(tx as AppDb, {
-          schoolId: school.schoolId,
-          slug,
-          resourceType: "community",
-        })
-      ) {
-        return {
-          ok: false as const,
-          error: createPlatformError("conflict", {
-            safeDetails: { reason: "slug_taken" },
-          }),
-        };
-      }
-      const row = {
-        id: uuidv7(clock),
-        publicId,
-        schoolId: school.schoolId,
-        name,
-        slug,
-        description: input.description,
-        banner: input.banner,
-        featuredImage: null,
-        autoAcceptMembers: input.autoAcceptMembers,
-        joiningReasonText: input.joiningReasonText,
-        enabled: false,
-        directoryEnabled: false,
-        directoryPlanFilter: false,
-        profileFields: [],
-        welcomeMessage: "",
-        onboardingChecklist: true,
-        directMessagesEnabled: false,
-        directMessagesPolicy: "everyone" as const,
-        gamificationEnabled: false,
-        gamificationPoints: {},
-        reactionPointsDailyCap: 20,
-        deletedAt: null,
-        createdBy: context.principalId,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await tx.insert(schema.communities).values(row);
-      await ensureSalesPage(
-        tx as AppDb,
-        {
-          schoolId: row.schoolId,
-          resourceType: "community",
-          resourceId: row.id,
-          resourcePublicId: row.publicId,
-          name: row.name,
-          description: row.description,
-          slug: row.slug,
-        },
-        clock,
-      );
-      const contentMediaIds = [
-        ...(await mediaIdsForRichTextContent(
-          tx as AppDb,
-          school.schoolId,
-          input.description,
-        )),
-        ...(await mediaIdsForRichTextContent(
-          tx as AppDb,
-          school.schoolId,
-          input.banner,
-        )),
-      ];
-      const contentReferences = await reconcileMediaReferencesInTransaction(
-        tx as AppDb,
-        school.schoolId,
-        [...new Set(contentMediaIds)],
-        "community_content",
-        row.id,
-        row.publicId,
-        clock,
-      );
-      if (!contentReferences.ok) return contentReferences;
-      const [staff] = await tx
-        .select({ schoolAccountId: schema.schoolAccounts.id })
-        .from(schema.schoolAccounts)
-        .innerJoin(
-          schema.memberships,
-          eq(schema.memberships.schoolAccountId, schema.schoolAccounts.id),
-        )
-        .where(
-          and(
-            eq(schema.schoolAccounts.schoolId, school.schoolId),
-            eq(schema.schoolAccounts.userId, context.principalId),
-          ),
-        )
-        .limit(1);
-      const ownerSchoolAccountId = staff?.schoolAccountId;
-      if (!ownerSchoolAccountId) {
-        return { ok: false as const, error: createPlatformError("forbidden") };
-      }
-      const membership = await upsertLearnerMembership(
-        tx as AppDb,
-        {
-          schoolId: school.schoolId,
-          schoolAccountId: ownerSchoolAccountId,
-          entityType: "community",
-          entityId: row.publicId,
-          status: "active",
-          role: "moderate",
-        },
-        clock,
-      );
-      await tx.insert(schema.auditEvents).values({
-        id: uuidv7(clock),
-        schoolId: school.schoolId,
-        actorId: context.principalId,
-        action: "community.created",
-        resourceType: "community",
-        resourceId: publicId,
-        requestId: context.requestId,
-        createdAt: now,
-      });
-      return {
-        ok: true as const,
-        value: communityToDto(
-          row,
-          publicSchoolId,
-          membershipToDto(membership, null, publicId, null, true),
-          null,
-          1,
-        ),
-      };
-    });
-  } catch (error) {
-    if (String(error).includes("communities_school_slug_uidx")) {
-      return {
-        ok: false,
-        error: createPlatformError("conflict", {
-          safeDetails: { reason: "slug_taken" },
-        }),
-      };
-    }
-    throw error;
-  }
-}
-
 export async function getCommunity(
   db: AppDb,
   school: { schoolId: string; publicId: string },
@@ -2607,6 +2359,16 @@ export async function updateCommunity(
       }
       let featuredImage: MediaRef | null | undefined;
       if (input.featuredImage !== undefined) {
+        const refusal = await privateArtworkRefusal(
+          tx as AppDb,
+          school.schoolId,
+          [input.featuredImage],
+          [
+            existing.featuredImage,
+            await communityFeaturedImageFor(tx as AppDb, school.schoolId, existing.id),
+          ],
+        );
+        if (refusal) return { ok: false as const, error: refusal };
         await tx
           .delete(schema.mediaReferences)
           .where(
@@ -2646,7 +2408,9 @@ export async function updateCommunity(
             createdAt: now,
             updatedAt: now,
           });
-          featuredImage = mediaRefFromCatalog(selectedMedia);
+          featuredImage = mediaRefFromCatalog(
+            (await withFreshLinks([selectedMedia]))[0]!,
+          );
         } else {
           featuredImage = normalizeMediaRef(input.featuredImage);
         }
@@ -2711,7 +2475,7 @@ export async function updateCommunity(
       };
     });
   } catch (error) {
-    if (String(error).includes("communities_school_slug_uidx")) {
+    if (isUniqueViolation(error, "communities_school_slug_uidx")) {
       return {
         ok: false,
         error: createPlatformError("conflict", {
@@ -2828,6 +2592,25 @@ export async function leaveCommunity(
       paymentProviderOverride,
     );
   }
+  const allSubscriptions = await activeCommunitySubscriptions(db, {
+    schoolId: viewer.schoolId,
+    communityId: community.id,
+    schoolAccountId: viewer.learnerId,
+  });
+  if (membership && membership.status !== "active" && allSubscriptions.length > 0) {
+    // Not a member now, but still billed: the provider keeps retrying a failed
+    // renewal, and one that goes through would charge them and let them in.
+    return leaveUnpaidMembership(
+      db,
+      viewer,
+      community,
+      membership,
+      allSubscriptions,
+      clock,
+      requestId,
+      paymentProviderOverride,
+    );
+  }
   if (membership?.status !== "active") {
     return { ok: true, value: { left: true, accessEndsAt: null } };
   }
@@ -2874,11 +2657,18 @@ export async function leaveCommunity(
     }
   }
 
-  const subscriptions = await activeCommunitySubscriptions(db, {
-    schoolId: viewer.schoolId,
-    communityId: community.id,
-    schoolAccountId: viewer.learnerId,
-  });
+  // A member staff let back in may still have a failed renewal being retried.
+  // Its period was never paid for, so there is no end of it to wait for.
+  const overdue = allSubscriptions.filter((row) => row.status === "past_due");
+  const stopped = await stopCommunitySubscriptions(
+    db,
+    viewer.schoolId,
+    overdue,
+    clock,
+    paymentProviderOverride,
+  );
+  if (!stopped.ok) return stopped;
+  const subscriptions = allSubscriptions.filter((row) => row.status !== "past_due");
   const planKinds = await communitySubscriptionPlanKinds(db, subscriptions);
   const planName = await membershipPlanName(db, viewer.schoolId, membership);
   const leaveBase = {
@@ -3019,6 +2809,103 @@ export async function leaveCommunity(
       clock,
     );
   }
+  return { ok: true, value: { left: true, accessEndsAt: null } };
+}
+
+/** Cancels subscriptions at once, at the provider and then here. */
+async function stopCommunitySubscriptions(
+  db: AppDb,
+  schoolId: string,
+  subscriptions: ActiveCommunitySubscription[],
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<void>> {
+  const cancelled = await cancelCommunitySubscriptionsAtProvider(
+    db,
+    schoolId,
+    subscriptions,
+    paymentProviderOverride,
+  );
+  if (!cancelled.ok) return cancelled;
+  await markCommunitySubscriptionsCancelled(db, subscriptions, clock.now());
+  return cancelled;
+}
+
+/**
+ * Someone without access (their renewal failed) gives up the community: its
+ * billing stops at once and they can join again on a new subscription.
+ */
+async function leaveUnpaidMembership(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  community: { id: string; publicId: string; name: string },
+  membership: LearnerMembershipRow,
+  subscriptions: ActiveCommunitySubscription[],
+  clock: Clock,
+  requestId: string,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<{ left: boolean; accessEndsAt: string | null }>> {
+  const planKinds = await communitySubscriptionPlanKinds(db, subscriptions);
+  const planName = await membershipPlanName(db, viewer.schoolId, membership);
+  const stopped = await stopCommunitySubscriptions(
+    db,
+    viewer.schoolId,
+    subscriptions,
+    clock,
+    paymentProviderOverride,
+  );
+  if (!stopped.ok) return stopped;
+  await db.transaction(async (tx) => {
+    // A rejected or ended membership stays what it is.
+    if (membership.status === "payment_failed" || membership.status === "banned") {
+      await revokeCommunityMembershipAccess(
+        tx as unknown as AppDb,
+        {
+          schoolId: viewer.schoolId,
+          learnerId: viewer.learnerId,
+          membershipId: membership.id,
+        },
+        clock,
+        { cancelSubscription: false },
+      );
+    }
+    await tx.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId: viewer.schoolId,
+      actorId: viewer.learnerPublicId,
+      action: "community.membership_left",
+      resourceType: "community",
+      resourceId: community.publicId,
+      requestId,
+      createdAt: clock.now(),
+    });
+    await recordActivity(
+      tx as unknown as AppDb,
+      {
+        schoolId: viewer.schoolId,
+        actorId: viewer.learnerId,
+        type: ActivityType.COMMUNITY_LEFT,
+        entityId: community.publicId,
+        metadata: { membershipId: membership.publicId },
+      },
+      clock,
+    );
+  });
+  await notifyCommunityMemberLeft(
+    db,
+    {
+      schoolId: viewer.schoolId,
+      schoolAccountId: viewer.learnerId,
+      membershipPublicId: membership.publicId,
+      communityName: community.name,
+      planName,
+      ending: subscriptions.some((row) => planKinds.get(row.id) === "installment")
+        ? "installments"
+        : "ended",
+      accessEndsAt: null,
+    },
+    clock,
+  );
   return { ok: true, value: { left: true, accessEndsAt: null } };
 }
 
@@ -4752,6 +4639,13 @@ export async function mapLearnerSpaceFeedPosts(
     }),
   );
   const reactions = new Map(reactionMaps);
+  const spaces = [...new Map(rows.map(({ space }) => [space.id, space])).values()];
+  const pictures = await withFreshRefs(
+    db,
+    viewer.schoolId,
+    spaces.map((space) => normalizeMediaRef(space.featuredImage)),
+  );
+  const pictureOf = new Map(spaces.map((space, index) => [space.id, pictures[index]!]));
 
   const items = rows.flatMap((row) => {
     const community = communityById.get(row.post.communityId);
@@ -4784,7 +4678,7 @@ export async function mapLearnerSpaceFeedPosts(
           slug: row.space.slug,
           description: row.space.description,
           logo: row.space.logo,
-          featuredImage: normalizeMediaRef(row.space.featuredImage),
+          featuredImage: pictureOf.get(row.space.id) ?? null,
         },
         saved: saved.has(row.post.id),
       },
@@ -5317,7 +5211,7 @@ export async function updatePost(
           id: existing.id,
           publicId: existing.publicId,
           title: saved.title,
-          spaceId: existing.spaceId,
+          spaceId: saved.spaceId,
         },
         content: saved.content,
       },
@@ -6151,17 +6045,33 @@ export async function toggleReaction(
     };
   }
   const reactionId = uuidv7(clock);
-  await db.insert(schema.communityReactions).values({
-    id: reactionId,
-    publicId: createPublicId("rct", clock),
-    schoolId: school.schoolId,
-    communityId: community.id,
-    entityType: input.entityType,
-    entityId: entity.id,
-    emoji: input.emoji,
-    ...columns,
-    createdAt: clock.now(),
-  });
+  const added = await db
+    .insert(schema.communityReactions)
+    .values({
+      id: reactionId,
+      publicId: createPublicId("rct", clock),
+      schoolId: school.schoolId,
+      communityId: community.id,
+      entityType: input.entityType,
+      entityId: entity.id,
+      emoji: input.emoji,
+      ...columns,
+      createdAt: clock.now(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.communityReactions.id });
+  if (!added[0]) {
+    // Sent twice at once: the other request added the reaction, its points
+    // and the notification.
+    return {
+      ok: true,
+      value: {
+        active: true,
+        emoji: input.emoji as CommunityEmoji,
+        entityId: input.entityId,
+      },
+    };
+  }
   await pointsForReaction(
     db,
     {

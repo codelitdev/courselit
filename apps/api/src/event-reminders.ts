@@ -88,7 +88,8 @@ export async function processEventReminders(
     const school = schools.get(event.schoolId);
     if (!school) continue;
 
-    // Access can change after an RSVP: a membership ends, or the audience moves.
+    // Access can change after an RSVP: a membership ends, the audience moves, or
+    // the product or community goes offline.
     const [product, plans] = await Promise.all([
       event.productId
         ? db

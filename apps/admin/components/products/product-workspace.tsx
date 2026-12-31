@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { CourseLitLoading } from "@/components/loading";
 import { PermissionMessage } from "@/components/permission-message";
@@ -45,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import { ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
+import type { DocsArea } from "@/lib/docs-links";
 import { GO_LIVE_REASON_MESSAGES } from "@/lib/go-live-errors";
 import { INVITE_LIMIT_COPY } from "@/lib/invite-errors";
 import { ORDER_BUMP_REASON_MESSAGES } from "@/lib/order-bump";
@@ -55,12 +57,15 @@ import {
   coursePreviewPath,
   launchChecklist,
   lessonCounts,
+  liveWithoutWayToJoin,
   PHASE_LABEL,
   type ProductPhase,
   plural,
   productDiscussionPath,
   productPhase,
 } from "@/lib/product-publishing";
+import { PRIVATE_IMAGE_MESSAGE } from "@/lib/private-image";
+import type { ProductWorkspaceView } from "@/lib/product-workspace-view";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { cn } from "@/lib/utils";
@@ -68,8 +73,6 @@ import { ProductContent } from "./product-content";
 import { ProductOverview } from "./product-overview";
 import { ProductSettings } from "./product-settings";
 import type { Lesson, Product, School, Section, StorefrontPlan } from "./product-types";
-
-export type ProductWorkspaceView = "overview" | "content" | "manage";
 
 export type ProductDetail = Product & {
   sections: Section[];
@@ -88,6 +91,7 @@ const REASON_MESSAGES: Record<string, string> = {
   ...GO_LIVE_REASON_MESSAGES,
   ...ORDER_BUMP_REASON_MESSAGES,
   ...TRIAL_REASON_MESSAGES,
+  private_media_not_allowed: PRIVATE_IMAGE_MESSAGE,
   payment_plan_required: "Add a payment plan before going live.",
   section_not_empty: "This section has lessons. Delete them before proceeding.",
   download_last_section: "A digital download must keep at least one section.",
@@ -99,8 +103,15 @@ const REASON_MESSAGES: Record<string, string> = {
   included_products_not_allowed: "Product payment plans cannot include other products.",
   product_financial_history:
     "This product has financial history and cannot be deleted.",
+  product_checkout_open:
+    "Someone started paying for this product in the last 24 hours and could still finish. Take it offline now, and delete it tomorrow.",
   slug_taken: "Another product or page already uses this link.",
 };
+
+/** The link is taken: the teacher picks another one, no support needed. */
+export function isSlugTaken(caught: unknown): boolean {
+  return caught instanceof Error && caught.message === REASON_MESSAGES.slug_taken;
+}
 
 export function errorText(caught: unknown, fallback: string) {
   return caught instanceof Error ? caught.message : fallback;
@@ -143,6 +154,12 @@ function PhasePill({ phase }: { phase: ProductPhase }) {
       {PHASE_LABEL[phase]}
     </span>
   );
+}
+
+function docsArea(view: ProductWorkspaceView, isDownload: boolean): DocsArea {
+  if (view === "overview") return "product-overview";
+  if (view === "content") return isDownload ? "download-content" : "course-content";
+  return isDownload ? "download-settings" : "course-settings";
 }
 
 export function ProductWorkspace({
@@ -214,11 +231,14 @@ export function ProductWorkspace({
         throw new Error("Unable to load the product.");
       }
       const detail = (await loaded.json()) as ProductDetail;
-      const salesPageResponse = await fetch(
-        `/api/v1/sales-pages/product/${encodeURIComponent(productId)}`,
-        { credentials: "include", cache: "no-store", headers },
-      );
-      const salesPage = salesPageResponse.ok
+      const salesPageResponse = hasSchoolPermission(activeSchool, "storefront:read")
+        ? await fetch(`/api/v1/sales-pages/product/${encodeURIComponent(productId)}`, {
+            credentials: "include",
+            cache: "no-store",
+            headers,
+          })
+        : null;
+      const salesPage = salesPageResponse?.ok
         ? ((await salesPageResponse.json()) as ProductDetail["salesPage"])
         : null;
       if (active) setProduct({ ...detail, salesPage });
@@ -266,6 +286,11 @@ export function ProductWorkspace({
       active = false;
     };
   }, [loadProduct, loadPlans]);
+
+  // The workspace outlives its tabs, so leaving Overview ends the "it's live" note.
+  useEffect(() => {
+    if (view !== "overview") setLaunched(false);
+  }, [view]);
 
   const refresh = useCallback(async () => {
     if (!school) return;
@@ -456,7 +481,10 @@ export function ProductWorkspace({
   });
   const readyToLaunch = canGoLive(steps);
   const urlLabel = displayUrl(salesPageUrl);
-  const showPeriod = view === "overview" && phase !== "draft";
+  const showPeriod =
+    view === "overview" &&
+    phase !== "draft" &&
+    hasSchoolPermission(school, "analytics:read");
   const discussionPath = productDiscussionPath(product);
   const discussionUrl = discussionPath
     ? storefrontUrl(discussionPath, school.storefrontOrigin)
@@ -605,7 +633,8 @@ export function ProductWorkspace({
                 value={view}
                 items={tabs.map((tab) => {
                   const Icon = tab.icon;
-                  const drafts = tab.value === "content" && !isDownload ? counts.drafts : 0;
+                  const drafts =
+                    tab.value === "content" && !isDownload ? counts.drafts : 0;
                   return {
                     value: tab.value,
                     href: tab.href,
@@ -644,6 +673,8 @@ export function ProductWorkspace({
             phase={phase}
             steps={steps}
             readyToLaunch={readyToLaunch}
+            // Plans that failed to load don't count as missing.
+            nobodyCanJoin={!loadError && liveWithoutWayToJoin(phase, steps)}
             canWrite={canWriteProducts}
             productRoot={productRoot}
             analyticsRange={analyticsRange}
@@ -681,6 +712,7 @@ export function ProductWorkspace({
           />
         ) : null}
 
+        <DocsResources area={docsArea(view, isDownload)} />
         <Dialog open={offlineDialogOpen} onOpenChange={setOfflineDialogOpen}>
           <DialogContent>
             <DialogHeader>

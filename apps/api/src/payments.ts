@@ -1,11 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { resolveLearnerLocale } from "@courselit/learner-i18n";
+import { createLearnerTranslator, resolveLearnerLocale } from "@courselit/learner-i18n";
 import {
   PAYMENT_TRIAL_CAPABILITIES,
   TRIAL_METADATA_KEY,
   trialRefusal,
   type TrialCapability,
 } from "@courselit/api-contract";
+import { formatMoney } from "@courselit/api-contract/money";
 import { paymentWebhookUrl } from "./payment-webhooks.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 import type { AppDb } from "./types.js";
@@ -172,10 +173,27 @@ export type PaymentProvider = {
   /** What the gateway can do for free trials (see the checklist above). */
   trials: TrialCapability;
   createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult>;
+  /**
+   * What an in-page checkout needs to open again for a payment that was never
+   * finished, on the same order or subscription so it can't be paid twice. A
+   * provider with a hosted page leaves it out: its `checkoutUrl` still works.
+   */
+  resumeCheckout?(input: {
+    checkoutId: string;
+    recurring: boolean;
+    customer: { email: string; name: string };
+    notes?: Record<string, string>;
+  }): PaymentCheckoutResult["checkoutData"];
   cancelSubscription?(
     providerSubscriptionId: string,
     options?: CancelSubscriptionOptions,
   ): Promise<CancelSubscriptionResult | void>;
+  /**
+   * Whether a subscription still runs, a failed renewal being retried
+   * included. False only when the provider says it is over: one that can't
+   * answer counts as still running, or its outage would end a paying
+   * learner's access and let them subscribe twice.
+   */
   validateSubscription?(providerSubscriptionId: string): Promise<boolean>;
   /**
    * Whether the provider still runs a subscription CourseLit has recorded as
@@ -332,6 +350,43 @@ export function stripeRefundTarget(providerPaymentId: string): {
 }
 
 /**
+ * Where Stripe sends a learner who finished paying. Without the mark, the
+ * learner went back or cancelled, which the checkout page couldn't tell from
+ * a payment whose confirmation is late (#1376).
+ */
+export function paidReturnUrl(returnUrl: string): string {
+  const [address, ...fragment] = returnUrl.split("#");
+  const marked = `${address}${address!.includes("?") ? "&" : "?"}payment=submitted`;
+  return [marked, ...fragment].join("#");
+}
+
+/**
+ * What an installment plan costs in all, for the provider's payment page: it
+ * reads like a subscription without an end otherwise (#1371). With a discount
+ * on only the first payments no single price holds, so only their number and
+ * the total are named. Null for other plans.
+ */
+export function installmentTerms(input: PaymentCheckoutInput): string | null {
+  const { kind, amountMinor, billingInterval, installmentCount } = input.paymentPlan;
+  if (kind !== "installment" || !installmentCount) return null;
+  const { t, locale } = createLearnerTranslator(input.locale);
+  const money = (minor: number) => formatMoney(minor, input.currency, { locale });
+  const { discount } = input;
+  const discountTotal = discount
+    ? Math.min(discount.amountOffMinor, amountMinor) *
+      Math.min(discount.payments, installmentCount)
+    : 0;
+  const values = {
+    interval: billingInterval === "year" ? "year" : "month",
+    count: installmentCount,
+    total: money(amountMinor * installmentCount - discountTotal),
+  };
+  return discountTotal > 0
+    ? t("checkout.installmentTermsDiscounted", values)
+    : t("checkout.installmentTerms", { ...values, price: money(amountMinor) });
+}
+
+/**
  * The form fields of a Stripe Checkout session for a school's sale, on the
  * school's own Stripe account. Stripe's page header always shows the account's
  * public business name (a Stripe account setting, not a session field), so the
@@ -346,9 +401,10 @@ export function stripeCheckoutSessionParams(
     input.paymentPlan.kind === "subscription" || input.paymentPlan.kind === "installment";
   const schoolName = input.schoolName?.trim();
   const metadata = trialCheckoutMetadata(input, PAYMENT_TRIAL_CAPABILITIES.stripe);
+  const terms = installmentTerms(input);
   return {
     mode: recurring ? "subscription" : "payment",
-    success_url: input.returnUrl,
+    success_url: paidReturnUrl(input.returnUrl),
     cancel_url: input.returnUrl,
     customer_email: input.customer.email,
     // Stripe Checkout supports every learner language under the same
@@ -359,6 +415,7 @@ export function stripeCheckoutSessionParams(
     // reject a payment the learner already made. CourseLit's own
     // discount codes are priced on the server and arrive as `couponId`.
     ...(couponId ? { "discounts[0][coupon]": couponId } : {}),
+    ...(terms ? { "custom_text[submit][message]": terms } : {}),
     "line_items[0][quantity]": 1,
     "line_items[0][price_data][currency]": input.currency.toLowerCase(),
     "line_items[0][price_data][unit_amount]": toStripeAmount(
@@ -423,6 +480,23 @@ export function stripeCheckoutSessionParams(
     ...Object.fromEntries(Object.entries(metadata).map(([key, value]) => [`metadata[${key}]`, value])),
   };
 }
+
+/** Statuses in which the provider takes no further payment for a subscription. */
+const STRIPE_ENDED_STATUSES = new Set([
+  "canceled",
+  "unpaid",
+  "paused",
+  "incomplete",
+  "incomplete_expired",
+]);
+const RAZORPAY_ENDED_STATUSES = new Set([
+  "cancelled",
+  "completed",
+  "expired",
+  "halted",
+  "paused",
+  "created",
+]);
 
 /** A provider answer worth asking again for, rather than a definite "no". */
 function isTemporaryFailure(status: number): boolean {
@@ -525,7 +599,16 @@ class StripePayment implements PaymentProvider {
           body: form({ cancel_at_period_end: true }),
         })
       : await fetch(url, { method: "DELETE", headers: { authorization } });
-    if (!response.ok) throw new Error(`stripe_subscription_cancel_failed_${response.status}`);
+    if (!response.ok) {
+      // Cancelled before, in the dashboard or by an earlier try. Stripe then
+      // answers "not found", as it does for another account's, so it is asked.
+      if (!options.atPeriodEnd) {
+        const current = await fetch(url, { headers: { authorization } });
+        const status = current.ok ? objectValue(await current.json()).status : null;
+        if (status === "canceled" || status === "incomplete_expired") return { endsAt: null };
+      }
+      throw new Error(`stripe_subscription_cancel_failed_${response.status}`);
+    }
     const body = objectValue(await response.json().catch(() => ({})));
     return {
       endsAt: options.atPeriodEnd
@@ -557,11 +640,11 @@ class StripePayment implements PaymentProvider {
       const response = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}`, {
         headers: { authorization: basicAuth(required(this.settings.secretKey, "stripe_secret_key")) },
       });
-      if (!response.ok) return false;
+      if (!response.ok) return true;
       const body = objectValue(await response.json());
-      return body.status === "active" || body.status === "trialing";
+      return !STRIPE_ENDED_STATUSES.has(stringValue(body.status) ?? "");
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -839,7 +922,13 @@ class RazorpayPayment implements PaymentProvider {
         body: JSON.stringify({ cancel_at_cycle_end: atCycleEnd ? 1 : 0 }),
       });
     if (!options.atPeriodEnd) {
-      await cancel(false);
+      try {
+        await cancel(false);
+      } catch (caught) {
+        // Razorpay refuses to cancel one that is already over.
+        const current = await this.request(path, { method: "GET" }).catch(() => null);
+        if (!["cancelled", "completed", "expired"].includes(String(current?.status))) throw caught;
+      }
       return { endsAt: null };
     }
     let subscription: Record<string, unknown>;
@@ -871,11 +960,9 @@ class RazorpayPayment implements PaymentProvider {
       const subscription = await this.request(`/subscriptions/${encodeURIComponent(providerSubscriptionId)}`, {
         method: "GET",
       });
-      // `authenticated`: the learner authorised a payment method and the
-      // first charge is still ahead, as during a free trial.
-      return subscription.status === "active" || subscription.status === "authenticated";
+      return !RAZORPAY_ENDED_STATUSES.has(stringValue(subscription.status) ?? "");
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -957,6 +1044,21 @@ class RazorpayPayment implements PaymentProvider {
         customerName: input.customer.name,
         ...(input.trial ? { notes } : {}),
       },
+    };
+  }
+
+  resumeCheckout(
+    input: Parameters<NonNullable<PaymentProvider["resumeCheckout"]>>[0],
+  ): PaymentCheckoutResult["checkoutData"] {
+    return {
+      provider: this.name,
+      publicKey: required(this.settings.keyId, "razorpay_key_id"),
+      ...(input.recurring
+        ? { subscriptionId: input.checkoutId }
+        : { orderId: input.checkoutId }),
+      customerEmail: input.customer.email,
+      customerName: input.customer.name,
+      ...(input.notes ? { notes: input.notes } : {}),
     };
   }
 
@@ -1118,6 +1220,68 @@ export async function getConfiguredPaymentProvider(
   // go through the old one while its credentials are kept.
   if (expectedName) return paymentProviderNamed(settings, expectedName);
   return paymentProviderFromSettings(settings);
+}
+
+/**
+ * The provider that took a purchase, by the name recorded on it (see
+ * getConfiguredPaymentProvider); null when its credentials are gone.
+ */
+export async function getPurchasePaymentProvider(
+  db: AppDb,
+  schoolId: string,
+  name: string | null,
+  override?: PaymentProvider,
+): Promise<PaymentProvider | null> {
+  if (!isPaymentProviderName(name)) return null;
+  return getConfiguredPaymentProvider(db, schoolId, name, override);
+}
+
+/** The in-page checkout of an attempt still waiting for its payment, if it has one. */
+export async function resumedCheckoutData(
+  db: AppDb,
+  attempt: Pick<
+    typeof schema.storefrontCheckoutAttempts.$inferSelect,
+    | "schoolId"
+    | "publicId"
+    | "provider"
+    | "status"
+    | "providerCheckoutId"
+    | "providerCheckoutUrl"
+    | "trialDays"
+  >,
+  planKind: PaymentCheckoutInput["paymentPlan"]["kind"],
+  customer: { email: string; name: string },
+  override?: PaymentProvider,
+): Promise<PaymentCheckoutResult["checkoutData"]> {
+  if (
+    attempt.status !== "pending" ||
+    !attempt.providerCheckoutId ||
+    attempt.providerCheckoutUrl ||
+    !isPaymentProviderName(attempt.provider)
+  ) {
+    return null;
+  }
+  const provider = await getConfiguredPaymentProvider(
+    db,
+    attempt.schoolId,
+    attempt.provider,
+    override,
+  );
+  return (
+    provider?.resumeCheckout?.({
+      checkoutId: attempt.providerCheckoutId,
+      recurring: planKind === "subscription" || planKind === "installment",
+      customer,
+      ...(attempt.trialDays !== null
+        ? {
+            notes: {
+              courselit_checkout_id: attempt.publicId,
+              [TRIAL_METADATA_KEY]: String(attempt.trialDays),
+            },
+          }
+        : {}),
+    }) ?? null
+  );
 }
 
 function paymentProviderNamed(

@@ -8,10 +8,8 @@
  */
 export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   // Communities
-  listCommunities: "Lists the school's communities.",
-  createCommunity: "Creates a community.",
   getCommunity:
-    "Reads one community by communityId (from list_communities), including its settings.",
+    "Reads one community by communityId (from get_school_community), including its settings.",
   getSchoolCommunity:
     "Reads the school's main community, if it has one, without needing its id.",
   updateCommunity:
@@ -19,15 +17,15 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   deleteCommunity:
     "Permanently deletes a community and everything in it: posts, comments and memberships. Confirm with the user first.",
   getCommunityDirectorySettings:
-    "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from get_school_community.",
   updateCommunityDirectorySettings:
     "Turns a community's member directory on or off, sets whether members may filter it by plan (which can reveal what people pay), and replaces its profile fields (text or single-choice, up to 10; keep a field's id to keep members' answers, leave a field out to remove it). Turning the directory on lets members see each other's profiles. Confirm with the user first.",
   getCommunityWelcomeSettings:
-    "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from get_school_community.",
   updateCommunityWelcomeSettings:
     "Sets a community's welcome message (plain text, blank lines between paragraphs, up to 5000 characters; empty turns it off) and turns the getting-started checklist on or off. Members who join afterwards get the message by email and see it once on Home; members who already joined are not emailed.",
   getCommunityGamificationSettings:
-    "Reads a community's gamification settings: whether points, leaderboards, streaks and challenges are on (off by default), the points each activity earns (post, comment, reaction received, poll vote, event RSVP) and the daily cap on points from reactions. Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's gamification settings: whether points, leaderboards, streaks and challenges are on (off by default), the points each activity earns (post, comment, reaction received, poll vote, event RSVP) and the daily cap on points from reactions. Needs the communityId from get_school_community.",
   updateCommunityGamificationSettings:
     "Turns a community's gamification (points, leaderboards, streaks and challenges) on or off, and sets the points each activity earns (0 to 100 each: post, comment, reactionReceived, pollVote, eventRsvp) and the most points a member can get from reactions in one day. New values apply to activity from now on; points already earned keep their value. Turning it on shows members a leaderboard and their streak.",
   getCommunityLeaderboard:
@@ -41,7 +39,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   deleteCommunityChallenge:
     "Deletes a community challenge, with who joined it and completed it. Bonus points already awarded stay with members. Confirm with the user first.",
   getCommunityMessagingSettings:
-    "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from get_school_community.",
   updateCommunityMessagingSettings:
     "Turns private direct messages between community members on or off, and sets whom members may message: everyone in the community, or only the school's team (the team can always message anyone, and members can always write back to it). Messages stay private; staff only see a message when a member reports it. Confirm with the user first.",
   listCommunityMembers:
@@ -51,7 +49,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   bulkUpdateCommunityMembers:
     "Approves, rejects or removes community members, each exactly as update_community_membership would, and returns a result per member. Name up to 100 members with membershipIds, or pass match (the list's status and search filters) to act on every matching member: each match call handles up to 100 and returns nextCursor, so call again with it as cursor until it is null. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing. Confirm with the user first.",
   inviteCommunityMember:
-    "Invites a person to a community by email. They receive an invitation.",
+    "Invites a person to a community by email. They receive an invitation. Confirm with the user first.",
   updateCommunityMembership:
     "Changes a member's role or status in a community: approve or reject a join request, or remove or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. A banned member's status can't be changed here (member_banned): use unban_community_member. Needs the membershipId from list_community_members.",
   banCommunityMember:
@@ -74,16 +72,9 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Permanently deletes a community post and its comments. Confirm with the user first.",
   listCommunityComments:
     "Lists the comments on a community post in thread order: limit top-level comments, oldest first, each followed by its replies. Pass commentId to get the page that starts with that comment's thread, nextCursor as cursor for later threads, or previousCursor as before for earlier ones.",
-  createCommunityComment:
-    "Adds a comment (or a reply, when a parent comment is given) to a community post.",
   updateCommunityComment: "Edits a community comment's text.",
   deleteCommunityComment:
     "Permanently deletes a community comment. Confirm with the user first.",
-  toggleCommunityReaction:
-    "Adds the connected user's reaction to a post or comment, or removes it if it is already there.",
-  toggleCommunityPostSubscription:
-    "Subscribes the connected user to notifications for a post, or unsubscribes them if they already are.",
-  createCommunityReport: "Reports a post or comment to the community's moderators.",
   listCommunityReports: "Lists the reports moderators have received for a community.",
   listProductDiscussionReports:
     "Lists the reports learners have made about posts, comments and replies in a course's discussion.",
@@ -240,7 +231,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Creates a short-lived link that lets someone preview an unpublished product as a learner would see it.",
 
   // Course content
-  listSections: "Lists a product's sections in order, with the lessons in each.",
+  listSections: "Lists a product's sections in order, without their lessons. Use get_product to read the lessons.",
   createSection: "Adds a section to a product.",
   updateSection: "Renames a section or changes its settings.",
   deleteSection: "Deletes a section and its lessons. Confirm with the user first.",
@@ -282,11 +273,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateCookieConsentSettings:
     "Changes the storefront's cookie consent banner: turning consent on or off, its title, description, privacy policy link, or a category's description (null restores the default). The services listed under each category come from the code snippets' names, so rename a snippet to change them. Changing what the banner shows asks every visitor again; turning it off runs all custom code without consent. Confirm with the user first.",
   updateSchool:
-    "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
+    "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), whether the default subdomain permanently redirects visitors to the custom domain (`redirectDefaultDomain`; needs a verified custom domain, and learners signed in on the subdomain have to sign in again on the custom domain), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
   listSchoolHosts:
     "Lists the custom domains attached to the school and their verification status.",
   createSchoolHost:
-    "Attaches a custom domain to the school and returns the DNS records to add.",
+    "Attaches a custom domain to the school and returns the DNS records to add. Once verified, the default subdomain redirects to it; turn that off with `redirectDefaultDomain` in update_school.",
   verifySchoolHost:
     "Checks the DNS records for a custom domain and marks it verified when they are right.",
   deleteSchoolHost:
@@ -304,15 +295,15 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listSchoolWebsitePages: "Lists the school website's pages with their publish status.",
   createSchoolWebsitePage: "Creates a draft page on the school website.",
   getSchoolWebsitePage:
-    "Reads one website page, including its draft and published content.",
+    "Reads one website page, including its draft and published content, plus contentVersion for the next update.",
   updateSchoolWebsitePage:
-    "Changes a website page's draft: title, slug, SEO or layout. Nothing goes live until publish_school_website_page.",
+    "Changes a website page's draft: title, slug, SEO or layout. A layout replaces the whole page, so read the page first and send its header and footer back. Text, lists and links a block leaves out stay empty, and a block name that doesn't exist is refused. Pass expectedContentVersion, the contentVersion you last read: if someone changed the page since, the call fails with a conflict, so read it again and reapply the change. Without it the last write wins. Nothing goes live until publish_school_website_page.",
   deleteSchoolWebsitePage:
     "Permanently deletes a website page. Confirm with the user first.",
   publishSchoolWebsitePage:
-    "Publishes a page's draft so visitors see it. Confirm with the user first.",
+    "Publishes a page's draft so visitors see it. Pass expectedContentVersion to publish only the version you read. Confirm with the user first.",
   discardSchoolWebsitePage:
-    "Throws away a page's unpublished draft and goes back to the published version. Confirm with the user first.",
+    "Throws away a page's unpublished draft and goes back to the published version. Pass expectedContentVersion to discard only the version you read. Confirm with the user first.",
   getSchoolWebsiteBranding:
     "Reads the website's branding: site title, tagline, logo and the active theme.",
   updateSchoolWebsiteBranding:
@@ -324,17 +315,17 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listSchoolWebsiteBlogs: "Lists the school's blog posts with their publish status.",
   createSchoolWebsiteBlog: "Creates a draft blog post.",
   getSchoolWebsiteBlog:
-    "Reads one blog post, including its draft and published content.",
+    "Reads one blog post, including its draft and published content, plus contentVersion for the next update.",
   updateSchoolWebsiteBlog:
-    "Changes a blog post's draft: title, slug, body or SEO. Nothing goes live until publish_school_website_blog.",
+    "Changes a blog post's draft: title, slug, body or SEO. Pass expectedContentVersion, the contentVersion you last read: if someone changed the post since, the call fails with a conflict, so read it again and reapply the change. Without it the last write wins. Nothing goes live until publish_school_website_blog.",
   deleteSchoolWebsiteBlog:
     "Permanently deletes a blog post. Confirm with the user first.",
   publishSchoolWebsiteBlog:
-    "Publishes a blog post's draft so visitors see it. Confirm with the user first.",
+    "Publishes a blog post's draft so visitors see it. Pass expectedContentVersion to publish only the version you read. Confirm with the user first.",
   unpublishSchoolWebsiteBlog:
     "Takes a published blog post off the site; its writing stays as a draft to publish again later. Confirm with the user first.",
   discardSchoolWebsiteBlog:
-    "Throws away a blog post's unpublished draft and goes back to the published version. Confirm with the user first.",
+    "Throws away a blog post's unpublished draft and goes back to the published version. Pass expectedContentVersion to discard only the version you read. Confirm with the user first.",
 
   // Email
   getMailingSettings:
@@ -362,7 +353,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Starts a sequence, which begins emailing real contacts. Confirm with the user first.",
   pauseMailSequence: "Pauses a running sequence. Emails already sent are not recalled.",
   createMailSequenceEmail: "Adds an email to a sequence.",
-  updateMailSequenceEmail: "Changes an email in a sequence: subject, body or delay.",
+  updateMailSequenceEmail:
+    "Changes an email in a sequence: subject, body or delay. In a running sequence, contacts get the change straight away. Confirm with the user first.",
   deleteMailSequenceEmail:
     "Removes an email from a sequence. Confirm with the user first.",
   sendMailSequenceTestEmail:

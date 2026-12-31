@@ -20,6 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
+import { opensLinkHere } from "@/lib/followed-link";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -198,6 +199,11 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          // The menu covers the page it just opened, so close it. A panel on
+          // the right holds page content, not navigation, and stays.
+          onClick={(event) => {
+            if (side === "left" && opensLinkHere(event)) setOpenMobile(false);
+          }}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>{mobileTitle}</SheetTitle>

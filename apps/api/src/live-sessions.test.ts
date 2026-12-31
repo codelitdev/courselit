@@ -4,6 +4,7 @@ import { contract } from "@courselit/api-contract";
 import { createPgliteRuntime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const MEETING = "https://zoom.us/j/1234567890";
 const MARKDOWN = `Bring one question.\n\n<LiveSession startsAt="2026-03-10T15:00:00Z" duration={90} url="${MEETING}" />`;
@@ -40,7 +41,9 @@ async function setup() {
     kind: "free",
     amountMinor: 0,
   });
+  const removePlaceholder = await ensureLiveLesson(runtime, productId);
   await admin("PATCH", `/v1/products/${productId}`, { status: "published" });
+  await removePlaceholder();
   return { runtime, world, admin, productId, clock };
 }
 

@@ -145,7 +145,7 @@ export default function NewsletterSignupWidget({
         }`}
       >
         <div className="flex flex-col gap-2">
-          <Header1 theme={resolvedTheme}>{title}</Header1>
+          <Header1 theme={resolvedTheme} as="h2">{title}</Header1>
           {settings.subtitle ? (
             <Subheader1 theme={resolvedTheme} component="span">
               {settings.subtitle}

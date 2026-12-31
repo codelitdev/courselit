@@ -3,8 +3,11 @@
 import { learnerSchema } from "@courselit/api-contract";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import type { z } from "zod";
+import { LearnerButton, LearnerText2 } from "@/components/themed-page-builder";
 import { writeSignedInHint } from "@/lib/header-account";
+import { loadLearnerSession } from "@/lib/learner-session-load";
 import { requestJson } from "@/lib/request-json";
 import { clearLearnerIdentityLink } from "@/lib/school";
 
@@ -27,8 +30,12 @@ function isCoursePreviewPath(pathname: string) {
 export function LearnerSessionProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations();
   const [learner, setLearner] = useState<LearnerSession | null>(null);
   const [checking, setChecking] = useState(true);
+  /** The server couldn't say who is signed in, even after retrying. */
+  const [unavailable, setUnavailable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState<boolean | null>(null);
   const requestedRef = useRef(false);
 
@@ -51,32 +58,50 @@ export function LearnerSessionProvider({ children }: { children: React.ReactNode
 
     let active = true;
     setChecking(true);
-    void requestJson<LearnerSession>("/api/v1/learner/me")
-      .then((body) => {
+    void loadLearnerSession(() => requestJson<LearnerSession>("/api/v1/learner/me")).then(
+      (outcome) => {
         if (!active) return;
-        clearLearnerIdentityLink();
-        writeSignedInHint(true);
-        setLearner(body);
-      })
-      .catch(() => {
-        if (!active) return;
-        writeSignedInHint(false);
-        setLearner(null);
-      })
-      .finally(() => {
-        if (active) setChecking(false);
-      });
+        if (outcome.status === "signed_in") {
+          clearLearnerIdentityLink();
+          writeSignedInHint(true);
+          setLearner(outcome.learner);
+        } else {
+          setLearner(null);
+          if (outcome.status === "signed_out") writeSignedInHint(false);
+          else setUnavailable(true);
+        }
+        setChecking(false);
+      },
+    );
 
     return () => {
       active = false;
     };
-  }, [preview]);
+  }, [attempt, preview]);
+
+  function retry() {
+    requestedRef.current = false;
+    setUnavailable(false);
+    setChecking(true);
+    setAttempt((current) => current + 1);
+  }
 
   useEffect(() => {
-    if (preview || checking || learner) return;
+    if (preview || checking || learner || unavailable) return;
     const next = `${window.location.pathname}${window.location.search}`;
     router.replace(`/login?next=${encodeURIComponent(next)}`);
-  }, [checking, learner, preview, router]);
+  }, [checking, learner, preview, router, unavailable]);
+
+  if (unavailable && !preview) {
+    return (
+      <div className="mx-auto grid max-w-md justify-items-center gap-4 px-4 py-16 text-center">
+        <LearnerText2 role="alert">{t("errors.network")}</LearnerText2>
+        <LearnerButton type="button" onClick={retry}>
+          {t("layout.tryAgain")}
+        </LearnerButton>
+      </div>
+    );
+  }
 
   return (
     <LearnerSessionContext.Provider value={{ learner, checking }}>

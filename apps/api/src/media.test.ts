@@ -10,6 +10,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { uploadIds } from "./test-media.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -33,6 +34,37 @@ function schoolAsset(mediaLitId: string, group: string | null): MediaLitAsset {
 }
 
 describe.serial("media library", () => {
+  it("says uploads are unavailable when the media service doesn't answer", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const mediaLit = new MemoryMediaLitClient();
+    mediaLit.authorizeUpload = async () => {
+      throw new Error("connection refused");
+    };
+    const runtime = await createPgliteRuntime({ clock, mediaLit });
+    const world = await seedWorld(runtime, clock);
+    const response = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/media/upload-authorizations",
+      headers: {
+        cookie: world.owner.sessionCookie,
+        "x-school-id": world.schoolA.publicId,
+      },
+      body: {
+        fileName: "cover.png",
+        mimeType: "image/png",
+        byteSize: 2048,
+        purpose: "product_artwork",
+        accessPolicy: "public",
+      },
+    });
+    expect(response.status).toBe(500);
+    expect(response.body).toMatchObject({
+      code: "internal_error",
+      details: { reason: "uploads_unavailable" },
+    });
+    await runtime.close();
+  });
+
   it("authorizes, finalizes, searches, updates, and reconciles media references", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
@@ -403,12 +435,14 @@ describe.serial("media library", () => {
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
     expect(freePlan.status).toBe(201);
+    const removePlaceholder = await ensureLiveLesson(runtime, world.noteA.publicId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${world.noteA.publicId}`,
       headers: adminHeaders,
       body: { status: "published" },
     });
+    await removePlaceholder();
     const lesson = await dispatch(runtime, {
       method: "POST",
       path: `/v1/products/${world.noteA.publicId}/lessons`,
@@ -982,6 +1016,51 @@ describe.serial("media library", () => {
       expect(response.status).toBeLessThan(300);
     }
     expect(deletedAssets).toEqual(["own", "moved", "moved-ungrouped"]);
+    expect(await runtime.db.select().from(schema.media)).toEqual([]);
+    await runtime.close();
+  });
+
+  it("keeps a file in the library when it can't be deleted", async () => {
+    let down = true;
+    const mediaLit = new (class extends MemoryMediaLitClient {
+      override async deleteAsset() {
+        if (down) throw new Error("medialit_request_failed_503");
+      }
+      override async getAsset(input: { schoolId: string; mediaLitId: string }) {
+        return schoolAsset(input.mediaLitId, input.schoolId);
+      }
+    })();
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, mediaLit });
+    const world = await seedWorld(runtime, clock);
+    const now = clock.now();
+    await runtime.db.insert(schema.media).values({
+      id: crypto.randomUUID(),
+      publicId: "med_stays",
+      schoolId: world.schoolA.id,
+      mediaLitId: "ml_stays",
+      canonicalUrl: "https://cdn.example.com/stays",
+      fileName: "stays",
+      mimeType: "image/png",
+      byteSize: 10,
+      kind: "image",
+      accessPolicy: "public",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const remove = () =>
+      dispatch(runtime, {
+        method: "DELETE",
+        path: "/v1/media/med_stays",
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+      });
+    expect((await remove()).status).toBe(500);
+    expect((await runtime.db.select().from(schema.media))[0]?.status).toBe("active");
+    down = false;
+    expect((await remove()).status).toBeLessThan(300);
     expect(await runtime.db.select().from(schema.media)).toEqual([]);
     await runtime.close();
   });

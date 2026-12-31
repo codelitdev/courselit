@@ -5,8 +5,11 @@ import {
   type PlatformError,
   uuidv7,
 } from "@codelitdev/platform";
+import { contentVersionConflict } from "./content-version.js";
 import { isUniqueViolation } from "./db/unique-violation.js";
 import { type MediaRef, SCHOOL_BRANDING_IMAGE_MAX_BYTES } from "@courselit/api-contract";
+import { slugify } from "@courselit/api-contract/slugs";
+import { isPageBlockName } from "@courselit/api-contract/page-blocks";
 import { blockDefaults } from "@frontlit/page-builder/schema";
 import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -18,6 +21,9 @@ import {
   normalizeMediaRef,
   syncMediaReferencesForContent,
 } from "./media.js";
+import { withFreshRefs } from "./media-links.js";
+import { privateArtworkRefusal } from "./public-artwork.js";
+import { withoutSampleCopy } from "./page-block-copy.js";
 import type { AppDb } from "./types.js";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -67,7 +73,6 @@ export const RESERVED_PAGE_SLUGS: ReadonlySet<string> = new Set([
   "pwa-offline",
 ]);
 
-const MAX_SLUG_LENGTH = 200;
 const EMPTY_RICH_TEXT = { type: "doc", content: [] } as const;
 
 export type WebsiteContentStatus = "draft" | "published" | "published_with_changes";
@@ -246,6 +251,15 @@ function hydrateLayout(
   });
 }
 
+/** The first block that doesn't exist, unless the page already has it: a page
+ * can hold a block name from an older version and must stay editable. */
+function unknownBlock(layout: WebsiteWidgetRow[], page: PageRow): string | undefined {
+  const onPage = new Set(
+    [...page.layout, ...page.draftLayout].map((widget) => widget.name),
+  );
+  return layout.find(({ name }) => !isPageBlockName(name) && !onPage.has(name))?.name;
+}
+
 /** Splits a layout submitted by the builder into the page-local placeholder
  * layout and the school's shared header/footer settings. */
 function splitSubmittedLayout(
@@ -325,6 +339,92 @@ function sharedWidgetsChanged(settings: SharedWidgetsSettings): boolean {
   );
 }
 
+/** A block as compared for changes: what it leaves out counts as the blank or
+ * default the builder saves for it, so opening the editor isn't a change. */
+function comparableWidget(widget: WebsiteWidgetRow): WebsiteWidgetRow {
+  const complete = withoutSampleCopy(widget);
+  const defaults = (blockDefaults as Record<string, Record<string, unknown> | undefined>)[
+    widget.name
+  ];
+  return { ...complete, settings: { ...defaults, ...complete.settings } };
+}
+
+function draftLayoutChanged(
+  before: WebsiteWidgetRow[],
+  after: WebsiteWidgetRow[],
+): boolean {
+  return (
+    stableJson(before.map(comparableWidget)) !== stableJson(after.map(comparableWidget))
+  );
+}
+
+function draftSharedWidgetsChanged(
+  before: SharedWidgetsRow,
+  after: SharedWidgetsRow,
+): boolean {
+  return SHARED_WIDGET_NAMES.some((name) =>
+    draftLayoutChanged([before[name]], [after[name]]),
+  );
+}
+
+/** An image as compared for changes. A library image's links are renewed on
+ * every read, so it is known by its media ID. */
+function comparableImage(image: unknown) {
+  const ref = normalizeMediaRef(image);
+  if (!ref?.mediaId) return ref;
+  const { url: _url, thumbnailUrl: _thumbnailUrl, ...rest } = ref;
+  return rest;
+}
+
+type PageDraft = Pick<
+  typeof schema.websitePages.$inferSelect,
+  | "draftLayout"
+  | "draftTitle"
+  | "draftDescription"
+  | "draftSocialImage"
+  | "draftRobotsAllowed"
+>;
+
+function pageDraftChanged(before: PageDraft, after: PageDraft): boolean {
+  return (
+    draftLayoutChanged(before.draftLayout, after.draftLayout) ||
+    (before.draftTitle ?? "") !== (after.draftTitle ?? "") ||
+    (before.draftDescription ?? "") !== (after.draftDescription ?? "") ||
+    stableJson(comparableImage(before.draftSocialImage)) !==
+      stableJson(comparableImage(after.draftSocialImage)) ||
+    (before.draftRobotsAllowed ?? null) !== (after.draftRobotsAllowed ?? null)
+  );
+}
+
+type BlogDraft = Pick<
+  typeof schema.blogPosts.$inferSelect,
+  "draftTitle" | "draftContent" | "draftExcerpt" | "draftFeaturedImage" | "draftMeta"
+>;
+
+function blogDraftChanged(before: BlogDraft, after: BlogDraft): boolean {
+  return (
+    before.draftTitle !== after.draftTitle ||
+    stableJson(before.draftContent) !== stableJson(after.draftContent) ||
+    (before.draftExcerpt ?? "") !== (after.draftExcerpt ?? "") ||
+    stableJson(comparableImage(before.draftFeaturedImage)) !==
+      stableJson(comparableImage(after.draftFeaturedImage)) ||
+    stableJson(before.draftMeta) !== stableJson(after.draftMeta)
+  );
+}
+
+/** The version a write is based on; without one the write isn't checked. */
+export type ContentVersionInput = { expectedContentVersion?: number };
+
+function versionMismatch(
+  input: ContentVersionInput,
+  row: { contentVersion: number },
+): { ok: false; error: PlatformError } | null {
+  return input.expectedContentVersion !== undefined &&
+    input.expectedContentVersion !== row.contentVersion
+    ? contentVersionConflict(row.contentVersion)
+    : null;
+}
+
 /** Draft/publish status is derived from the row, never stored. It covers
  * the page's own content; the shared header/footer are reported once for
  * the site (`sharedWidgetsHaveChanges`). */
@@ -352,20 +452,6 @@ export function deriveBlogStatus(
     !sameJson(post.featuredImage, post.draftFeaturedImage) ||
     !sameJson(post.meta ?? {}, post.draftMeta ?? {});
   return hasChanges ? "published_with_changes" : "published";
-}
-
-// ---------------------------------------------------------------------------
-// Slugs
-// ---------------------------------------------------------------------------
-
-export function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, MAX_SLUG_LENGTH)
-    .replace(/-+$/g, "");
 }
 
 function invalid(reason: string): { ok: false; error: PlatformError } {
@@ -497,6 +583,25 @@ async function loadSettings(
   return created!;
 }
 
+/**
+ * The school's settings, locked until the transaction ends. A page write that
+ * touches the shared header/footer takes this lock before the page's own, so
+ * two such writes run one after the other and can't deadlock.
+ */
+async function lockSettings(
+  tx: AppDb,
+  schoolId: string,
+  clock: Clock,
+): Promise<typeof schema.websiteSettings.$inferSelect> {
+  await loadSettings(tx, schoolId, clock);
+  const [settings] = await tx
+    .select()
+    .from(schema.websiteSettings)
+    .where(eq(schema.websiteSettings.schoolId, schoolId))
+    .for("update");
+  return settings!;
+}
+
 async function syncBrandingMediaReferences(
   db: AppDb,
   settings: typeof schema.websiteSettings.$inferSelect,
@@ -522,13 +627,17 @@ export type WebsiteBrandingDto = {
   themeId: string | null;
 };
 
-function toBrandingDto(
+async function toBrandingDto(
+  db: AppDb,
   settings: typeof schema.websiteSettings.$inferSelect,
-): WebsiteBrandingDto {
+): Promise<WebsiteBrandingDto> {
+  const [logo] = await withFreshRefs(db, settings.schoolId, [
+    normalizeMediaRef(settings.logo),
+  ]);
   return {
     title: settings.title,
     subtitle: settings.subtitle,
-    logo: normalizeMediaRef(settings.logo),
+    logo: logo!,
     themeId: settings.themeId,
   };
 }
@@ -584,7 +693,7 @@ export async function getWebsiteBranding(
   schoolId: string,
   clock: Clock,
 ): Promise<WebsiteBrandingDto> {
-  return toBrandingDto(await loadSettings(db, schoolId, clock));
+  return toBrandingDto(db, await loadSettings(db, schoolId, clock));
 }
 
 /** A logo from the media library must be an image within the branding limit. */
@@ -625,6 +734,8 @@ export async function updateWebsiteBranding(
       .limit(1);
     if (!theme) return invalid("theme_not_found");
   }
+  // Empty or null means no title of its own; only spaces is a mistake.
+  if (patch.title && !patch.title.trim()) return invalid("invalid_title");
   const logoRejection = await brandingLogoRejection(db, schoolId, patch.logo);
   if (logoRejection) return invalid(logoRejection);
   return db.transaction(async (tx) => {
@@ -641,7 +752,7 @@ export async function updateWebsiteBranding(
       .where(eq(schema.websiteSettings.schoolId, schoolId))
       .returning();
     await syncBrandingMediaReferences(tx as AppDb, updated!, clock);
-    return { ok: true as const, value: toBrandingDto(updated!) };
+    return { ok: true as const, value: await toBrandingDto(tx as AppDb, updated!) };
   });
 }
 
@@ -669,7 +780,7 @@ export async function getPublicWebsiteSettings(
       .limit(1);
     theme = row?.style ?? null;
   }
-  const branding = toBrandingDto(settings);
+  const branding = await toBrandingDto(db, settings);
   // Like main, and like the admin's branding form, a school without a site
   // title is titled with its name, so the header and page titles never go blank.
   if (!branding.title?.trim()) {
@@ -783,6 +894,7 @@ export type WebsiteContentSummaryDto = {
 
 export type WebsitePageDto = WebsiteContentSummaryDto & {
   pageId: string;
+  contentVersion: number;
   publishedAt: string | null;
   layout: WebsiteWidgetRow[];
   title: string | null;
@@ -854,20 +966,25 @@ async function toPageDto(
       };
     }
   }
+  const [socialImage, draftSocialImage] = await withFreshRefs(db, row.schoolId, [
+    normalizeMediaRef(row.socialImage),
+    normalizeMediaRef(row.draftSocialImage),
+  ]);
   return {
     ...toPageSummary(row, settings),
     pageId: row.publicId,
+    contentVersion: row.contentVersion,
     deletable: row.deletable,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     layout: hydrateLayout(row.layout, settings.sharedWidgets),
     title: row.title,
     description: row.description,
-    socialImage: normalizeMediaRef(row.socialImage),
+    socialImage: socialImage!,
     robotsAllowed: row.robotsAllowed,
     draftLayout: hydrateLayout(row.draftLayout, settings.draftSharedWidgets),
     draftTitle: row.draftTitle,
     draftDescription: row.draftDescription,
-    draftSocialImage: normalizeMediaRef(row.draftSocialImage),
+    draftSocialImage: draftSocialImage!,
     draftRobotsAllowed: row.draftRobotsAllowed,
     createdAt: row.createdAt.toISOString(),
     ...salesResource,
@@ -890,6 +1007,33 @@ async function findPage(
     )
     .limit(1);
   return row ?? null;
+}
+
+/** The page as stored now, locked until the transaction ends, so the version
+ * check, the changes and the write are one step. */
+async function lockPage(tx: AppDb, id: string): Promise<PageRow | null> {
+  const [row] = await tx
+    .select()
+    .from(schema.websitePages)
+    .where(eq(schema.websitePages.id, id))
+    .for("update");
+  return row ?? null;
+}
+
+/** The shared draft header/footer are part of every page's draft, so a change
+ * to them is one to the other pages too: a page open in another editor would
+ * otherwise put the old ones back. Call with the settings locked. */
+async function bumpOtherPageVersions(
+  tx: AppDb,
+  schoolId: string,
+  pageId: string,
+): Promise<void> {
+  await tx
+    .update(schema.websitePages)
+    .set({ contentVersion: sql`${schema.websitePages.contentVersion} + 1` })
+    .where(
+      and(eq(schema.websitePages.schoolId, schoolId), ne(schema.websitePages.id, pageId)),
+    );
 }
 
 async function syncPageMediaReferences(
@@ -992,7 +1136,8 @@ export type UpdateWebsitePageInput = Partial<{
   description: string;
   socialImage: Record<string, unknown> | null;
   robotsAllowed: boolean;
-}>;
+}> &
+  ContentVersionInput;
 
 /** Writes builder and SEO fields to the draft columns. Name and slug changes
  * apply immediately; everything else waits for publish. */
@@ -1018,13 +1163,29 @@ export async function updateWebsitePage(
 
   try {
     return await db.transaction(async (tx) => {
-      const settings = await loadSettings(tx as AppDb, schoolId, clock);
+      const settings =
+        patch.layout === undefined
+          ? await loadSettings(tx as AppDb, schoolId, clock)
+          : await lockSettings(tx as AppDb, schoolId, clock);
+      const current = await lockPage(tx as AppDb, existing.id);
+      if (!current) return notFound();
+      const mismatch = versionMismatch(patch, current);
+      if (mismatch) return mismatch;
       let storedLayout: WebsiteWidgetRow[] | undefined;
       let nextSettings = settings;
+      let sharedChanged = false;
       if (patch.layout !== undefined) {
-        const split = splitSubmittedLayout(patch.layout, settings.draftSharedWidgets);
+        if (unknownBlock(patch.layout, current)) return invalid("unknown_page_block");
+        const split = splitSubmittedLayout(
+          patch.layout.map(withoutSampleCopy),
+          settings.draftSharedWidgets,
+        );
         if (!split.ok) return split;
         storedLayout = split.value.storedLayout;
+        sharedChanged = draftSharedWidgetsChanged(
+          settings.draftSharedWidgets,
+          split.value.sharedWidgets,
+        );
         const [updatedSettings] = await tx
           .update(schema.websiteSettings)
           .set({ draftSharedWidgets: split.value.sharedWidgets, updatedAt: clock.now() })
@@ -1033,26 +1194,32 @@ export async function updateWebsitePage(
         nextSettings = updatedSettings!;
         await syncBrandingMediaReferences(tx as AppDb, nextSettings, clock);
       }
+      const draft = {
+        ...(storedLayout ? { draftLayout: storedLayout } : {}),
+        ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
+        ...(patch.description !== undefined
+          ? { draftDescription: patch.description }
+          : {}),
+        ...(patch.socialImage !== undefined
+          ? { draftSocialImage: normalizeMediaRef(patch.socialImage) }
+          : {}),
+        ...(patch.robotsAllowed !== undefined
+          ? { draftRobotsAllowed: patch.robotsAllowed }
+          : {}),
+      };
+      const changed = sharedChanged || pageDraftChanged(current, { ...current, ...draft });
       const [row] = await tx
         .update(schema.websitePages)
         .set({
           ...(patch.name !== undefined ? { name: patch.name } : {}),
           ...(slug !== undefined ? { slug } : {}),
-          ...(storedLayout ? { draftLayout: storedLayout } : {}),
-          ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
-          ...(patch.description !== undefined
-            ? { draftDescription: patch.description }
-            : {}),
-          ...(patch.socialImage !== undefined
-            ? { draftSocialImage: normalizeMediaRef(patch.socialImage) }
-            : {}),
-          ...(patch.robotsAllowed !== undefined
-            ? { draftRobotsAllowed: patch.robotsAllowed }
-            : {}),
+          ...draft,
+          contentVersion: current.contentVersion + (changed ? 1 : 0),
           updatedAt: clock.now(),
         })
-        .where(eq(schema.websitePages.id, existing.id))
+        .where(eq(schema.websitePages.id, current.id))
         .returning();
+      if (sharedChanged) await bumpOtherPageVersions(tx as AppDb, schoolId, current.id);
       await syncPageMediaReferences(tx as AppDb, row!, clock);
       return { ok: true as const, value: await toPageDto(tx as AppDb, row!, nextSettings) };
     });
@@ -1067,12 +1234,17 @@ export async function publishWebsitePage(
   db: AppDb,
   schoolId: string,
   pageId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<WebsitePageDto>> {
   const existing = await findPage(db, schoolId, pageId);
   if (!existing) return notFound();
   return db.transaction(async (tx) => {
-    const settings = await loadSettings(tx as AppDb, schoolId, clock);
+    const settings = await lockSettings(tx as AppDb, schoolId, clock);
+    const current = await lockPage(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
     const now = clock.now();
     const [nextSettings] = await tx
       .update(schema.websiteSettings)
@@ -1082,15 +1254,15 @@ export async function publishWebsitePage(
     const [row] = await tx
       .update(schema.websitePages)
       .set({
-        layout: existing.draftLayout,
-        title: existing.draftTitle,
-        description: existing.draftDescription,
-        socialImage: existing.draftSocialImage,
-        robotsAllowed: existing.draftRobotsAllowed,
+        layout: current.draftLayout,
+        title: current.draftTitle,
+        description: current.draftDescription,
+        socialImage: current.draftSocialImage,
+        robotsAllowed: current.draftRobotsAllowed,
         publishedAt: now,
         updatedAt: now,
       })
-      .where(eq(schema.websitePages.id, existing.id))
+      .where(eq(schema.websitePages.id, current.id))
       .returning();
     await syncBrandingMediaReferences(tx as AppDb, nextSettings!, clock);
     await syncPageMediaReferences(tx as AppDb, row!, clock);
@@ -1103,30 +1275,45 @@ export async function discardWebsitePageDraft(
   db: AppDb,
   schoolId: string,
   pageId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<WebsitePageDto>> {
   const existing = await findPage(db, schoolId, pageId);
   if (!existing) return notFound();
   return db.transaction(async (tx) => {
-    const settings = await loadSettings(tx as AppDb, schoolId, clock);
+    const settings = await lockSettings(tx as AppDb, schoolId, clock);
+    const current = await lockPage(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
     const now = clock.now();
     const [nextSettings] = await tx
       .update(schema.websiteSettings)
       .set({ draftSharedWidgets: settings.sharedWidgets, updatedAt: now })
       .where(eq(schema.websiteSettings.schoolId, schoolId))
       .returning();
+    const draft = {
+      draftLayout: current.layout,
+      draftTitle: current.title,
+      draftDescription: current.description,
+      draftSocialImage: current.socialImage,
+      draftRobotsAllowed: current.robotsAllowed,
+    };
+    const sharedChanged = draftSharedWidgetsChanged(
+      settings.draftSharedWidgets,
+      settings.sharedWidgets,
+    );
+    const changed = sharedChanged || pageDraftChanged(current, draft);
     const [row] = await tx
       .update(schema.websitePages)
       .set({
-        draftLayout: existing.layout,
-        draftTitle: existing.title,
-        draftDescription: existing.description,
-        draftSocialImage: existing.socialImage,
-        draftRobotsAllowed: existing.robotsAllowed,
+        ...draft,
+        contentVersion: current.contentVersion + (changed ? 1 : 0),
         updatedAt: now,
       })
-      .where(eq(schema.websitePages.id, existing.id))
+      .where(eq(schema.websitePages.id, current.id))
       .returning();
+    if (sharedChanged) await bumpOtherPageVersions(tx as AppDb, schoolId, current.id);
     await syncBrandingMediaReferences(tx as AppDb, nextSettings!, clock);
     await syncPageMediaReferences(tx as AppDb, row!, clock);
     return { ok: true as const, value: await toPageDto(tx as AppDb, row!, nextSettings!) };
@@ -1261,6 +1448,9 @@ export async function getPublishedWebsitePage(
   if (!row) return null;
   const settings = await loadSettings(db, schoolId, clock);
   const page = row.page;
+  const [socialImage] = await withFreshRefs(db, schoolId, [
+    normalizeMediaRef(page.socialImage),
+  ]);
   return {
     pageId: page.publicId,
     name: page.name,
@@ -1268,7 +1458,7 @@ export async function getPublishedWebsitePage(
     layout: hydrateLayout(page.layout, settings.sharedWidgets),
     title: page.title,
     description: page.description,
-    socialImage: normalizeMediaRef(page.socialImage),
+    socialImage: socialImage!,
     robotsAllowed: page.robotsAllowed,
     publishedAt: page.publishedAt?.toISOString() ?? null,
     updatedAt: page.updatedAt.toISOString(),
@@ -1462,6 +1652,7 @@ type BlogRow = typeof schema.blogPosts.$inferSelect;
 
 export type BlogPostDto = WebsiteContentSummaryDto & {
   blogId: string;
+  contentVersion: number;
   publishedAt: string | null;
   title: string | null;
   content: Record<string, unknown> | null;
@@ -1494,6 +1685,7 @@ function toBlogDto(row: BlogRow): BlogPostDto {
   return {
     ...toBlogSummary(row),
     blogId: row.publicId,
+    contentVersion: row.contentVersion,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     title: row.title,
     content: row.content,
@@ -1507,6 +1699,33 @@ function toBlogDto(row: BlogRow): BlogPostDto {
   };
 }
 
+/** Blog posts with featured image links that work now (see `media-links.ts`). */
+async function withFreshImages<T extends { featuredImage?: MediaRef | null }>(
+  db: AppDb,
+  schoolId: string,
+  posts: T[],
+): Promise<T[]> {
+  const images = await withFreshRefs(
+    db,
+    schoolId,
+    posts.map((post) => post.featuredImage ?? null),
+  );
+  return posts.map((post, index) => ({ ...post, featuredImage: images[index]! }));
+}
+
+async function blogDto(db: AppDb, row: BlogRow): Promise<BlogPostDto> {
+  const dto = toBlogDto(row);
+  const [featuredImage, draftFeaturedImage] = await withFreshRefs(db, row.schoolId, [
+    dto.featuredImage ?? null,
+    dto.draftFeaturedImage,
+  ]);
+  return {
+    ...dto,
+    featuredImage: featuredImage!,
+    draftFeaturedImage: draftFeaturedImage!,
+  };
+}
+
 async function findBlogPost(
   db: AppDb,
   schoolId: string,
@@ -1517,6 +1736,16 @@ async function findBlogPost(
     .from(schema.blogPosts)
     .where(and(eq(schema.blogPosts.schoolId, schoolId), eq(schema.blogPosts.publicId, blogId)))
     .limit(1);
+  return row ?? null;
+}
+
+/** The post as stored now, locked until the transaction ends (see `lockPage`). */
+async function lockBlogPost(tx: AppDb, id: string): Promise<BlogRow | null> {
+  const [row] = await tx
+    .select()
+    .from(schema.blogPosts)
+    .where(eq(schema.blogPosts.id, id))
+    .for("update");
   return row ?? null;
 }
 
@@ -1547,7 +1776,7 @@ export async function listBlogPosts(
     .from(schema.blogPosts)
     .where(eq(schema.blogPosts.schoolId, schoolId))
     .orderBy(desc(schema.blogPosts.updatedAt));
-  return rows.map(toBlogSummary);
+  return withFreshImages(db, schoolId, rows.map(toBlogSummary));
 }
 
 export async function createBlogPost(
@@ -1600,7 +1829,7 @@ export async function getBlogPost(
   blogId: string,
 ): Promise<Result<BlogPostDto>> {
   const row = await findBlogPost(db, schoolId, blogId);
-  return row ? { ok: true, value: toBlogDto(row) } : notFound();
+  return row ? { ok: true, value: await blogDto(db, row) } : notFound();
 }
 
 export type UpdateBlogPostInput = Partial<{
@@ -1610,7 +1839,8 @@ export type UpdateBlogPostInput = Partial<{
   excerpt: string;
   featuredImage: MediaRef | null;
   meta: Record<string, unknown>;
-}>;
+}> &
+  ContentVersionInput;
 
 /** Writes to the draft columns. The slug applies immediately; `meta` is
  * shallow-merged so callers can patch a single field. */
@@ -1623,6 +1853,13 @@ export async function updateBlogPost(
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
+  const refusal = await privateArtworkRefusal(
+    db,
+    schoolId,
+    [patch.featuredImage],
+    [existing.draftFeaturedImage, existing.featuredImage],
+  );
+  if (refusal) return { ok: false, error: refusal };
   let slug: string | undefined;
   if (patch.slug !== undefined) {
     slug = slugify(patch.slug);
@@ -1633,25 +1870,34 @@ export async function updateBlogPost(
   }
   try {
     return await db.transaction(async (tx) => {
+      const current = await lockBlogPost(tx as AppDb, existing.id);
+      if (!current) return notFound();
+      const mismatch = versionMismatch(patch, current);
+      if (mismatch) return mismatch;
+      const draft = {
+        ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
+        ...(patch.content !== undefined ? { draftContent: patch.content } : {}),
+        ...(patch.excerpt !== undefined ? { draftExcerpt: patch.excerpt } : {}),
+        ...(patch.featuredImage !== undefined
+          ? { draftFeaturedImage: normalizeMediaRef(patch.featuredImage) }
+          : {}),
+        ...(patch.meta !== undefined
+          ? { draftMeta: { ...current.draftMeta, ...patch.meta } }
+          : {}),
+      };
+      const changed = blogDraftChanged(current, { ...current, ...draft });
       const [row] = await tx
         .update(schema.blogPosts)
         .set({
           ...(slug !== undefined ? { slug } : {}),
-          ...(patch.title !== undefined ? { draftTitle: patch.title } : {}),
-          ...(patch.content !== undefined ? { draftContent: patch.content } : {}),
-          ...(patch.excerpt !== undefined ? { draftExcerpt: patch.excerpt } : {}),
-          ...(patch.featuredImage !== undefined
-            ? { draftFeaturedImage: normalizeMediaRef(patch.featuredImage) }
-            : {}),
-          ...(patch.meta !== undefined
-            ? { draftMeta: { ...existing.draftMeta, ...patch.meta } }
-            : {}),
+          ...draft,
+          contentVersion: current.contentVersion + (changed ? 1 : 0),
           updatedAt: clock.now(),
         })
-        .where(eq(schema.blogPosts.id, existing.id))
+        .where(eq(schema.blogPosts.id, current.id))
         .returning();
       await syncBlogMediaReferences(tx as AppDb, row!, clock);
-      return { ok: true as const, value: toBlogDto(row!) };
+      return { ok: true as const, value: await blogDto(tx as AppDb, row!) };
     });
   } catch (error) {
     if (slug !== undefined && isUniqueViolation(error)) return conflict("slug_taken");
@@ -1659,31 +1905,71 @@ export async function updateBlogPost(
   }
 }
 
+/** Rich text nodes that show nothing until something is written in them. */
+const TEXT_CONTAINERS: ReadonlySet<string> = new Set([
+  "doc",
+  "paragraph",
+  "heading",
+  "blockquote",
+  "bulletList",
+  "orderedList",
+  "listItem",
+  "taskList",
+  "taskItem",
+  "codeBlock",
+  "hardBreak",
+]);
+
+/**
+ * Whether rich text shows a reader anything: written text, or any block that
+ * isn't just a place for text, such as an image, a video or an embed.
+ */
+export function hasRichTextContent(node: unknown): boolean {
+  if (!node || typeof node !== "object") return false;
+  const { type, text, content } = node as {
+    type?: unknown;
+    text?: unknown;
+    content?: unknown;
+  };
+  if (type === "text") return typeof text === "string" && text.trim() !== "";
+  if (typeof type === "string" && !TEXT_CONTAINERS.has(type)) return true;
+  return Array.isArray(content) && content.some(hasRichTextContent);
+}
+
+/** Puts the draft on the site. A post without content is refused. */
 export async function publishBlogPost(
   db: AppDb,
   schoolId: string,
   blogId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
   return db.transaction(async (tx) => {
+    const current = await lockBlogPost(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
+    if (!hasRichTextContent(current.draftContent)) {
+      return conflict("blog_content_required");
+    }
     const now = clock.now();
     const [row] = await tx
       .update(schema.blogPosts)
       .set({
-        title: existing.draftTitle,
-        content: existing.draftContent,
-        excerpt: existing.draftExcerpt,
-        featuredImage: existing.draftFeaturedImage,
-        meta: existing.draftMeta,
+        title: current.draftTitle,
+        content: current.draftContent,
+        excerpt: current.draftExcerpt,
+        featuredImage: current.draftFeaturedImage,
+        meta: current.draftMeta,
         publishedAt: now,
         updatedAt: now,
       })
       .where(eq(schema.blogPosts.id, existing.id))
       .returning();
     await syncBlogMediaReferences(tx as AppDb, row!, clock);
-    return { ok: true as const, value: toBlogDto(row!) };
+    return { ok: true as const, value: await blogDto(tx as AppDb, row!) };
   });
 }
 
@@ -1700,13 +1986,13 @@ export async function unpublishBlogPost(
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
-  if (!existing.publishedAt) return { ok: true, value: toBlogDto(existing) };
+  if (!existing.publishedAt) return { ok: true, value: await blogDto(db, existing) };
   const [row] = await db
     .update(schema.blogPosts)
     .set({ publishedAt: null, updatedAt: clock.now() })
     .where(eq(schema.blogPosts.id, existing.id))
     .returning();
-  return { ok: true, value: toBlogDto(row!) };
+  return { ok: true, value: await blogDto(db, row!) };
 }
 
 export async function deleteBlogPost(
@@ -1740,26 +2026,38 @@ export async function discardBlogPostDraft(
   db: AppDb,
   schoolId: string,
   blogId: string,
+  input: ContentVersionInput,
   clock: Clock,
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
-  if (!existing.publishedAt) return { ok: true, value: toBlogDto(existing) };
   return db.transaction(async (tx) => {
+    const current = await lockBlogPost(tx as AppDb, existing.id);
+    if (!current) return notFound();
+    const mismatch = versionMismatch(input, current);
+    if (mismatch) return mismatch;
+    if (!current.publishedAt) {
+      return { ok: true as const, value: await blogDto(tx as AppDb, current) };
+    }
+    const draft = {
+      draftTitle: current.title ?? current.draftTitle,
+      draftContent: current.content ?? { ...EMPTY_RICH_TEXT, content: [] },
+      draftExcerpt: current.excerpt,
+      draftFeaturedImage: current.featuredImage,
+      draftMeta: current.meta,
+    };
+    const changed = blogDraftChanged(current, draft);
     const [row] = await tx
       .update(schema.blogPosts)
       .set({
-        draftTitle: existing.title ?? existing.draftTitle,
-        draftContent: existing.content ?? { ...EMPTY_RICH_TEXT, content: [] },
-        draftExcerpt: existing.excerpt,
-        draftFeaturedImage: existing.featuredImage,
-        draftMeta: existing.meta,
+        ...draft,
+        contentVersion: current.contentVersion + (changed ? 1 : 0),
         updatedAt: clock.now(),
       })
       .where(eq(schema.blogPosts.id, existing.id))
       .returning();
     await syncBlogMediaReferences(tx as AppDb, row!, clock);
-    return { ok: true as const, value: toBlogDto(row!) };
+    return { ok: true as const, value: await blogDto(tx as AppDb, row!) };
   });
 }
 
@@ -1821,7 +2119,10 @@ export async function listPublishedBlogPosts(
       and(eq(schema.blogPosts.schoolId, schoolId), isNotNull(schema.blogPosts.publishedAt)),
     )
     .orderBy(desc(schema.blogPosts.publishedAt));
-  return { items: rows.map(toPublicBlogDto), total: rows.length };
+  return {
+    items: await withFreshImages(db, schoolId, rows.map(toPublicBlogDto)),
+    total: rows.length,
+  };
 }
 
 export async function getPublishedBlogPost(
@@ -1844,7 +2145,8 @@ export async function getPublishedBlogPost(
       ),
     )
     .limit(1);
-  return row ? toPublicBlogDto(row) : null;
+  if (!row) return null;
+  return (await withFreshImages(db, schoolId, [toPublicBlogDto(row)]))[0]!;
 }
 
 // ---------------------------------------------------------------------------

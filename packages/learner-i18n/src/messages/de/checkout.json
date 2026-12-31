@@ -63,11 +63,14 @@
       "coupon_not_applicable": "Dieser Code gilt nicht für diesen Tarif.",
       "coupon_gateway_unsupported": "Dieser Code gilt nicht für diesen Tarif.",
       "coupon_trial_unsupported": "Dieser Code gilt nicht für eine kostenlose Testphase.",
+      "coupon_below_minimum": "Mit diesem Code bliebe weniger zu zahlen als der kleinste mögliche Online-Betrag. Er kann hier nicht verwendet werden.",
       "rate_limited": "Zu viele Versuche. Bitte warte ein paar Minuten und versuche es erneut.",
       "generic": "Der Code konnte nicht angewendet werden."
     }
   },
   "freePlan": "Kostenloser Tarif",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# jährliche Zahlung} other {# jährliche Zahlungen}}} other {{count, plural, one {# monatliche Zahlung} other {# monatliche Zahlungen}}}} von {price}, insgesamt {total}. Nach der letzten Zahlung wird nichts mehr abgebucht.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# jährliche Zahlung} other {# jährliche Zahlungen}}} other {{count, plural, one {# monatliche Zahlung} other {# monatliche Zahlungen}}}}, mit deinem Rabatt insgesamt {total}. Nach der letzten Zahlung wird nichts mehr abgebucht.",
   "paymentSubmitted": "Zahlung übermittelt. Wir schalten deinen Zugang nach der Bestätigung frei.",
   "paymentProcessing": "Deine Zahlung wird verarbeitet. Diese Seite aktualisiert sich automatisch.",
   "access": {
@@ -94,6 +97,9 @@
     "underReview": "Diese Zahlung wird geprüft. Bitte wende dich an die Schule, wenn du Hilfe brauchst.",
     "thankYouTrial": "Deine kostenlose Testphase hat begonnen!",
     "trialStarted": "Deine kostenlose Testphase hat begonnen. Dein Zugang ist bereit.",
+    "notCompletedTitle": "Zahlung nicht abgeschlossen",
+    "notCompleted": "Für diese Bestellung ist keine Zahlung eingegangen. Wenn du gerade bezahlt hast, aktualisiert sich diese Seite gleich von selbst. Wenn nicht, kannst du mit der Zahlung fortfahren.",
+    "continuePayment": "Weiter zur Zahlung",
     "checking": "Wird geprüft…",
     "checkAgain": "Status erneut prüfen",
     "startLearning": "Loslernen",
@@ -109,7 +115,8 @@
     "statusFailed": "Der Zahlungsstatus konnte nicht geprüft werden.",
     "selectPlanFailed": "Dieser Tarif konnte nicht ausgewählt werden.",
     "paymentsRefused": "Diese Schule kann gerade keine Zahlungen annehmen. Wir haben die Schule informiert. Bitte versuche es später erneut.",
-    "subscriptionPastDue": "Deine letzte Zahlung dafür ist nicht durchgegangen. Solange dieses Abo offen ist, kann es nicht erneut gekauft werden. Wende dich an die Schule, um das zu klären.",
+    "subscriptionPastDue": "Deine letzte Zahlung dafür ist nicht durchgegangen. Solange dieses Abo offen ist, kann es nicht erneut gekauft werden. Sieh unter Käufe in deinem Konto nach oder wende dich an die Schule, um das zu klären.",
+    "viewPurchases": "Käufe ansehen",
     "providerUnavailable": "Diese Schule ist noch nicht für Zahlungen eingerichtet.",
     "startFailed": "Der Bezahlvorgang konnte nicht gestartet werden.",
     "continueFailed": "Fortfahren ist nicht möglich."
@@ -120,5 +127,7 @@
     "unavailable": "Razorpay ist nicht verfügbar."
   },
   "upgradeNotice": "Du bist bereits Mitglied. Wähle den Plan für dein Upgrade: Dein aktueller Plan bleibt bestehen, bis die Zahlung abgeschlossen ist.",
+  "upgradeEndsProducts": "Dein aktueller Plan enthält {items}, {plan} jedoch nicht. Beim Wechsel verlierst du diesen Zugriff, sofern du ihn nicht auch separat erhalten hast.",
+  "upgradeEndsAllProducts": "Dein aktueller Plan enthält alle Produkte, {plan} jedoch nicht. Beim Wechsel verlierst du den Zugriff auf die nicht enthaltenen Produkte, sofern du sie nicht auch separat erhalten hast.",
   "upgradeNoticeRecurring": "Du bist bereits Mitglied. Wähle den Plan für dein Upgrade: Dein aktueller Plan bleibt bestehen, bis die Zahlung abgeschlossen ist. Danach enden dein bisheriges Abonnement oder deine Raten, ohne Erstattung für bereits bezahlte Zeit."
 }

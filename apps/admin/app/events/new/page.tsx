@@ -1,6 +1,7 @@
 "use client";
 
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { EventEditor } from "@/components/events/event-editor";
 import { useEventsSchool } from "@/components/events/use-events-school";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
@@ -38,6 +39,7 @@ export default function NewEventPage() {
             canWriteCommunity={canWriteCommunity}
           />
         )}
+        <DocsResources area="events" />
       </main>
     </AuthGate>
   );

@@ -1,17 +1,17 @@
 {
   "name": "@courselit/admin",
   "private": true,
-  "version": "0.80.0-alpha.6",
+  "version": "0.80.0-alpha.11",
   "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "bun check -p tsconfig.json",
     "test": "bun test",
     "start": "next start"
   },
   "dependencies": {
-    "@codelitdev/design-system": "0.20.0",
+    "@codelitdev/design-system": "0.23.0",
     "@codelitdev/observability": "0.20.0",
     "@courselit/api-contract": "workspace:*",
     "@courselit/components-library": "workspace:*",
@@ -21,8 +21,8 @@
     "@frontlit/media-uploader": "0.2.0",
     "@frontlit/page-builder": "0.6.1",
     "@frontlit/text-editor": "0.3.2",
-    "@sendlit/email-blocks": "0.8.0",
-    "@sendlit/email-editor": "0.3.1",
+    "@sendlit/email-blocks": "0.8.1",
+    "@sendlit/email-editor": "0.3.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.41.0",

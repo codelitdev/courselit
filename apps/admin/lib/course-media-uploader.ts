@@ -24,7 +24,8 @@ export type MediaUploadPurpose =
   | "community_artwork"
   | "community_content"
   | "learner_avatar"
-  | "certificate_template";
+  | "certificate_template"
+  | "email_content";
 
 export type MediaAccessPolicy = "public" | "private";
 export type MediaCategory = "library" | "user_uploads";
@@ -137,6 +138,9 @@ export function uploadErrorMessage(
   if (reason === "plan_limit_reached") {
     return "Your school is out of storage. Delete files you don't need, or move to a bigger plan.";
   }
+  if (reason === "uploads_unavailable") {
+    return "File uploads are unavailable right now. Please try again shortly.";
+  }
   if (reason === "billing_unavailable") {
     return "Uploads are paused for a moment. Try again shortly.";
   }
@@ -166,6 +170,9 @@ export async function uploadCourseLitMedia(
   meta: MediaUploadMeta,
   callbacks: CourseLitMediaUploadCallbacks = {},
 ): Promise<CourseLitMedia> {
+  if (file.size === 0) {
+    throw new Error("This file is empty. Choose a file that has something in it.");
+  }
   const headers = requestHeaders(options.schoolId);
   const authorizationResponse = await fetch("/api/v1/media/upload-authorizations", {
     method: "POST",

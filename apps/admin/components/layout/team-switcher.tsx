@@ -3,6 +3,7 @@
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import {
@@ -19,6 +20,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { NETWORK_ERROR_MESSAGE, responseMessage } from "@/lib/response-message";
 
 export type School = {
   id: string;
@@ -92,7 +94,11 @@ export function TeamSwitcher({
       });
       if (response.ok) {
         window.location.reload();
+      } else {
+        toast.error(await responseMessage(response, "Unable to switch schools."));
       }
+    } catch {
+      toast.error(NETWORK_ERROR_MESSAGE);
     } finally {
       setSwitching(false);
     }

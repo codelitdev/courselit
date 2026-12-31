@@ -5,7 +5,7 @@ import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
 import { staffAlertRecipients } from "./purchase-notifications.js";
-import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
+import { emailTimeZone, queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
 import { reportError } from "./telemetry.js";
 import type { AppDb } from "./types.js";
 
@@ -29,16 +29,15 @@ export type CommunityLeave = {
 };
 
 /** Staff alerts use one fixed locale, like the English admin app. */
-function staffDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
-    date,
-  );
+function staffDate(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone }).format(date);
 }
 
 /** The staff alert for a paying member leaving. */
 export function memberLeftAlertText(
   leave: Pick<CommunityLeave, "communityName" | "planName" | "ending" | "accessEndsAt">,
   who: string,
+  timeZone: string,
 ): { title: string; body: string } {
   const plan = leave.planName ? ` (${leave.planName} plan)` : "";
   if (leave.ending === "scheduled") {
@@ -46,7 +45,7 @@ export function memberLeftAlertText(
       title: `Member cancelled: ${leave.communityName}`,
       body: `${who} cancelled their subscription to ${leave.communityName}${plan}. ${
         leave.accessEndsAt
-          ? `They keep access until ${staffDate(leave.accessEndsAt)}, and won't be charged again.`
+          ? `They keep access until ${staffDate(leave.accessEndsAt, timeZone)}, and won't be charged again.`
           : "They keep access until the end of their current billing period, and won't be charged again."
       }`,
     };
@@ -65,7 +64,7 @@ async function queueLeaveConfirmation(
   tx: AppDb,
   leave: CommunityLeave,
   account: { email: string },
-  school: { name: string; locale: string },
+  school: { name: string; locale: string; timeZone: string },
   clock: Clock,
 ) {
   const origin = await schoolSiteUrl(tx, leave.schoolId);
@@ -81,7 +80,7 @@ async function queueLeaveConfirmation(
               community,
               date: format.dateTime(leave.accessEndsAt, {
                 dateStyle: "long",
-                timeZone: "UTC",
+                timeZone: school.timeZone,
               }),
             })
           : t("emails.communityLeft.accessUntilPeriodEnd", { community }),
@@ -140,6 +139,7 @@ export async function notifyCommunityMemberLeft(
           status: schema.schoolAccounts.status,
           schoolName: schema.schools.name,
           schoolLocale: schema.schools.locale,
+          schoolTimeZone: schema.schools.timeZone,
         })
         .from(schema.schoolAccounts)
         .innerJoin(schema.schools, eq(schema.schools.id, schema.schoolAccounts.schoolId))
@@ -151,17 +151,18 @@ export async function notifyCommunityMemberLeft(
         )
         .limit(1);
       if (!row) return;
+      const timeZone = emailTimeZone(row.schoolTimeZone);
       if (row.status !== "deletion_pending") {
         await queueLeaveConfirmation(
           tx,
           leave,
           row,
-          { name: row.schoolName, locale: row.schoolLocale },
+          { name: row.schoolName, locale: row.schoolLocale, timeZone },
           clock,
         );
       }
       const who = row.displayName?.trim() || row.email || "A learner";
-      const alert = memberLeftAlertText(leave, who);
+      const alert = memberLeftAlertText(leave, who, timeZone);
       for (const schoolAccountId of await staffAlertRecipients(
         tx,
         leave.schoolId,

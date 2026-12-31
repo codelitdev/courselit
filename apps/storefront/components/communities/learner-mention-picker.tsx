@@ -179,6 +179,11 @@ export function useMentionPicker(): {
         side="bottom"
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
+        // The popover hears Escape before the editor and cancels it, so the
+        // editor's own Escape handling never runs while the list is open.
+        onEscapeKeyDown={() => {
+          if (active) setDismissedAt(active.from);
+        }}
         onInteractOutside={() => {
           if (active) setDismissedAt(active.from);
         }}

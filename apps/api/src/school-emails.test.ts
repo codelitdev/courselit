@@ -13,7 +13,7 @@ import {
 import { createLearnerSpacePost, followSpace } from "./spaces.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { queueSchoolEmails } from "./school-email-batch.js";
-import { queueSchoolEmail, type SendSchoolEmailPayload } from "./school-emails.js";
+import { emailTimeZone, queueSchoolEmail, type SendSchoolEmailPayload } from "./school-emails.js";
 import { addLiveDownloadFile } from "./test-download-files.js";
 import { seedWorld } from "./seed.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
@@ -76,6 +76,14 @@ async function queuedEmails(runtime: Awaited<ReturnType<typeof setUp>>["runtime"
     .where(eq(schema.integrationOutboxJobs.type, "send_system_email"));
   return jobs.map((job) => job.payload as SendSchoolEmailPayload);
 }
+
+describe("emailTimeZone", () => {
+  it("is the school's zone, or UTC without a usable one", () => {
+    expect(emailTimeZone("Asia/Kolkata")).toBe("Asia/Kolkata");
+    expect(emailTimeZone(null)).toBe("UTC");
+    expect(emailTimeZone("Mars/Olympus")).toBe("UTC");
+  });
+});
 
 describe("school emails", () => {
   it("tells a learner once when a creator gives them access", async () => {

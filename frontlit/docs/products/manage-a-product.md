@@ -75,3 +75,5 @@ The **More actions** menu (three dots) in the product header has:
 At the bottom of **Settings**, select **Delete course** (or **Delete download**). Deleting removes the product's content, payment plans and everyone's access, and it cannot be undone. To confirm, type `delete` in the dialog.
 
 You cannot delete a product that has financial history, meaning it has been paid for. You see "This product has financial history and cannot be deleted." In that case, [take it offline](/docs/products/publish-and-visibility) instead.
+
+You also have to wait if someone started paying for it in the last 24 hours, because they could still finish. Take the product offline now, and delete it a day later.

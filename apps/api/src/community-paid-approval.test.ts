@@ -5,7 +5,7 @@ import { communityRejectionNotice } from "./communities.js";
 import { communityJoinStatus } from "./community-commerce.js";
 import * as schema from "./db/schema/index.js";
 import { stripeRefundTarget, type RefundPaymentInput } from "./payments.js";
-import { saleAlertText } from "./purchase-notifications.js";
+import { alertAmount, installmentPayment, saleAlertText } from "./purchase-notifications.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
@@ -1172,5 +1172,29 @@ describe.serial("paid join requests: unpaid, late, failed and withdrawn", () => 
     expect(setup.provider.refunds).toHaveLength(0);
     expect(setup.provider.cancelledSubscriptions).toHaveLength(0);
     await setup.runtime.close();
+  });
+});
+
+describe("installmentPayment", () => {
+  const plan = { kind: "installment", installmentCount: 3 };
+
+  it("numbers the payments of an installment plan", () => {
+    expect(installmentPayment(plan, 1)).toEqual({ number: 1, count: 3 });
+    expect(installmentPayment(plan, 3)).toEqual({ number: 3, count: 3 });
+  });
+
+  it("says nothing for other plans or a count that doesn't fit", () => {
+    expect(installmentPayment({ kind: "subscription", installmentCount: null }, 2)).toBeNull();
+    expect(installmentPayment({ kind: "installment", installmentCount: null }, 1)).toBeNull();
+    expect(installmentPayment(plan, 0)).toBeNull();
+    expect(installmentPayment(plan, 4)).toBeNull();
+  });
+
+  it("shows in the staff alert's amount only for installments", () => {
+    const sale = { amountMinor: 700, currency: "USD" };
+    expect(alertAmount({ ...sale, installment: { number: 1, count: 3 } })).toBe(
+      "$7.00 (payment 1 of 3)",
+    );
+    expect(alertAmount({ ...sale, installment: null })).toBe("$7.00");
   });
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { DocsResources } from "@/components/docs-resources";
 import { CourseLitLoading } from "@/components/loading";
 import { PlanSettings } from "@/components/settings/plan-settings";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,6 +48,7 @@ export default function BillingPage() {
             </CardHeader>
           </Card>
         )}
+        <DocsResources area="billing" />
       </div>
     </AuthGate>
   );

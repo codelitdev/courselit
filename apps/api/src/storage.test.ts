@@ -585,6 +585,12 @@ describe("learner uploads (S2, S24)", () => {
         createdAt: t.clock.now(),
         updatedAt: t.clock.now(),
       });
+      // The discussion is closed to learners until the course is live.
+      expect((await learnerAuthorize(t, learner.headers, MB)).status).toBe(403);
+      await t.runtime.db
+        .update(schema.products)
+        .set({ status: "published" })
+        .where(eq(schema.products.publicId, productId));
       expect((await learnerAuthorize(t, learner.headers, MB)).status).toBe(201);
     } finally {
       await t.runtime.close();

@@ -80,3 +80,28 @@ export function upgradeEndsRecurringBilling(
   const current = plans.find((plan) => plan.id === upgradeFromPlanId);
   return current?.type === "subscription" || current?.type === "emi";
 }
+
+/**
+ * What an upgrading member stops getting: the titles of the products their
+ * plan includes and the new one doesn't, `"all"` when their plan includes
+ * every product, or null when nothing is lost.
+ */
+export function productsLostByUpgrade(
+  plans: ReadonlyArray<{
+    id: string;
+    includesAllProducts?: boolean | null;
+    includedProductSummaries?: ReadonlyArray<{ id: string; title: string }> | null;
+  }>,
+  upgradeFromPlanId: string | null,
+  toPlanId: string | null | undefined,
+): "all" | string[] | null {
+  const from = plans.find((plan) => plan.id === upgradeFromPlanId);
+  const to = plans.find((plan) => plan.id === toPlanId);
+  if (!from || !to || from.id === to.id || to.includesAllProducts) return null;
+  if (from.includesAllProducts) return "all";
+  const kept = new Set((to.includedProductSummaries ?? []).map((product) => product.id));
+  const lost = (from.includedProductSummaries ?? []).filter(
+    (product) => !kept.has(product.id),
+  );
+  return lost.length ? lost.map((product) => product.title) : null;
+}

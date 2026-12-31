@@ -94,8 +94,9 @@ they do not inherit the Compose values. Set `SENDLIT_SERVER` and
 set the organization key to the same value as
 `BOOTSTRAP_TEAM_PROVISIONING_API_KEY` in the repository-root `.env`. The
 runtime key has `organization:read`, `teams:provision`, `teams:read`,
-`teams:manage` (sending limits and sender details), `teams:keys` (recovering a
-lost team key) and `usage:read`; do not give the delivery setup key to
+`teams:manage` (sending limits and sender details), `teams:purge` (deleting a
+lapsed school's team, `schools:cleanup`), `teams:keys` (recovering a lost team
+key) and `usage:read`; do not give the delivery setup key to
 CourseLit runtime processes. SendLit images older than the one that grants
 these scopes register the key with only the first three, so quota updates
 fail with `403` on them.

@@ -123,6 +123,13 @@ body:has([data-full-screen-editor]) {
    screens are scoped to :root[data-product], and the design system's
    unlayered tokens and body typography are rolled back inside the preview.
    That leaves the preview rendering the way the storefront does. */
+/* The design system's red and green are a little too light for text on their own
+   soft tints (WCAG AA asks for 4.5:1). Dark mode's are fine. */
+:root[data-product]:not(.dark) {
+  --primary: oklch(0.53 0.14 30);
+  --primary-hover: oklch(0.48 0.14 30);
+  --success: oklch(0.5 0.13 150);
+}
 :root[data-product] {
   --radius-xl: calc(var(--radius) + 6px);
   /* page-builder/theme.css maps the shadow utilities to the page theme's

@@ -222,6 +222,17 @@ const EVENT_REASON_MESSAGES: Record<string, string> = {
   event_ended: "This event has already ended.",
 };
 
+/** What to point out before an event is published; empty when all is well. */
+export function eventPublishWarnings(
+  event: Pick<AdminEvent, "endsAt" | "joinUrl">,
+  now: Date = new Date(),
+): string[] {
+  if (new Date(event.endsAt) <= now) return ["This event has already ended."];
+  return event.joinUrl
+    ? []
+    : ["It has no join link yet, so people won't see how to join online."];
+}
+
 /** Readable text for a failed /v1/events request. */
 export function eventErrorMessage(
   result: { status?: number; body?: unknown },

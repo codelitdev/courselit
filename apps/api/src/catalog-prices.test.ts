@@ -17,7 +17,7 @@ const plan = (entityId: string, kind: "free" | "one_time", amountMinor: number) 
 describe("catalogPrices", () => {
   it("prices a paid plan when the school takes payments", () => {
     const prices = catalogPrices([plan("prd_1", "one_time", 300000)], true, "INR");
-    expect(prices.get("prd_1")).toBe(300000);
+    expect(prices.get("prd_1")?.priceMinor).toBe(300000);
   });
 
   it("leaves out a product whose only plans are paid while payments are off", () => {
@@ -31,7 +31,7 @@ describe("catalogPrices", () => {
       false,
       "USD",
     );
-    expect(prices.get("prd_1")).toBe(0);
+    expect(prices.get("prd_1")?.priceMinor).toBe(0);
   });
 
   it("keeps the first plan listed (the default) when several can be bought", () => {
@@ -40,6 +40,35 @@ describe("catalogPrices", () => {
       true,
       "USD",
     );
-    expect(prices.get("prd_1")).toBe(2500);
+    expect(prices.get("prd_1")?.priceMinor).toBe(2500);
+  });
+
+  it("says how the plan is billed", () => {
+    const billed = (overrides: Partial<Parameters<typeof catalogPrices>[0][number]>) =>
+      catalogPrices(
+        [{ ...plan("prd_1", "one_time", 700), ...overrides }],
+        true,
+        "USD",
+      ).get("prd_1");
+    expect(billed({})).toEqual({
+      priceMinor: 700,
+      planType: "onetime",
+      billingInterval: null,
+      installmentCount: null,
+    });
+    expect(billed({ kind: "subscription", billingInterval: "year" })).toEqual({
+      priceMinor: 700,
+      planType: "subscription",
+      billingInterval: "year",
+      installmentCount: null,
+    });
+    expect(
+      billed({ kind: "installment", billingInterval: "month", installmentCount: 3 }),
+    ).toEqual({
+      priceMinor: 700,
+      planType: "emi",
+      billingInterval: "month",
+      installmentCount: 3,
+    });
   });
 });

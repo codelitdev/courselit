@@ -16,7 +16,7 @@ import {
   getSettings,
 } from "@/lib/courselit-public";
 import { getStorefrontTranslator } from "@/lib/i18n";
-import { metadataForPublicPage } from "@/lib/public-page-metadata";
+import { metadataForProductPage, metadataForPublicPage } from "@/lib/public-page-metadata";
 import { appleTouchIconPath } from "@/lib/pwa";
 import {
   siteLogoUrl as siteLogoUrlFor,
@@ -74,12 +74,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getPublicProduct(schoolId, pageSlug);
   if (product) {
     const { page } = await loadPublicPage(product.slug, schoolId);
-    return {
-      ...metadataForPublicPage(page, product.title, settings, false),
-      alternates: {
-        canonical: `/p/${encodeURIComponent(product.slug || product.id)}`,
-      },
-    };
+    return metadataForProductPage(page, product, settings);
   }
 
   const community = await getPublicCommunity(schoolId, pageSlug);
@@ -111,6 +106,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     false,
   );
 }
+
+/** Rendered once per school and address, then served from the cache until the
+ * school changes. Nothing here may read the
+ * request. */
+export const generateStaticParams = () => [];
 
 export default async function PublicSiteCatchAllPage({ params }: Props) {
   const { schoolId, slug } = await params;

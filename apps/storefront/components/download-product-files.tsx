@@ -71,7 +71,7 @@ export function DownloadProductFiles({
                         timeStyle: "short",
                       }),
                     })
-                  : t("lesson.enrollToRead")}
+                  : t("lesson.getToDownload")}
               </LearnerText2>
             )}
           </article>

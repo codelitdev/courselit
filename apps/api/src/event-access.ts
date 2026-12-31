@@ -28,6 +28,7 @@ export type EventStaffReach = { products: boolean; community: boolean };
 export const NO_STAFF_REACH: EventStaffReach = { products: false, community: false };
 
 export type EventAccessFacts = {
+  /** Memberships of what is live now; see `liveMemberships`. */
   memberships: readonly EventAccessMembership[];
   staff: EventStaffReach;
   /** The school's community, whose members community events are for. */
@@ -40,6 +41,7 @@ export type EventAccessFacts = {
  * active membership of the product (bought, granted, or included in a plan).
  * A community event is for active members of the school's community, and
  * when plans are named, only members on one of them, as space unlocks work.
+ * Neither is open to learners while the product or community is offline.
  * Team members reach the events of what they manage.
  */
 export function canAttendEvent(
@@ -115,8 +117,72 @@ export async function schoolCommunityPublicId(
 }
 
 /**
+ * The memberships that open events now: those of published products, and of
+ * the community while it is live. Taking either offline closes its events to
+ * learners; the memberships and RSVPs stay, so they reopen when it is live.
+ */
+export function liveMemberships<
+  T extends Pick<EventAccessMembership, "entityType" | "entityId">,
+>(
+  memberships: readonly T[],
+  live: { productPublicIds: ReadonlySet<string>; communityPublicIds: ReadonlySet<string> },
+): T[] {
+  return memberships.filter((membership) =>
+    membership.entityType === "product"
+      ? live.productPublicIds.has(membership.entityId)
+      : live.communityPublicIds.has(membership.entityId),
+  );
+}
+
+/** Which of the products and communities named by these memberships are live. */
+async function liveEntities(
+  db: AppDb,
+  schoolId: string,
+  memberships: readonly Pick<EventAccessMembership, "entityType" | "entityId">[],
+) {
+  const idsOf = (type: EventAccessMembership["entityType"]) => [
+    ...new Set(
+      memberships.filter((row) => row.entityType === type).map((row) => row.entityId),
+    ),
+  ];
+  const productIds = idsOf("product");
+  const communityIds = idsOf("community");
+  const [products, communities] = await Promise.all([
+    productIds.length === 0
+      ? []
+      : db
+          .select({ publicId: schema.products.publicId })
+          .from(schema.products)
+          .where(
+            and(
+              eq(schema.products.schoolId, schoolId),
+              eq(schema.products.status, "published"),
+              inArray(schema.products.publicId, productIds),
+            ),
+          ),
+    communityIds.length === 0
+      ? []
+      : db
+          .select({ publicId: schema.communities.publicId })
+          .from(schema.communities)
+          .where(
+            and(
+              eq(schema.communities.schoolId, schoolId),
+              eq(schema.communities.enabled, true),
+              isNull(schema.communities.deletedAt),
+              inArray(schema.communities.publicId, communityIds),
+            ),
+          ),
+  ]);
+  return {
+    productPublicIds: new Set(products.map((row) => row.publicId)),
+    communityPublicIds: new Set(communities.map((row) => row.publicId)),
+  };
+}
+
+/**
  * What decides event access for some school accounts: their active learner
- * memberships and their team role. An SSO session never carries team powers,
+ * memberships of what is live and their team role. An SSO session never carries team powers,
  * so pass `ssoAccounts` for accounts signed in that way.
  */
 export async function loadEventAccessFacts(
@@ -168,7 +234,8 @@ export async function loadEventAccessFacts(
   for (const id of ids) {
     facts.set(id, { memberships: [], staff: NO_STAFF_REACH, communityPublicId });
   }
-  for (const row of memberships) {
+  const live = await liveEntities(db, schoolId, memberships);
+  for (const row of liveMemberships(memberships, live)) {
     const entry = facts.get(row.schoolAccountId);
     if (entry) (entry.memberships as EventAccessMembership[]).push(row);
   }

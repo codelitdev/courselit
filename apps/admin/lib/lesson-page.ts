@@ -125,6 +125,7 @@ const REASON_MESSAGES: Readonly<Record<string, string>> = {
     "A media block uses a file that is no longer in your media library. Choose it again.",
   lesson_media_type_mismatch:
     "A media block holds a file of the wrong kind (for example, a PDF in a Video block). Choose a matching file.",
+  scorm_package_required: "Upload the SCORM package before making this lesson live.",
   too_many_media_references: "A lesson can use at most 100 media files.",
 };
 

@@ -27,6 +27,7 @@ async function errorMessage(
   if (reason === "captcha_required" || reason === "captcha_failed") {
     return text.captchaFailed;
   }
+  if (reason === "account_deactivated") return text.accountDeactivated;
   if (reason === "sso_required") {
     throw new SignInRefusedError(reason, text.ssoRequired);
   }

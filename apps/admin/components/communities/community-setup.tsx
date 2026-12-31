@@ -3,6 +3,7 @@
 import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { DocsResources } from "@/components/docs-resources";
 import {
   hasConfiguredPaymentProvider,
   type PaymentSettings,
@@ -419,6 +420,7 @@ export function CommunitySetup({
           </CommunityCard>
         </div>
       </div>
+      <DocsResources area="community-setup" />
     </>
   );
 }

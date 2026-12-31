@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { COURSELIT_SYSTEM_THEMES } from "@courselit/page-blocks/theme";
 import type { PublicSettings } from "./courselit-public";
 import {
   appleTouchIconPath,
@@ -74,9 +75,35 @@ describe("school app manifest", () => {
     expect(manifest).not.toHaveProperty("description");
   });
 
+  it("uses the colors of the active built-in theme", () => {
+    for (const { id, theme } of COURSELIT_SYSTEM_THEMES) {
+      const { background, primary } = theme.colors.light;
+      expect(pwaColors({ themeId: id, theme: null })).toEqual({ background, primary });
+    }
+    expect(
+      buildWebAppManifest({ ...base, themeId: "neobrutalism" }, labels),
+    ).toMatchObject({ background_color: "#f3fff9", theme_color: "#f3fff9" });
+  });
+
+  it("prefers a customized theme's colors, and Classic for an unknown theme", () => {
+    expect(
+      pwaColors({
+        themeId: "neobrutalism",
+        theme: { colors: { light: { background: "#101010" } } },
+      }),
+    ).toEqual({ background: "#101010", primary: "#ffe600" });
+    expect(pwaColors({ themeId: "thm_gone", theme: null })).toEqual({
+      background: "#f9f6f2",
+      primary: "#c65b4c",
+    });
+  });
+
   it("ignores theme colors that are not hex", () => {
     expect(
-      pwaColors({ theme: { colors: { light: { background: "red;}", primary: 4 } } } }),
+      pwaColors({
+        themeId: null,
+        theme: { colors: { light: { background: "red;}", primary: 4 } } },
+      }),
     ).toEqual({ background: "#f9f6f2", primary: "#c65b4c" });
   });
 

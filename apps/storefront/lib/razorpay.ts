@@ -61,7 +61,7 @@ export async function openRazorpayCheckout(input: {
   name: string;
   description: string;
   text?: RazorpayText;
-}) {
+}): Promise<"submitted" | "dismissed"> {
   const { data } = input;
   const text = input.text ?? ENGLISH_RAZORPAY_TEXT;
   if (!data.publicKey || (!data.orderId && !data.subscriptionId)) {
@@ -70,7 +70,7 @@ export async function openRazorpayCheckout(input: {
   await loadRazorpayScript(text);
   const Razorpay = window.Razorpay;
   if (!Razorpay) throw new Error(text.unavailable);
-  await new Promise<void>((resolve) => {
+  return new Promise((resolve) => {
     const checkout = new Razorpay({
       key: data.publicKey,
       order_id: data.orderId,
@@ -79,8 +79,8 @@ export async function openRazorpayCheckout(input: {
       description: input.description,
       prefill: { name: data.customerName, email: data.customerEmail },
       ...(data.notes ? { notes: data.notes } : {}),
-      handler: () => resolve(),
-      modal: { ondismiss: () => resolve() },
+      handler: () => resolve("submitted"),
+      modal: { ondismiss: () => resolve("dismissed") },
     });
     checkout.open();
   });

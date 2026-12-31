@@ -1,6 +1,5 @@
 "use client";
 
-import { docsUrl } from "@/lib/docs-links";
 import {
   BookOpen,
   CheckCircle,
@@ -15,12 +14,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { FeaturedCard } from "@/components/featured-card";
+import { DocsResources } from "@/components/docs-resources";
 import { EmptyState } from "@/components/empty-state";
-import { CourseLitLoading } from "@/components/loading";
+import { CourseLitInlineLoading } from "@/components/loading";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
+import { RestrictedPage } from "@/components/permission-message";
 import type { Product, ProductKind, School } from "@/components/products/product-types";
-import { Resources } from "@/components/resources";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Select,
@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/codelit/tooltip";
 import { AuthGate } from "../../components/auth-gate";
 import { formatMinorCurrency } from "@/lib/analytics";
+import { countNoun } from "@/lib/count-noun";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
 type ProductFilter = "all" | ProductKind;
@@ -96,7 +97,8 @@ function ProductCard({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Users className="size-4" />
-          {(product.customers ?? 0).toLocaleString()} customers
+          {(product.customers ?? 0).toLocaleString()}{" "}
+          {countNoun(product.customers ?? 0, "customer")}
         </span>
       </div>
     </FeaturedCard>
@@ -171,6 +173,9 @@ export default function ProductsPage() {
       .then(async (body: { items?: School[] }) => {
         const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
         if (!selected) return { selected: null, products: [] };
+        if (!hasSchoolPermission(selected, "products:read")) {
+          return { selected, products: [] };
+        }
         const query = new URLSearchParams({ limit: String(ITEMS_PER_PAGE) });
         if (filter !== "all") query.set("kind", filter);
         if (cursor) query.set("cursor", cursor);
@@ -226,6 +231,10 @@ export default function ProductsPage() {
     router.push(`/products${buildProductsQuery(filter, page + 1, nextCursor)}`);
   }
 
+  if (school && !hasSchoolPermission(school, "products:read")) {
+    return <RestrictedPage title="Products" permission="products:read" />;
+  }
+
   return (
     <AuthGate>
       <main className="page-shell">
@@ -268,7 +277,7 @@ export default function ProductsPage() {
         </div>
 
         {loading ? (
-          <CourseLitLoading label="Loading products…" className="min-h-64" />
+          <CourseLitInlineLoading label="Loading products…" className="min-h-64" />
         ) : products.length === 0 ? (
           <EmptyState
             icon={BookOpen}
@@ -306,18 +315,7 @@ export default function ProductsPage() {
           />
         ) : null}
         {hasSchoolPermission(school, "products:write") ? (
-          <Resources
-            links={[
-              {
-                href: docsUrl("products/create-a-product"),
-                text: "Create a course",
-              },
-              {
-                href: docsUrl("products/digital-downloads"),
-                text: "Create a digital download",
-              },
-            ]}
-          />
+          <DocsResources area="products" />
         ) : null}
       </main>
     </AuthGate>

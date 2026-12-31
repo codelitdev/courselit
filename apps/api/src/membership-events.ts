@@ -1,5 +1,5 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { queueCommunityWelcomeEmail } from "./community-welcome.js";
 import { queueSendLitContactSync } from "./contacts.js";
 import * as schema from "./db/schema/index.js";
@@ -184,6 +184,31 @@ export async function queueMembershipContactSync(
   });
 }
 
+/** Whether the learner also has active access through another membership. */
+async function hasOtherActiveMembership(
+  db: AppDb,
+  membership: Pick<
+    LearnerMembershipRow,
+    "id" | "schoolId" | "schoolAccountId" | "entityType" | "entityId"
+  >,
+): Promise<boolean> {
+  const [other] = await db
+    .select({ id: schema.learnerMemberships.id })
+    .from(schema.learnerMemberships)
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, membership.schoolId),
+        eq(schema.learnerMemberships.schoolAccountId, membership.schoolAccountId),
+        eq(schema.learnerMemberships.entityType, membership.entityType),
+        eq(schema.learnerMemberships.entityId, membership.entityId),
+        eq(schema.learnerMemberships.status, "active"),
+        ne(schema.learnerMemberships.id, membership.id),
+      ),
+    )
+    .limit(1);
+  return Boolean(other);
+}
+
 /**
  * Reports a membership status change to the school's mailing service so
  * sequences triggered by "product purchased", "community joined" and
@@ -196,7 +221,12 @@ export async function queueMembershipEvents(
   input: {
     membership: Pick<
       LearnerMembershipRow,
-      "schoolId" | "schoolAccountId" | "entityType" | "entityId" | "isIncludedInPlan"
+      | "id"
+      | "schoolId"
+      | "schoolAccountId"
+      | "entityType"
+      | "entityId"
+      | "isIncludedInPlan"
     >;
     previousStatus: LearnerMembershipStatus | string | null | undefined;
     nextStatus: LearnerMembershipStatus | string;
@@ -227,6 +257,8 @@ export async function queueMembershipEvents(
   let eventName: MailEventName | null = null;
   let properties: Record<string, unknown> | null = null;
   if (membership.entityType === "product" && isActive) {
+    // They already had it another way, so its sequences don't start again.
+    if (await hasOtherActiveMembership(db, membership)) return;
     eventName = MailEventName.PRODUCT_PURCHASED;
     properties = await productEventProperties(
       db,

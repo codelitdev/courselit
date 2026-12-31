@@ -4,7 +4,7 @@ import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
 import { MAX_TRIAL_DAYS } from "./payment-trials.js";
 import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
-import { SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
+import { SCORM_MAX_UPDATES, SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
@@ -192,6 +192,11 @@ export const publicProductListItemSchema = productSchema.extend({
   /** False when no plan can be bought (for example, only paid plans while the
    * school takes no payments). The sales page then says "Not on sale yet". */
   onSale: z.boolean(),
+  /** How the plan behind `priceMinor` is billed: `priceMinor` is one payment
+   * of it. All null when no plan can be bought. */
+  planType: z.enum(["free", "onetime", "emi", "subscription"]).nullable(),
+  billingInterval: z.enum(["month", "year"]).nullable(),
+  installmentCount: z.number().int().positive().nullable(),
 });
 
 /**
@@ -300,6 +305,20 @@ export const learnerPurchaseSchema = z.object({
    * access, and for payments.
    */
   trialEndedAt: z.string().nullable(),
+  /**
+   * For a subscription or its free trial, whether it still renews: `active`;
+   * `cancelling` when it was cancelled and access lasts until `accessUntil`
+   * (null when the payment provider didn't say); `past_due` when the last
+   * payment failed and is being retried, without access meanwhile; or `ended`.
+   * Every payment of the subscription carries the same value. Installments
+   * report only `past_due`. Null for other purchases.
+   */
+  subscription: z
+    .object({
+      status: z.enum(["active", "cancelling", "past_due", "ended"]),
+      accessUntil: z.string().nullable(),
+    })
+    .nullable(),
 });
 
 export const listProductsQuerySchema = z.object({
@@ -311,7 +330,7 @@ export const listProductsQuerySchema = z.object({
 export const createProductBodySchema = z.object({
   kind: z.enum(["course", "download"]).default("course"),
   slug: z.string().trim().min(1).max(200).optional(),
-  title: z.string().min(1).max(200),
+  title: z.string().trim().min(1).max(200),
   description: z.string().max(8000).default(""),
   /** Downloads only: free for an email address. Also creates its one free plan. */
   leadMagnet: z.boolean().optional(),
@@ -320,7 +339,7 @@ export const createProductBodySchema = z.object({
 export const updateProductBodySchema = z.object({
   status: z.enum(["draft", "published"]).optional(),
   slug: z.string().trim().min(1).max(200).optional(),
-  title: z.string().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(8000).optional(),
   featuredImage: mediaRefSchema.nullable().optional(),
   privacy: z.enum(["public", "unlisted"]).optional(),
@@ -849,6 +868,8 @@ export const COUPON_REFUSAL_REASONS = [
   "coupon_gateway_unsupported",
   /** The learner's free trial is available; a code can't be combined with it. */
   "coupon_trial_unsupported",
+  /** What is left to pay is less than the payment provider can charge. */
+  "coupon_below_minimum",
 ] as const;
 export const couponRefusalReasonSchema = z.enum(COUPON_REFUSAL_REASONS);
 
@@ -1248,6 +1269,8 @@ export const schoolSchema = z.object({
   /** The storefront's robots.txt blocks AI training crawlers; AI search
    * crawlers stay allowed. On by default. */
   blockAiTraining: z.boolean(),
+  /** The default subdomain sends visitors to the verified custom domain. */
+  redirectDefaultDomain: z.boolean(),
   /** The "email me about other courses" box at checkout. */
   checkoutMarketingBox: checkoutMarketingBoxSchema,
   /** How much each learner may upload, in bytes. */
@@ -1356,6 +1379,8 @@ export const websiteWidgetSchema = z.object({
 });
 export const websitePageSchema = websiteContentSummarySchema.extend({
   pageId: z.string(),
+  /** Increases with every change to the draft, shared header and footer included; send it back as `expectedContentVersion`. */
+  contentVersion: z.number().int().positive(),
   deletable: z.boolean(),
   publishedAt: z.string().nullable().optional(),
   layout: z.array(websiteWidgetSchema),
@@ -1412,6 +1437,8 @@ export const updateSchoolWebsiteThemeBodySchema = z
   .strict();
 export const websiteBlogSchema = websiteContentSummarySchema.extend({
   blogId: z.string(),
+  /** Increases with every change to the draft; send it back as `expectedContentVersion`. */
+  contentVersion: z.number().int().positive(),
   publishedAt: z.string().nullable().optional(),
   title: z.string().nullable().optional(),
   content: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -1770,6 +1797,8 @@ export const updateSchoolWebsitePageBodySchema = z
     description: z.string().optional(),
     socialImage: z.record(z.string(), z.unknown()).nullable().optional(),
     robotsAllowed: z.boolean().optional(),
+    /** The `contentVersion` the change is based on; a mismatch fails with `conflict`. */
+    expectedContentVersion: z.number().int().positive().optional(),
   })
   .strict();
 export const updateSchoolWebsiteBlogBodySchema = z
@@ -1780,8 +1809,15 @@ export const updateSchoolWebsiteBlogBodySchema = z
     excerpt: z.string().max(200).optional(),
     featuredImage: mediaRefSchema.nullable().optional(),
     meta: z.record(z.string(), z.unknown()).optional(),
+    /** The `contentVersion` the change is based on; a mismatch fails with `conflict`. */
+    expectedContentVersion: z.number().int().positive().optional(),
   })
   .strict();
+/** Publishing or discarding the draft of a website page or blog post. */
+export const websiteDraftActionBodySchema = z.object({
+  /** The `contentVersion` the editor last saw; a mismatch fails with `conflict`. */
+  expectedContentVersion: z.number().int().positive().optional(),
+});
 export const createSchoolWebsitePageBodySchema = z
   .object({ name: z.string().trim().min(1).max(200) })
   .strict();
@@ -1825,6 +1861,9 @@ export const updateSchoolBodySchema = z
     hideFromSearch: z.boolean().optional(),
     /** Block AI training crawlers; AI search crawlers stay allowed. */
     blockAiTraining: z.boolean().optional(),
+    /** Send visitors of the default subdomain to the custom domain. Turning
+     * it on needs a verified custom domain. */
+    redirectDefaultDomain: z.boolean().optional(),
     /** Show the "email me about other courses" box at checkout ticked,
      * unticked, or not at all. */
     checkoutMarketingBox: checkoutMarketingBoxSchema.optional(),
@@ -1845,6 +1884,7 @@ export const updateSchoolBodySchema = z
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
       value.blockAiTraining !== undefined ||
+      value.redirectDefaultDomain !== undefined ||
       value.checkoutMarketingBox !== undefined ||
       value.learnerUploadLimitBytes !== undefined,
   );
@@ -1883,6 +1923,7 @@ const mediaResourceTypes = [
   "community_content",
   "learner_avatar",
   "certificate_template",
+  "email_content",
 ] as const;
 export const mediaResourceTypeSchema = z.enum(mediaResourceTypes);
 export const mediaCategorySchema = z.enum(["library", "user_uploads"]);
@@ -2369,7 +2410,7 @@ export const scormRuntimeUpdateBodySchema = z.union([
       .record(z.string().min(1).max(255), z.string().max(SCORM_VALUE_MAX_LENGTH))
       .refine(
         (updates) =>
-          Object.keys(updates).length > 0 && Object.keys(updates).length <= 100,
+          Object.keys(updates).length > 0 && Object.keys(updates).length <= SCORM_MAX_UPDATES,
       ),
   }),
   z.object({
@@ -3029,20 +3070,6 @@ export const publicCommunityListItemSchema = communitySchema.extend({
   priceMinor: z.number().int().nonnegative().nullable(),
 });
 
-export const createCommunityBodySchema = z.object({
-  name: z.string().trim().min(1).max(200),
-  slug: z
-    .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .optional(),
-  description: z.string().max(20_000).default(""),
-  banner: z.string().max(20_000).default(""),
-  autoAcceptMembers: z.boolean().default(true),
-  joiningReasonText: z.string().max(500).default(""),
-});
 
 export const updateCommunityBodySchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
@@ -3373,6 +3400,28 @@ export const notificationPreferenceTypeSchema = z.enum([
 ]);
 export const notificationPreferenceSchema = z.object({
   type: notificationPreferenceTypeSchema,
+  appEnabled: z.boolean(),
+  emailEnabled: z.boolean(),
+});
+/** What staff can be notified about. */
+export const staffNotificationPreferenceTypeSchema = z.enum([
+  "community_post_created",
+  "community_comment",
+  "community_reply",
+  "community_mention",
+  "community_direct_message",
+  "community_content_reported",
+  "community_membership_requested",
+  "community_joined",
+  "new_sale",
+  "new_enrolment",
+  "community_member_left",
+  "checkout_refused",
+  "plan_change_cancel_failed",
+  "account_deletion_requested",
+]);
+export const staffNotificationPreferenceSchema = z.object({
+  type: staffNotificationPreferenceTypeSchema,
   appEnabled: z.boolean(),
   emailEnabled: z.boolean(),
 });
@@ -4905,6 +4954,9 @@ const mailServiceListSchema = z.object({
   items: z.array(mailServiceObjectSchema),
   total: z.number().int().nonnegative(),
 });
+const mailTemplateListSchema = z.object({
+  items: z.array(mailServiceObjectSchema),
+});
 /** Who sends the school's email. Without a working mailing team, school
  * email (receipts, notifications, access emails) goes out through the
  * platform's default sender and marketing email is unavailable. */
@@ -5046,31 +5098,6 @@ export const contract = c.router({
     path: "/ready",
     responses: { 200: readinessResponseSchema, 503: readinessResponseSchema },
     summary: "Readiness",
-  },
-  listCommunities: {
-    method: "GET",
-    path: "/v1/communities",
-    query: communityListQuerySchema,
-    responses: {
-      200: z.object({
-        items: z.array(communitySchema),
-        nextCursor: z.string().nullable(),
-      }),
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-    },
-  },
-  createCommunity: {
-    method: "POST",
-    path: "/v1/communities",
-    body: createCommunityBodySchema,
-    responses: {
-      201: communitySchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      409: platformErrorSchema,
-    },
   },
   getCommunity: {
     method: "GET",
@@ -5521,19 +5548,6 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
-  createCommunityComment: {
-    method: "POST",
-    path: "/v1/community-posts/:postId/comments",
-    pathParams: z.object({ postId: z.string() }),
-    body: createCommunityCommentBodySchema,
-    responses: {
-      201: communityCommentSchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
   updateCommunityComment: {
     method: "PATCH",
     path: "/v1/community-comments/:commentId",
@@ -5556,45 +5570,6 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
-    },
-  },
-  toggleCommunityReaction: {
-    method: "POST",
-    path: "/v1/communities/:communityId/reactions",
-    pathParams: z.object({ communityId: z.string() }),
-    body: communityReactionBodySchema,
-    responses: {
-      200: z.object({ active: z.boolean(), emoji: z.string(), entityId: z.string() }),
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  toggleCommunityPostSubscription: {
-    method: "POST",
-    path: "/v1/community-posts/:postId/subscription",
-    pathParams: z.object({ postId: z.string() }),
-    body: communitySubscriptionBodySchema,
-    responses: {
-      200: z.object({ subscribed: z.boolean() }),
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  createCommunityReport: {
-    method: "POST",
-    path: "/v1/communities/:communityId/reports",
-    pathParams: z.object({ communityId: z.string() }),
-    body: createCommunityReportBodySchema,
-    responses: {
-      201: communityReportSchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-      409: platformErrorSchema,
     },
   },
   listCommunityReports: {
@@ -6926,6 +6901,14 @@ export const contract = c.router({
     summary:
       "Site key for the captcha that public forms send in the x-captcha-response header; null when captcha is off",
   },
+  getDashboardSignInMethods: {
+    method: "GET",
+    path: "/v1/public/dashboard-sign-in-methods",
+    responses: {
+      200: z.object({ methods: z.array(z.enum(["email", "google"])) }),
+    },
+    summary: "How school owners and team members can sign in to the dashboard",
+  },
   resolvePublicHost: {
     method: "GET",
     path: "/v1/public/resolve-host",
@@ -6937,6 +6920,11 @@ export const contract = c.router({
         name: z.string(),
         /** The site is not available: pending checkout, imported or suspended. */
         offline: z.boolean(),
+        /** The origin of the school's custom domain, when this host is only
+         * its second address; null on the school's main address. */
+        canonicalOrigin: z.string().nullable(),
+        /** Send visitors to `canonicalOrigin` instead of serving the site. */
+        redirect: z.boolean(),
       }),
       404: platformErrorSchema,
     },
@@ -7496,6 +7484,7 @@ export const contract = c.router({
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   updateProduct: {
@@ -7509,6 +7498,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   getProductCertificateTemplate: {
@@ -8841,7 +8831,7 @@ export const contract = c.router({
     pathParams: z.object({ invitationId: z.string().min(1) }),
     body: c.noBody(),
     responses: {
-      200: z.object({ ok: z.literal(true), invitationId: z.string() }),
+      200: invitationSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9090,9 +9080,12 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/pages/:pageId/publish",
     pathParams: z.object({ pageId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
-      200: websiteContentSummarySchema,
+      200: websiteContentSummarySchema.extend({
+        contentVersion: z.number().int().positive(),
+      }),
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9104,9 +9097,10 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/pages/:pageId/discard-draft",
     pathParams: z.object({ pageId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
       200: websitePageSchema,
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9119,9 +9113,12 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/blogs/:blogId/publish",
     pathParams: z.object({ blogId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
-      200: websiteContentSummarySchema,
+      200: websiteContentSummarySchema.extend({
+        contentVersion: z.number().int().positive(),
+      }),
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9198,9 +9195,10 @@ export const contract = c.router({
     method: "POST",
     path: "/v1/school/website/blogs/:blogId/discard-draft",
     pathParams: z.object({ blogId: z.string().min(1) }),
-    body: c.noBody(),
+    body: websiteDraftActionBodySchema,
     responses: {
       200: websiteBlogSchema,
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -9749,7 +9747,7 @@ export const contract = c.router({
     path: "/v1/notification-preferences",
     summary: "List the signed-in team member's notification preferences",
     responses: {
-      200: z.object({ items: z.array(notificationPreferenceSchema) }),
+      200: z.object({ items: z.array(staffNotificationPreferenceSchema) }),
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
@@ -9761,7 +9759,7 @@ export const contract = c.router({
     pathParams: z.object({ type: z.string() }),
     body: updateNotificationPreferenceBodySchema,
     responses: {
-      200: notificationPreferenceSchema,
+      200: staffNotificationPreferenceSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -10004,7 +10002,7 @@ export const contract = c.router({
     path: "/v1/school/mails/system-templates",
     summary: "List the built-in email templates",
     responses: {
-      200: mailServiceListSchema,
+      200: mailTemplateListSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
@@ -10015,7 +10013,7 @@ export const contract = c.router({
     summary: "List the school's email templates",
     query: mailTemplateListQuerySchema,
     responses: {
-      200: mailServiceListSchema,
+      200: mailTemplateListSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
     },

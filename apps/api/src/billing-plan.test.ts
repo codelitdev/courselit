@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { eq, like } from "drizzle-orm";
 import { composeBilling } from "./billing.js";
+import * as billingSchema from "./db/schema/billing.generated.js";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
@@ -105,6 +106,60 @@ describe("school plan", () => {
       .from(schema.auditEvents)
       .where(like(schema.auditEvents.action, "billing.%"));
     expect(audit.length).toBeGreaterThan(0);
+    await runtime.close();
+  });
+
+  it("lets a new owner cancel the plan the previous owner pays for, but not resume it", async () => {
+    // Handing over a school needs a recent sign-in, stamped with the real time.
+    const clock = freezeRuntimeClock(new Date());
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    const newOwner = {
+      cookie: world.member.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const post = (path: string, headers: Record<string, string>, body: unknown = {}) =>
+      dispatch(runtime, { method: "POST", path, headers, body });
+    const transferred = await post("/v1/school/team/transfer-ownership", owner(world), {
+      targetMemberId: world.member.id,
+    });
+    expect(transferred.status).toBe(200);
+
+    const cancelled = await post("/v1/school/billing/cancel", newOwner);
+    expect(cancelled.status).toBe(200);
+    expect((cancelled.body as { plan: Plan }).plan).toMatchObject({
+      cancelAtPeriodEnd: true,
+      canCancel: false,
+      canResume: false,
+    });
+    const [entry] = await runtime.db
+      .select({ actorId: schema.auditEvents.actorId })
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.action, "school.plan_cancelled"));
+    expect(entry?.actorId).toBe(world.member.id);
+
+    const resumed = await post("/v1/school/billing/resume", newOwner);
+    expect(resumed.status).toBe(409);
+    expect(resumed.body).toMatchObject({
+      details: { reason: "plan_paid_by_previous_owner" },
+    });
+    await runtime.close();
+  });
+
+  it("says when there is no plan to cancel or resume", async () => {
+    const { runtime, world } = await setup();
+    await runtime.db.delete(billingSchema.billingPlanStates);
+    await runtime.db.delete(billingSchema.billingSubscriptions);
+    for (const action of ["cancel", "resume"]) {
+      const response = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/school/billing/${action}`,
+        headers: owner(world),
+        body: {},
+      });
+      expect(response.status).toBe(409);
+      expect(response.body).toMatchObject({ details: { reason: "subscription_required" } });
+    }
     await runtime.close();
   });
 

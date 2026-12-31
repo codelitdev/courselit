@@ -5,6 +5,7 @@ import {
   buyOptions,
   leadMagnetConsentNotice,
   leadMagnetConsentWording,
+  pitchPoints,
   showsPlanName,
 } from "./plan-copy";
 
@@ -176,5 +177,25 @@ describe("showsPlanName", () => {
 
   it("hides an empty plan name", () => {
     expect(showsPlanName("  ", "$49")).toBe(false);
+  });
+});
+
+describe("pitchPoints", () => {
+  const course = { leadMagnet: false, isDownload: false, dripped: false };
+
+  it("promises instant access unless a section unlocks later", () => {
+    expect(pitchPoints(course)).toEqual(["instantAccess", "learnAtYourOwnPace"]);
+    expect(pitchPoints({ ...course, dripped: true })).toEqual(["learnAtYourOwnPace"]);
+  });
+
+  it("describes downloads and email-gated downloads", () => {
+    expect(pitchPoints({ ...course, isDownload: true })).toEqual([
+      "instantAccess",
+      "yoursToKeep",
+    ]);
+    expect(pitchPoints({ ...course, leadMagnet: true, isDownload: true })).toEqual([
+      "free",
+      "sentToYourInbox",
+    ]);
   });
 });

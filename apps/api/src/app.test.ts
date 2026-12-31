@@ -6,8 +6,10 @@ import { createAdminAuth } from "./auth/better-auth.js";
 import { composeOAuthProviderOptions } from "./auth/oauth.js";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 import { createExpressApp } from "./express-app.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { storefrontOriginForHost } from "./schools.js";
 import { seedWorld } from "./seed.js";
 
 /** The platform code of an MCP tool result reported with `isError`. */
@@ -566,6 +568,8 @@ describe.serial("reference API adapters", () => {
       subdomain: "school-a",
       name: "School A",
       offline: false,
+      canonicalOrigin: null,
+      redirect: false,
     };
     for (const host of [
       "LEARN.EXAMPLE.COM.",
@@ -579,7 +583,11 @@ describe.serial("reference API adapters", () => {
         path: `/v1/public/resolve-host?host=${encodeURIComponent(host)}`,
         headers: {},
       });
-      expect(resolved).toEqual({ status: 200, body: schoolA });
+      // The subdomain is the school's second address next to its custom domain.
+      const canonicalOrigin = host.toLowerCase().startsWith("learn.")
+        ? null
+        : storefrontOriginForHost("learn.example.com");
+      expect(resolved).toEqual({ status: 200, body: { ...schoolA, canonicalOrigin } });
     }
     const schoolB = await dispatch(runtime, {
       method: "GET",
@@ -594,6 +602,8 @@ describe.serial("reference API adapters", () => {
         subdomain: "school-b",
         name: "School B",
         offline: false,
+      canonicalOrigin: null,
+      redirect: false,
       },
     });
 
@@ -722,6 +732,7 @@ describe.serial("reference API adapters", () => {
       },
     );
     expect(freePlan.status).toBe(201);
+    await ensureLiveLesson(runtime, world.noteA.publicId);
     const patched = await fetch(
       `http://127.0.0.1:${address.port}/v1/products/${world.noteA.publicId}`,
       {

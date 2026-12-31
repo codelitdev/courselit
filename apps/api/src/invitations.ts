@@ -17,6 +17,7 @@ import {
 } from "@courselit/api-contract/team-permissions";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { queueSendLitContactSync } from "./contacts.js";
 import { ensureSchoolAccount } from "./learners.js";
 import { findSsoBackedAccount } from "./shadow-users.js";
@@ -80,7 +81,7 @@ export async function createInvitation(
   const normalized = normalizeEmail(input.email);
   const effectivePermissions = computeEffectiveCourseLitPermissions(input.permissions);
 
-  return db.transaction(async (tx) => {
+  const invited = db.transaction(async (tx) => {
     // 1. Check if actor can delegate these permissions
     const actorRows = await tx
       .select({
@@ -205,6 +206,20 @@ export async function createInvitation(
 
     return { ok: true as const, token, id: publicId, expiresAt };
   });
+  try {
+    return await invited;
+  } catch (error) {
+    // The same invitation was sent twice at once: the other request made it.
+    if (isUniqueViolation(error, "invitations_school_pending_email_uidx")) {
+      return {
+        ok: false,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "already_invited" },
+        }),
+      };
+    }
+    throw error;
+  }
 }
 
 export async function resendInvitation(

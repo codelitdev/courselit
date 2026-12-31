@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { lessonForwardHref } from "@/lib/course-viewer-nav";
+import { lessonForwardHref, overviewLesson } from "@/lib/course-viewer-nav";
 
 const base = {
   productSlug: "yoga",
@@ -20,5 +20,29 @@ describe("lessonForwardHref (#1097)", () => {
     expect(
       lessonForwardHref({ ...base, nextLessonId: null, entryPoint: "dashboard" }),
     ).toBe("/dashboard/products");
+  });
+});
+
+describe("overviewLesson (#1353)", () => {
+  const canOpen = (lesson: { id: string; open: boolean }) => lesson.open;
+
+  it("goes to the first lesson the learner can open", () => {
+    const second = { id: "lsn_2", open: true };
+    expect(overviewLesson([{ id: "lsn_1", open: false }, second], canOpen)).toEqual({
+      lesson: second,
+      open: true,
+    });
+  });
+
+  it("goes to the first lesson when all are locked", () => {
+    const first = { id: "lsn_1", open: false };
+    expect(overviewLesson([first, { id: "lsn_2", open: false }], canOpen)).toEqual({
+      lesson: first,
+      open: false,
+    });
+  });
+
+  it("goes nowhere in a course without lessons", () => {
+    expect(overviewLesson([], canOpen)).toBeNull();
   });
 });

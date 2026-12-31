@@ -8,6 +8,7 @@ import {
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 type Lesson = {
   id: string;
@@ -44,9 +45,11 @@ async function setup() {
     kind: "free",
     amountMinor: 0,
   });
+  const removePlaceholder = await ensureLiveLesson(runtime, productId);
   expect(
     (await call("PATCH", `/v1/products/${productId}`, { status: "published" })).status,
   ).toBe(200);
+  await removePlaceholder();
   const create = async (body: Record<string, unknown>) => {
     const created = await call("POST", `/v1/products/${productId}/lessons`, {
       requiresEnrollment: false,

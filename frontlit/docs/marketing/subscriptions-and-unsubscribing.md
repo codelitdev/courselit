@@ -48,7 +48,7 @@ Subscribe a contact by hand only when they have agreed to hear from you. Marketi
 
 ## How contacts unsubscribe
 
-- Every marketing email has an unsubscribe link in its footer, from the managed footer block or the `{{ unsubscribe_link }}` merge tag. See [The email editor](/docs/marketing/email-editor#the-managed-footer).
+- Every marketing email has an unsubscribe link in its footer, which comes from the managed footer block. See [The email editor](/docs/marketing/email-editor#the-managed-footer).
 - A learner can turn off **Newsletter and marketing emails** in their account profile. The page says that sign-in codes and receipts arrive either way.
 - You can turn off **Mailing subscription** on the contact's page. See [Edit a contact](/docs/marketing/contact-details#account-status).
 

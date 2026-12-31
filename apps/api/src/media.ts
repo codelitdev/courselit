@@ -27,6 +27,8 @@ import {
   isWellFormedCommunityContent,
 } from "@courselit/api-contract/community-content";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
+import { mediaLinkIn } from "./media-links.js";
 import {
   contentMatchesType,
   MEDIA_HEAD_BYTES,
@@ -57,6 +59,7 @@ export const MEDIA_RESOURCE_TYPES = [
   "community_content",
   "learner_avatar",
   "certificate_template",
+  "email_content",
 ] as const;
 
 export type MediaResourceType = (typeof MEDIA_RESOURCE_TYPES)[number];
@@ -534,6 +537,13 @@ function invalid(reason: string): { ok: false; error: PlatformError } {
   };
 }
 
+/** The media service didn't answer, or refused to authorize an upload. */
+function uploadsUnavailable(): PlatformError {
+  return createPlatformError("internal_error", {
+    safeDetails: { reason: "uploads_unavailable" },
+  });
+}
+
 function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
   try {
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
@@ -705,6 +715,8 @@ export async function syncMediaReferencesForContent(
     resourceType: MediaResourceType;
     resourceInternalId: string;
     resourcePublicId: string;
+    /** What the resource belongs to, when its own ID says too little. */
+    parentResourceId?: string | null;
     values: readonly unknown[];
   },
   clock: Clock,
@@ -712,7 +724,7 @@ export async function syncMediaReferencesForContent(
   const { mediaIds, urls } = collectMediaCandidates(input.values);
   const conditions = [];
   if (mediaIds.length > 0) conditions.push(inArray(schema.media.publicId, mediaIds));
-  if (urls.length > 0) conditions.push(inArray(schema.media.canonicalUrl, urls));
+  if (urls.length > 0) conditions.push(mediaLinkIn(urls));
   const mediaRows =
     conditions.length === 0
       ? []
@@ -745,8 +757,8 @@ export async function syncMediaReferencesForContent(
       resourceType: input.resourceType,
       resourceInternalId: input.resourceInternalId,
       resourcePublicId: input.resourcePublicId,
-      parentResourceInternalId: null,
-      parentResourcePublicId: null,
+      parentResourceInternalId: input.parentResourceId ?? null,
+      parentResourcePublicId: input.parentResourceId ?? null,
       createdAt: now,
       updatedAt: now,
     })),
@@ -1150,7 +1162,7 @@ export async function authorizeMediaUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 
@@ -1250,7 +1262,7 @@ export async function finalizeMediaUpload(
         });
       });
     } catch (error) {
-      if (String(error).includes("media_school_media_lit_uidx")) {
+      if (isUniqueViolation(error, "media_school_media_lit_uidx")) {
         return {
           ok: false,
           error: createPlatformError("conflict", {
@@ -1337,7 +1349,7 @@ export async function authorizeLearnerCommunityMediaUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 
@@ -1388,7 +1400,7 @@ export async function authorizeLearnerAvatarUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 
@@ -1469,7 +1481,7 @@ export async function finalizeLearnerAvatarUpload(
         });
       });
     } catch (error) {
-      if (String(error).includes("media_school_media_lit_uidx")) {
+      if (isUniqueViolation(error, "media_school_media_lit_uidx")) {
         return {
           ok: false,
           error: createPlatformError("conflict", {
@@ -1563,7 +1575,7 @@ export async function finalizeLearnerCommunityMediaUpload(
         });
       });
     } catch (error) {
-      if (String(error).includes("media_school_media_lit_uidx")) {
+      if (isUniqueViolation(error, "media_school_media_lit_uidx")) {
         return {
           ok: false,
           error: createPlatformError("conflict", {
@@ -1859,6 +1871,11 @@ export async function deleteMedia(
   try {
     await deleteMediaFile(client, ctx.tenantId!, row);
   } catch {
+    // The file is still there: back in the library, so it can be tried again.
+    await db
+      .update(schema.media)
+      .set({ status: "active", updatedAt: clock.now() })
+      .where(eq(schema.media.id, row.id));
     return { ok: false, error: createPlatformError("internal_error") };
   }
   await db.transaction(async (tx) => {

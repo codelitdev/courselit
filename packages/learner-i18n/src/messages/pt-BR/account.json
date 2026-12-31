@@ -138,6 +138,11 @@
     "trialEnds": "Teste grátis, termina em {date}",
     "trialEnded": "Teste grátis, terminou em {date}",
     "trialEndedBadge": "Teste encerrado",
+    "cancelledUntil": "Cancelada, acesso até {date}",
+    "cancelledPeriodEnd": "Cancelada, acesso até o fim do período de cobrança",
+    "subscriptionEnded": "Assinatura encerrada",
+    "pastDue": "Seu último pagamento falhou, então você está sem acesso no momento. A cobrança será tentada de novo.",
+    "cancelPastDueBody": "{item} termina agora e você não será cobrado de novo. Você pode comprar outra vez quando quiser.",
     "itemsLabel": "Itens deste pedido",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (complemento): {amount}"

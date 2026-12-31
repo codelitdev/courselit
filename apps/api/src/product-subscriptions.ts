@@ -24,6 +24,8 @@ import {
   paymentProviderNames,
 } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
+import { notifyProductSubscriptionCancelled } from "./purchase-ending-notifications.js";
+import { endProductAccess } from "./standing-purchases.js";
 import type { AppDb } from "./types.js";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -205,10 +207,80 @@ async function providerFor(
   );
 }
 
+/**
+ * Ends a subscription whose renewal failed. The period it is trying to charge
+ * for was never paid, so there is nothing to wait for: cancelled at its end,
+ * the provider would keep retrying the charge until then.
+ */
+async function cancelPastDue(
+  db: AppDb,
+  record: SubscriptionRecord,
+  membership: LearnerMembershipRow,
+  audit: CancellationAudit,
+  clock: Clock,
+  override?: PaymentProvider,
+): Promise<Result<ProductSubscription>> {
+  const provider = await providerFor(db, record, override);
+  if (!provider?.cancelSubscription) return conflict("provider_unavailable");
+  try {
+    await provider.cancelSubscription(record.subscription.providerSubscriptionId);
+  } catch {
+    return conflict("provider_unavailable");
+  }
+  const now = clock.now();
+  const next = {
+    status: "cancelled" as const,
+    cancelAtPeriodEnd: false,
+    cancelAt: now,
+    updatedAt: now,
+  };
+  await db.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as AppDb;
+    await tx
+      .update(schema.storefrontSubscriptions)
+      .set(next)
+      .where(eq(schema.storefrontSubscriptions.id, record.subscription.id));
+    await endProductAccess(tx, membership.id, record.attempt, "expired", clock, {
+      cancelSubscription: false,
+    });
+    await tx.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId: record.attempt.schoolId,
+      actorId: audit.actorId,
+      action: audit.action,
+      resourceType: "storefront_subscription",
+      resourceId: record.subscription.publicId,
+      requestId: audit.requestId,
+      createdAt: now,
+    });
+  });
+  await notifyProductSubscriptionCancelled(
+    db,
+    {
+      checkoutId: record.attempt.id,
+      subscriptionId: record.subscription.id,
+      accessUntil: now,
+      trialing: false,
+      ended: true,
+      cancelledBy: audit.cancelledBy,
+    },
+    clock,
+  );
+  const dto = toDto({ ...record, subscription: { ...record.subscription, ...next } }, now);
+  return dto ? { ok: true, value: dto } : failure("not_found");
+}
+
+type CancellationAudit = {
+  actorId: string;
+  requestId: string;
+  action: string;
+  cancelledBy: "learner" | "staff";
+};
+
 async function scheduleCancellation(
   db: AppDb,
   record: SubscriptionRecord,
-  audit: { actorId: string; requestId: string; action: string },
+  audit: CancellationAudit,
   clock: Clock,
   override?: PaymentProvider,
 ): Promise<Result<ProductSubscription>> {
@@ -274,6 +346,17 @@ async function scheduleCancellation(
       createdAt: now,
     });
   });
+  await notifyProductSubscriptionCancelled(
+    db,
+    {
+      checkoutId: record.attempt.id,
+      subscriptionId: record.subscription.id,
+      accessUntil,
+      trialing: trialEnd !== null,
+      cancelledBy: audit.cancelledBy,
+    },
+    clock,
+  );
   const dto = toDto(
     { ...record, subscription: { ...record.subscription, ...next } },
     now,
@@ -285,7 +368,9 @@ async function scheduleCancellation(
  * Stop renewing the learner's own subscription for a product. Access lasts
  * until the paid period ends; the provider's end-of-subscription webhook then
  * revokes it. During a free trial access lasts until the trial ends and
- * nothing is charged. Installment plans cannot be stopped by the learner: they
+ * nothing is charged. A subscription whose renewal failed ends at once: the
+ * learner has no access then, but the provider keeps retrying the charge.
+ * Installment plans cannot be stopped by the learner: they
  * would otherwise keep lifetime access without paying the remaining
  * installments.
  */
@@ -307,7 +392,9 @@ export async function cancelLearnerProductSubscription(
     entityType: "product",
     entityId: input.productPublicId,
   });
-  if (!membership || membership.status !== "active") return failure("not_found");
+  if (membership?.status !== "active" && membership?.status !== "payment_failed") {
+    return failure("not_found");
+  }
   const record = await subscriptionRecordFor(db, membership);
   const dto = record ? toDto(record, clock.now()) : null;
   if (!record || !dto) return failure("not_found");
@@ -317,17 +404,15 @@ export async function cancelLearnerProductSubscription(
   if (dto.status !== "active" && dto.status !== "past_due") {
     return conflict("subscription_not_active");
   }
-  return scheduleCancellation(
-    db,
-    record,
-    {
-      actorId: input.learnerPublicId,
-      requestId: input.requestId,
-      action: "storefront_subscription.cancel_requested",
-    },
-    clock,
-    paymentProviderOverride,
-  );
+  const audit: CancellationAudit = {
+    actorId: input.learnerPublicId,
+    requestId: input.requestId,
+    action: "storefront_subscription.cancel_requested",
+    cancelledBy: "learner",
+  };
+  return dto.status === "past_due"
+    ? cancelPastDue(db, record, membership, audit, clock, paymentProviderOverride)
+    : scheduleCancellation(db, record, audit, clock, paymentProviderOverride);
 }
 
 type AdminContext = {
@@ -388,7 +473,10 @@ async function loadCustomerMembership(
   return { ok: true, value: { membership, account } };
 }
 
-/** A creator stops a customer's subscription at the end of the paid period. */
+/**
+ * A creator stops a customer's subscription at the end of the paid period, or
+ * at once when its renewal failed.
+ */
 export async function cancelProductCustomerSubscription(
   db: AppDb,
   ctx: AdminContext,
@@ -407,24 +495,45 @@ export async function cancelProductCustomerSubscription(
   if (dto.status !== "active" && dto.status !== "past_due") {
     return conflict("subscription_not_active");
   }
-  return scheduleCancellation(
-    db,
-    record,
-    {
-      actorId: ctx.principalId,
-      requestId: ctx.requestId,
-      action: "storefront_subscription.cancel_requested",
-    },
-    clock,
-    paymentProviderOverride,
-  );
+  const audit: CancellationAudit = {
+    actorId: ctx.principalId,
+    requestId: ctx.requestId,
+    action: "storefront_subscription.cancel_requested",
+    cancelledBy: "staff",
+  };
+  return dto.status === "past_due"
+    ? cancelPastDue(db, record, membership, audit, clock, paymentProviderOverride)
+    : scheduleCancellation(db, record, audit, clock, paymentProviderOverride);
+}
+
+/** Whether a community plan gives the learner this product now. */
+async function hasPlanIncludedAccess(
+  db: AppDb,
+  input: { schoolId: string; schoolAccountId: string; productPublicId: string },
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.learnerMemberships.id })
+    .from(schema.learnerMemberships)
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, input.schoolId),
+        eq(schema.learnerMemberships.schoolAccountId, input.schoolAccountId),
+        eq(schema.learnerMemberships.entityType, "product"),
+        eq(schema.learnerMemberships.entityId, input.productPublicId),
+        eq(schema.learnerMemberships.isIncludedInPlan, true),
+        eq(schema.learnerMemberships.status, "active"),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 /**
  * A creator removes a customer's access to a product now. Any running
  * subscription is cancelled immediately at the provider first, so the
  * customer is not charged again; one-time, free and granted access is simply
- * revoked.
+ * revoked. Access a community plan gives is refused with the reason: it
+ * follows the community membership, not this product.
  */
 export async function removeProductCustomerAccess(
   db: AppDb,
@@ -436,9 +545,18 @@ export async function removeProductCustomerAccess(
   const loaded = await loadCustomerMembership(db, ctx, input);
   if (!loaded.ok) return loaded;
   const { membership, account } = loaded.value;
-  if (!membership) return failure("not_found");
-  if (membership.status === "expired" || membership.status === "rejected") {
-    return conflict("access_already_removed");
+  if (
+    !membership ||
+    membership.status === "expired" ||
+    membership.status === "rejected"
+  ) {
+    const fromPlan = await hasPlanIncludedAccess(db, {
+      schoolId: account.schoolId,
+      schoolAccountId: account.id,
+      productPublicId: input.productPublicId,
+    });
+    if (fromPlan) return conflict("access_from_community_plan");
+    return membership ? conflict("access_already_removed") : failure("not_found");
   }
   const record = await subscriptionRecordFor(db, membership);
   const running =

@@ -18,6 +18,7 @@ import {
   LearnerDialogTrigger as DialogTrigger,
   LearnerAvatar,
   LearnerAvatarFallback,
+  LearnerAvatarImage,
   LearnerInput,
   LearnerSelect,
   LearnerSelectContent,
@@ -44,9 +45,13 @@ type Destination = { id: string; name: string };
 
 export type LearnerPostComposerDialogProps = {
   open: boolean;
+  /** Opens it, or closes it without giving up on the post. */
   onOpenChange: (open: boolean) => void;
+  /** The Cancel button: closes it and throws the post away. */
+  onCancel: () => void;
   trigger?: ReactNode;
   learnerName: string;
+  learnerImageUrl?: string | null;
   destinations: Destination[];
   destinationId: string;
   destinationLabel: string;
@@ -90,8 +95,10 @@ function initials(name: string) {
 export function LearnerPostComposerDialog({
   open,
   onOpenChange,
+  onCancel,
   trigger,
   learnerName,
+  learnerImageUrl,
   destinations,
   destinationId,
   destinationLabel,
@@ -131,6 +138,7 @@ export function LearnerPostComposerDialog({
         <DialogHeader className="pr-8">
           <div className="flex items-center gap-3">
             <LearnerAvatar className="size-12">
+              {learnerImageUrl ? <LearnerAvatarImage src={learnerImageUrl} alt="" /> : null}
               <LearnerAvatarFallback>{initials(learnerName)}</LearnerAvatarFallback>
             </LearnerAvatar>
             <DialogTitle className="text-xl">{learnerName}</DialogTitle>
@@ -238,7 +246,7 @@ export function LearnerPostComposerDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={onCancel}>
               {tc("cancel")}
             </Button>
             <Button type="submit" disabled={!canSubmit || submitting}>

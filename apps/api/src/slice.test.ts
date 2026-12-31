@@ -8,6 +8,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { textDoc } from "./test-content.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -429,17 +430,6 @@ describe.serial("first vertical slice", () => {
       },
     });
     expect(escalated.status).toBe(403);
-
-    const restrictedCommunityCreate = await dispatch(runtime, {
-      method: "POST",
-      path: "/v1/communities",
-      headers: {
-        cookie: world.member.sessionCookie,
-        "x-school-id": world.schoolA.publicId,
-      },
-      body: { name: "Support should not create" },
-    });
-    expect(restrictedCommunityCreate.status).toBe(403);
     await runtime.close();
   });
 
@@ -515,6 +505,7 @@ describe.serial("first vertical slice", () => {
       },
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, product.id);
     const publishedCourse = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${product.id}`,
@@ -525,6 +516,7 @@ describe.serial("first vertical slice", () => {
       },
       body: { status: "published" },
     });
+    await removePlaceholder();
     expect(publishedCourse.status).toBe(200);
 
     const publicCourseDraftLesson = await dispatch(runtime, {
@@ -633,6 +625,7 @@ describe.serial("first vertical slice", () => {
       },
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -642,6 +635,7 @@ describe.serial("first vertical slice", () => {
       },
       body: { status: "published" },
     });
+    await removePlaceholder();
     const lesson = await dispatch(runtime, {
       method: "POST",
       path: `/v1/products/${productId}/lessons`,
@@ -856,6 +850,7 @@ describe.serial("first vertical slice", () => {
       },
       body: { title: "Parity lesson", content: textDoc("admin visible") },
     });
+    await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,

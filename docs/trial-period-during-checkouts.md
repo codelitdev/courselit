@@ -59,7 +59,7 @@ Two new fields on subscription plans, in both plan APIs (`/v1/products/{id}/plan
 | `trialDays` | integer, nullable | `null` (no trial) | 1–90, and at most the provider's `maxDays`. Only when `kind` is `subscription`; otherwise 400 `validation_failed`. |
 | `trialRequiresPaymentMethod` | boolean | `true` | `false` only when the provider's capability is `paymentMethod: "optional"`; otherwise 400 `validation_failed`. |
 
-- In the plan editor, under the price: a "Free trial" toggle, then "Length (days)" and "Require a card to start the trial". The card option is hidden when the provider always needs a card, and the whole toggle is hidden when the provider doesn't support trials.
+- In the plan editor, under the price: a "Free trial" toggle, then "Length (days)" and "Require a card to start the trial". The card option is hidden when the provider always needs a card (both do for now: #1372, #1406), and the whole toggle is hidden when the provider doesn't support trials.
 - The plan card reads "7-day free trial, then $29/month".
 - Changing `trialDays` affects new sign-ups only, never learners already in a trial.
 - A trial on a plan of a community that requires approval is refused (409 `conflict`, reason `trial_needs_open_community`), and the admin explains why. If the community starts requiring approval after the plan has a trial, checkout drops the trial (as for a provider that can't honour it) and the admin shows a warning on the plan.

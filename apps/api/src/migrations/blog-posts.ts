@@ -17,7 +17,8 @@ import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import { mediaRefFromCatalog } from "../media.js";
 import type { AppDb } from "../types.js";
-import { blogSlugTaken, slugify, uniqueSlug } from "../website.js";
+import { slugify } from "@courselit/api-contract/slugs";
+import { blogSlugTaken, uniqueSlug } from "../website.js";
 import {
   firstText,
   importMainBlogDocument,

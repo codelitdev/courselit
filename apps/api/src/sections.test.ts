@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
@@ -365,6 +367,56 @@ describe.serial("product sections", () => {
     expect((download.body as { details?: { reason?: string } }).details?.reason).toBe(
       "download_last_section",
     );
+    await runtime.close();
+  });
+
+  it("refuses drip without a usable schedule (#1344)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    const send = (method: "POST" | "PATCH", path: string, body: unknown) =>
+      dispatch(runtime, {
+        method,
+        path,
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+        body,
+      });
+    const sections = `/v1/products/${world.noteA.publicId}/sections`;
+    const relative = (dripDelaySeconds: number) => ({
+      dripEnabled: true,
+      dripType: "relative-date",
+      dripDelaySeconds,
+    });
+
+    for (const drip of [{ dripEnabled: true }, relative(0), relative(86_399)]) {
+      const created = await send("POST", sections, { title: "Bad", ...drip });
+      expect(created.status).toBe(400);
+      expect(created.body).toMatchObject({ code: "validation_failed" });
+    }
+    const created = await send("POST", sections, {
+      title: "Week 1",
+      ...relative(86_400),
+    });
+    expect(created.status).toBe(201);
+    const section = `/v1/sections/${(created.body as { id: string }).id}`;
+    for (const drip of [relative(0), { dripDelaySeconds: 60 }, { dripType: null }]) {
+      expect((await send("PATCH", section, drip)).status).toBe(400);
+    }
+    expect(
+      (await send("PATCH", section, { dripEnabled: false, dripType: null })).status,
+    ).toBe(200);
+    expect((await send("PATCH", section, { dripEnabled: true })).status).toBe(400);
+
+    // A section saved like that before keeps saving its other edits.
+    await runtime.db
+      .update(schema.productSections)
+      .set({ dripEnabled: true })
+      .where(eq(schema.productSections.title, "Week 1"));
+    expect((await send("PATCH", section, { title: "Week one" })).status).toBe(200);
+
     await runtime.close();
   });
 });

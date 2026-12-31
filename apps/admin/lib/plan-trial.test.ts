@@ -56,7 +56,7 @@ describe("planTrialCapability", () => {
       provider: "stripe",
       stripe: { publishableKey: "pk", secretConfigured: true },
     });
-    expect(capability).toMatchObject({ supported: true, paymentMethod: "optional" });
+    expect(capability).toMatchObject({ supported: true, paymentMethod: "always" });
   });
 });
 
