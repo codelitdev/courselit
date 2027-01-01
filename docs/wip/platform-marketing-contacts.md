@@ -1,6 +1,6 @@
 # Marketing contacts for school owners and team members
 
-Status (2026-12-31): built. Off in production until erasing a person works.
+Status (2027-01-01): live in production since `0.80.0-alpha.12`.
 Code: `apps/api/src/platform-marketing.ts`.
 
 People who use the courselit.app dashboard can opt in to product news. Those
@@ -27,7 +27,7 @@ QA uses its own team and key.
 
 | Who | Where |
 |---|---|
-| Someone with no school yet | An unticked box on the setup wizard's first step (`AboutStep`) |
+| Someone with no school yet | An unticked box on the setup wizard's first step (`AboutStep`), under their email |
 | Existing owners and invited team members | A card on the Overview page: "Yes, keep me posted" or "No thanks" |
 | Anyone, later | A switch in account settings |
 
@@ -46,7 +46,8 @@ Two operations, for the signed-in user only:
     Without a contact, nothing is sent to SendLit.
 
 If SendLit can't be reached, no answer is saved. The wizard carries on and the
-card asks later; the card and the switch show an error.
+card asks later; the card and the switch show an error. The API logs every
+answer it couldn't save as "could not save a news subscription".
 
 ## Data
 
@@ -105,8 +106,8 @@ changes, such as `billing_status` becoming `cancelled`.
 - **Limits.** 10 changes an hour per account. Names are trimmed to 100
   characters, without line breaks.
 
-Erasing a person is designed separately and must work before this is turned on
-in production. The table has no foreign key to `user`, so the contact can
+Erasing a person is designed separately. Until it is built, delete the contact
+in SendLit by hand when someone asks to be erased. The table has no foreign key to `user`, so the contact can
 still be found after a login is deleted. The task skips people whose login is
 gone.
 

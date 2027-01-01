@@ -267,10 +267,8 @@ export function AboutStep({
         />
       </FieldBlock>
       {email ? <Hint>Signed in as {email}</Hint> : null}
-      <Hint>{JOINING_A_TEAM_HINT}</Hint>
-      <ProfileQuestions profile={profile} onProfile={onProfile} />
       {news === null ? null : (
-        <div className="flex items-start gap-2.5 border-t border-border pt-5">
+        <div className="flex items-start gap-2.5">
           <Checkbox
             id="f-news"
             checked={news}
@@ -281,6 +279,8 @@ export function AboutStep({
           </label>
         </div>
       )}
+      <Hint>{JOINING_A_TEAM_HINT}</Hint>
+      <ProfileQuestions profile={profile} onProfile={onProfile} />
     </>
   );
 }
