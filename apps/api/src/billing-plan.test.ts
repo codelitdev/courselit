@@ -75,6 +75,43 @@ describe("school plan", () => {
     await runtime.close();
   });
 
+  it("shows the discounted price to a school that pays with a discount code", async () => {
+    const { runtime, world } = await setup();
+    const { billing, fake } = runtime.billing;
+    const read = async () =>
+      (await dispatch(runtime, {
+        method: "GET",
+        path: "/v1/school/billing",
+        headers: owner(world),
+      })).body as Plan;
+    const list = (await read()).amountMinor!;
+    const [subscription] = await runtime.db
+      .select({ id: billingSchema.billingSubscriptions.providerSubscriptionId })
+      .from(billingSchema.billingSubscriptions)
+      .where(eq(billingSchema.billingSubscriptions.billableEntityId, world.schoolA.id));
+    const discount = async (codes: string[], type: string) => {
+      fake.setSubscriptionDiscounts(subscription!.id, codes);
+      await billing.ingestWebhook({
+        provider: "fake",
+        raw: fake.signWebhook(JSON.stringify({ type, data: { subscription_id: subscription!.id } })),
+      });
+      await billing.runWebhookInboxBatch({ workerId: "test-webhooks" });
+    };
+
+    fake.seedDiscount("CLASSIC", { type: "flat", amount: 1_400 });
+    await discount(["CLASSIC"], "subscription.updated");
+    expect(await read()).toMatchObject({ amountMinor: list - 1_400, currency: "USD" });
+
+    // A free school shows 0, not the full price.
+    fake.seedDiscount("FREE", { amount: 10_000 });
+    await discount(["FREE"], "subscription.updated");
+    expect((await read()).amountMinor).toBe(0);
+
+    await discount([], "subscription.updated");
+    expect((await read()).amountMinor).toBe(list);
+    await runtime.close();
+  });
+
   it("cancels at the period end, resumes, and keeps an audit trail", async () => {
     const { runtime, world } = await setup();
     const cancelled = await dispatch(runtime, {
