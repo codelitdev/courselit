@@ -31,4 +31,16 @@ describe("onboarding You step", () => {
     expect(html).toContain('aria-checked="false"');
     expect(render(true)).toContain('aria-checked="true"');
   });
+
+  test("asks about news right under the email, above the optional questions", () => {
+    const html = render(false);
+    const at = [
+      "Signed in as",
+      MARKETING_PREFERENCE_WORDING,
+      "Joining someone else",
+      "Tell us about your teaching",
+    ].map((text) => html.indexOf(text));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
 });

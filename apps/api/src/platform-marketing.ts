@@ -323,22 +323,27 @@ async function unsubscribe(key: string, deps: MarketingDeps, contactId: string) 
   }
 }
 
+const NOT_SAVED = "could not save a news subscription";
+
 /** Saves the signed-in person's own answer. Nothing is saved when it fails. */
 export async function updateMarketingPreference(
   deps: MarketingDeps,
   userId: string,
   subscribed: boolean,
 ): Promise<Result<MarketingPreference>> {
-  const refuse = (reason: string) => ({
-    ok: false as const,
-    error: createPlatformError("conflict", { safeDetails: { reason } }),
-  });
+  const conflict = (reason: string) =>
+    createPlatformError("conflict", { safeDetails: { reason } });
+  // The setup wizard doesn't tell the person, so every failure must be logged.
+  const refuse = (reason: string, error = conflict(reason)) => {
+    deps.logger?.warn({ user_id: userId, reason }, NOT_SAVED);
+    return { ok: false as const, error };
+  };
   const key = platformMarketingKey(deps.billingMode, deps.env);
   if (!key) return refuse("marketing_not_available");
   const user = await findUser(deps.db, userId);
   if (!user?.emailVerified) return refuse("email_not_verified");
   const limited = await changeRefusal(deps.db, userId, deps.clock.now());
-  if (limited) return { ok: false, error: limited };
+  if (limited) return refuse("too_many_changes", limited);
   try {
     return await withPersonLock(deps.db, userId, async (tx) => {
       const row = await findRow(tx, userId);
@@ -376,8 +381,8 @@ export async function updateMarketingPreference(
     });
   } catch (error) {
     if (!(error instanceof SendLitApiError)) throw error;
-    deps.logger?.error(logFields(userId, error), "could not save a news subscription");
-    return refuse("mail_unavailable");
+    deps.logger?.error(logFields(userId, error), NOT_SAVED);
+    return { ok: false, error: conflict("mail_unavailable") };
   }
 }
 

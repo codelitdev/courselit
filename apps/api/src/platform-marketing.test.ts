@@ -252,6 +252,32 @@ describe("the preference and its upkeep", () => {
     expect(await row()).toBeUndefined();
   });
 
+  it("logs every answer it couldn't save, without the email", async () => {
+    const logged: unknown[][] = [];
+    const log = (...args: unknown[]) => logged.push(args);
+    runtime.observability = {
+      logger: { warn: log, error: log },
+    } as unknown as typeof runtime.observability;
+    const message = "could not save a news subscription";
+    const user_id = world.owner.id;
+
+    failWith = 503;
+    await answer(true);
+    expect(logged.splice(0)).toEqual([
+      [expect.objectContaining({ user_id, status: 503 }), message],
+    ]);
+    failWith = null;
+    // The failed try counts towards the limit.
+    for (let n = 1; n < MARKETING_CHANGES_PER_HOUR; n += 1) await answer(false);
+    expect(logged).toEqual([]);
+    await answer(false);
+    expect(logged.splice(0)).toEqual([[{ user_id, reason: "too_many_changes" }, message]]);
+    delete process.env[KEY_ENV];
+    await answer(true);
+    expect(logged).toEqual([[{ user_id, reason: "marketing_not_available" }, message]]);
+    expect(JSON.stringify(logged)).not.toContain(world.owner.email);
+  });
+
   it("is off, and refuses changes, without a team of its own or in oss mode", async () => {
     const expectOff = async () => {
       expect((await read()).body).toEqual({
