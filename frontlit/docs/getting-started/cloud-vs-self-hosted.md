@@ -12,7 +12,7 @@ You can use CourseLit in two ways. **CourseLit Cloud** at courselit.app is run f
 | --- | --- | --- |
 | Price | Pro $29 a month or Business $79 a month, after a 14-day free trial | Free. You pay for your own servers and services |
 | Features | Pro covers most schools. SCORM lessons, learner single sign-on and the audit log need Business | Every feature, with no licence key |
-| Setup | Sign up and start building | Deploy the API, worker, admin and storefront yourself |
+| Setup | Sign up and start building | Run the installer on a Linux server, or deploy the container images yourself |
 | Hosting and updates | Done for you | Done by you |
 | Storage and email | Included, within your plan's limits | Connect your own media storage and email services |
 | Fee on your sales | None | None |
@@ -36,7 +36,7 @@ See [Plans and limits](/docs/getting-started/plans-and-limits) for what each pla
 
 <Callout type="warning" title="Self-hosting is for experienced operators today">
 
-CourseLit 0.80 is in pre-release. There is no one-command installer, and details can change between pre-releases. Read [Self-hosting](/docs/self-hosting) before you start.
+CourseLit 0.80 is in pre-release. Details can change between pre-releases, so keep backups. Read [Install on one server](/docs/self-hosting/install) before you start.
 
 </Callout>
 

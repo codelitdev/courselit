@@ -1,0 +1,95 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Compare CourseLit with 12 course platforms",
+  "description": "See how CourseLit compares with Kajabi, Teachable, Thinkific, Moodle, Skool and more on price, sales fees and self-hosting, and who each one suits best.",
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(198,91,76,.38) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(235,131,115,.35) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 100%, 100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "centered",
+        "preTitle": "Comparisons",
+        "title": "Find the course platform *that fits you*",
+        "titleLevel": "h1",
+        "description": "Prices, fees and honest advice on 12 alternatives, including when you should pick one of them over CourseLit.",
+        "buttonCaption": "Work out your fees",
+        "buttonAction": "/course-platform-fees",
+        "secondaryButtonCaption": "See CourseLit pricing",
+        "secondaryButtonAction": "/pricing"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-0",
+        "maxWidth": "max-w-5xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## All of them at a glance"
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "compare",
+        "verticalPadding": "py-6",
+        "contentType": "script",
+        "content": "<div class=\"cl-cmp\">\n<style>\n.cl-cmp{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.07);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:61rem;margin:0 auto}\n:host(.dark) .cl-cmp,.dark .cl-cmp{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.09)}\n.cl-cmp *{box-sizing:border-box}\n.cl-cmp .cl-scroll{overflow-x:auto;border:1px solid var(--cl-border);border-radius:16px;background:var(--cl-card)}\n.cl-cmp table{width:100%;min-width:820px;border-collapse:collapse;font-size:.95rem;line-height:1.45}\n.cl-cmp caption{text-align:left;padding:14px 16px;font-weight:600;border-bottom:1px solid var(--cl-border)}\n.cl-cmp th,.cl-cmp td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--cl-border);vertical-align:top}\n.cl-cmp thead th{font-weight:600}\n.cl-cmp tbody th{font-weight:400}\n.cl-cmp .cl-us{background:var(--cl-tint)}\n.cl-cmp .cl-group th{background:var(--cl-muted);font-size:.8rem;color:var(--cl-muted-fg);font-weight:600;padding:8px 16px}\n.cl-cmp tr:last-child th,.cl-cmp tr:last-child td{border-bottom:0}\n.cl-cmp .cl-yes{color:var(--cl-accent);font-weight:600}\n.cl-cmp a{color:var(--cl-accent)}\n@media(max-width:640px){\n.cl-cmp .cl-stack,.cl-cmp .cl-fit{min-width:0}\n.cl-cmp .cl-fit{font-size:.85rem}\n.cl-cmp .cl-fit th,.cl-cmp .cl-fit td{padding:10px 8px}\n.cl-cmp .cl-stack,.cl-cmp .cl-stack thead,.cl-cmp .cl-stack tbody{display:block}\n.cl-cmp .cl-stack tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack tr:last-child{border-bottom:0}\n.cl-cmp .cl-stack thead tr{border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack th,.cl-cmp .cl-stack td{border-bottom:0;width:auto!important}\n.cl-cmp .cl-stack tbody th{grid-column:1/-1;font-weight:600}\n.cl-cmp .cl-stack tbody tr:not(.cl-group) th{padding-bottom:4px}\n.cl-cmp .cl-stack thead th:first-child{display:none}\n}\n.cl-cmp .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem;line-height:1.5}\n</style>\n<div class=\"cl-scroll\" role=\"region\" aria-label=\"Course platforms compared\" tabindex=\"0\">\n<table>\n<thead><tr><th scope=\"col\">Platform</th><th scope=\"col\">Cheapest year</th><th scope=\"col\">Cut of your sales</th><th scope=\"col\">Self-hosting</th><th scope=\"col\">Suits</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\" class=\"cl-us\">CourseLit</th><td role=\"cell\" class=\"cl-us\">$290 on Pro</td><td role=\"cell\" class=\"cl-us\">None</td><td role=\"cell\" class=\"cl-us\">Yes, free</td><td role=\"cell\" class=\"cl-us\">Selling courses, downloads and a community from your own site</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-kajabi\">Kajabi</a></th><td role=\"cell\">$1,716</td><td role=\"cell\">None*</td><td role=\"cell\">No</td><td role=\"cell\">Established creators who want a full marketing suite</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-teachable\">Teachable</a></th><td role=\"cell\">$348</td><td role=\"cell\">7.5% on Starter, then none*</td><td role=\"cell\">No</td><td role=\"cell\">Course sellers who want student apps and tax handled</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-thinkific\">Thinkific</a></th><td role=\"cell\">$978</td><td role=\"cell\">None*</td><td role=\"cell\">No</td><td role=\"cell\">Selling training to companies</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-podia\">Podia</a></th><td role=\"cell\">$504</td><td role=\"cell\">5% on Mover, then none</td><td role=\"cell\">No</td><td role=\"cell\">Solo creators who use affiliates and PayPal</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-learnworlds\">LearnWorlds</a></th><td role=\"cell\">$528</td><td role=\"cell\">$5 per enrolment on Starter, then none</td><td role=\"cell\">No</td><td role=\"cell\">SCORM training and interactive lessons</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-skool\">Skool</a></th><td role=\"cell\">$9 a month</td><td role=\"cell\">10% on Hobby. On Pro, 2.9%, about what card processing costs</td><td role=\"cell\">No</td><td role=\"cell\">A simple paid community</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-circle\">Circle</a></th><td role=\"cell\">$1,068</td><td role=\"cell\">0.5% to 2%</td><td role=\"cell\">No</td><td role=\"cell\">Busy communities that want native apps</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-mighty-networks\">Mighty Networks</a></th><td role=\"cell\">$950</td><td role=\"cell\">0.5% to 2%</td><td role=\"cell\">No</td><td role=\"cell\">Member networks</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-learnhouse\">LearnHouse</a></th><td role=\"cell\">$564</td><td role=\"cell\">None</td><td role=\"cell\">Yes, payments need its Enterprise Edition</td><td role=\"cell\">Free courses on your own server</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-moodle\">Moodle</a></th><td role=\"cell\">Priced by users</td><td role=\"cell\">None listed</td><td role=\"cell\">Yes, free</td><td role=\"cell\">Schools and universities</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-open-edx\">Open edX</a></th><td role=\"cell\">Through partners</td><td role=\"cell\">None listed</td><td role=\"cell\">Yes, free</td><td role=\"cell\">Very large programmes with a technical team</td></tr>\n<tr><th scope=\"row\"><a href=\"/courselit-vs-learndash\">LearnDash</a></th><td role=\"cell\">$350 plus hosting</td><td role=\"cell\">None listed</td><td role=\"cell\">Yes, on WordPress</td><td role=\"cell\">Existing WordPress sites</td></tr>\n</tbody>\n</table>\n</div>\n<p class=\"cl-note\">US dollars, before card processing. *These platforms add a fee if you connect your own payment account instead of using theirs. Each page lists its sources and the date we checked.</p>\n</div>"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Hosted course platforms\n\nYou sign up, upload your course and sell. They differ most in what they cap and what they take from each sale.\n\n- **[CourseLit vs Kajabi](/courselit-vs-kajabi).** A polished marketing suite with its own mobile app. Plans limit products and contacts.\n- **[CourseLit vs Teachable](/courselit-vs-teachable).** A well-known course seller with student apps. The Starter plan takes 7.5% of sales.\n- **[CourseLit vs Thinkific](/courselit-vs-thinkific).** An established course platform for solo teachers and customer education teams.\n- **[CourseLit vs Podia](/courselit-vs-podia).** A friendly all-in-one for solo creators. The entry plan takes 5% of sales.\n- **[CourseLit vs LearnWorlds](/courselit-vs-learnworlds).** Deep teaching tools and team training features. Single sign-on starts at $249 a month.\n\n## Community platforms\n\nHere the members' area comes first, and courses live inside it.\n\n- **[CourseLit vs Skool](/courselit-vs-skool).** A simple, lively community with a shared network. Hobby costs $9 a month plus 10% of sales.\n- **[CourseLit vs Circle](/courselit-vs-circle).** A polished community platform with apps and workflows. All plans take a share of sales.\n- **[CourseLit vs Mighty Networks](/courselit-vs-mighty-networks).** A network-first community platform, with courses and branded apps.\n\n## Platforms you can run yourself\n\nYou control the server and the data. Check what's missing from the free version, and who will look after it.\n\n- **[CourseLit vs LearnHouse](/courselit-vs-learnhouse).** Open source and modern. Selling from a self-hosted copy needs its Enterprise Edition.\n- **[CourseLit vs Moodle](/courselit-vs-moodle).** The standard for schools and universities. Free to self-host, with a huge plugin library.\n- **[CourseLit vs Open edX](/courselit-vs-open-edx).** Built for universities and governments. Powerful, and it needs a technical team.\n- **[CourseLit vs LearnDash](/courselit-vs-learndash).** A WordPress plugin. A strong choice if you already run a WordPress site."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Four questions that narrow it down\n\n### What will you sell most?\n\nIf it's courses, start with the course platforms. If people pay mainly to be around each other, a community platform will feel more natural.\n\n### How much do you sell each month?\n\nA plan with a 5% or 10% fee can be the cheapest at the start and the most expensive a year later. Put your numbers in the [fee calculator](/course-platform-fees).\n\n### Who needs to sign in, and how?\n\nCompany training often brings requests for SCORM and single sign-on. Check which plan includes them, because the jump can be large.\n\n### Could you leave?\n\nAsk what you can export and whether the payment account is yours. Open-source platforms give you one more way out: you can run the software yourself."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## How we compare\n\nWe make CourseLit, so we're not neutral. To keep these pages useful, we take prices and limits from each company's public pages, link to them and show the date we checked. When a page doesn't mention a feature, we say it isn't listed. We don't assume it's missing. Each page also says when the other platform is the better choice.\n\nFound a mistake? [Tell us](/help) and we'll correct it."
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "Try CourseLit with a real course",
+        "description": "You have 14 days to set up your school and see how it feels.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See all features",
+        "secondaryButtonAction": "/features"
+      }
+    }
+  ]
+}

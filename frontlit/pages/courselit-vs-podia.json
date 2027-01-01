@@ -1,87 +1,124 @@
 {
   "$schema": "https://frontlit.app/schema/page.v1.json",
-  "title": "CourseLit vs Podia: Which is best for creators?",
-  "description": "Compare CourseLit and Podia on price, transaction fees and limits. CourseLit Pro is $29/mo or $290/yr with no platform fee. See when Podia still fits.",
-  "robotsAllowed": false,
-  "published": false,
+  "title": "CourseLit vs Podia: fees, email limits and features",
+  "description": "Podia Mover takes 5% of each sale and includes 100 email subscribers. CourseLit takes 0% and sends 25,000 emails a month. Compare costs and features.",
   "layout": [
     {
       "name": "hero",
       "settings": {
-        "verticalPadding": "py-16",
-        "maxWidth": "max-w-4xl",
+        "verticalPadding": "py-20",
         "background": {
           "type": "gradient",
-          "backgroundImage": "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%)",
-          "backgroundImageDark": "linear-gradient(135deg, #1e1b4b 0%, #2e1065 50%, #500724 100%)"
+          "backgroundImage": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(198,91,76,.38) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(235,131,115,.35) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 100%, 100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
         },
         "layout": "centered",
-        "preTitle": "Open-source alternative",
-        "title": "CourseLit vs Podia: Which is best for creators?",
+        "preTitle": "Comparison",
+        "title": "CourseLit vs *Podia*",
         "titleLevel": "h1",
-        "titleSize": {
-          "mobile": 30,
-          "tablet": 40,
-          "desktop": 48
-        },
-        "description": "*We are open-source.* If you need data privacy and control over your data, you can [self-host CourseLit](/docs/self-hosting). Podia is hosted-only; you cannot run it on your own server.",
+        "description": "Podia and CourseLit cover much the same ground: courses, downloads, community, website and email. The plans work very differently.",
         "buttonCaption": "Start free trial",
         "buttonAction": "https://dash.courselit.app",
-        "secondaryButtonCaption": "See CourseLit pricing",
-        "secondaryButtonAction": "/pricing",
-        "contentAlignment": "center"
+        "secondaryButtonCaption": "See the table",
+        "secondaryButtonAction": "#compare",
+        "smallPrint": "We make CourseLit, so we've linked our sources. Checked 2 January 2027."
       }
     },
     {
-      "name": "marquee",
+      "name": "rich-text",
       "settings": {
-        "verticalPadding": "py-6",
-        "items": [
-          {
-            "text": "CourseLit vs Teachable",
-            "href": "/courselit-vs-teachable"
-          },
-          {
-            "text": "CourseLit vs Thinkific",
-            "href": "/courselit-vs-thinkific"
-          },
-          {
-            "text": "CourseLit vs Kajabi",
-            "href": "/courselit-vs-kajabi"
-          }
-        ],
-        "direction": "left",
-        "speed": 40
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## The short answer\n\nPick **CourseLit** if email matters to your sales or you don't want to pay a share of them. Pro includes 25,000 marketing emails a month and takes no fee. Podia's entry plan, Mover, includes 100 email subscribers and takes 5% of each sale.\n\nPick **Podia** if you want affiliates, PayPal and Zapier in one friendly package, or a trial that doesn't ask for a card. Those three features start on its Shaker plan."
       }
     },
     {
-      "name": "featured",
+      "name": "rich-text",
       "settings": {
-        "verticalPadding": "py-12",
+        "verticalPadding": "py-0",
         "maxWidth": "max-w-5xl",
-        "layout": "grid",
-        "title": "Why creators look at CourseLit",
-        "titleLevel": "h2",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## CourseLit and Podia side by side"
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "compare",
+        "verticalPadding": "py-6",
+        "contentType": "script",
+        "content": "<div class=\"cl-cmp\">\n<style>\n.cl-cmp{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.07);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:61rem;margin:0 auto}\n:host(.dark) .cl-cmp,.dark .cl-cmp{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.09)}\n.cl-cmp *{box-sizing:border-box}\n.cl-cmp .cl-scroll{overflow-x:auto;border:1px solid var(--cl-border);border-radius:16px;background:var(--cl-card)}\n.cl-cmp table{width:100%;min-width:560px;border-collapse:collapse;font-size:.95rem;line-height:1.45}\n.cl-cmp caption{text-align:left;padding:14px 16px;font-weight:600;border-bottom:1px solid var(--cl-border)}\n.cl-cmp th,.cl-cmp td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--cl-border);vertical-align:top}\n.cl-cmp thead th{font-weight:600}\n.cl-cmp tbody th{font-weight:400}\n.cl-cmp .cl-us{background:var(--cl-tint)}\n.cl-cmp .cl-group th{background:var(--cl-muted);font-size:.8rem;color:var(--cl-muted-fg);font-weight:600;padding:8px 16px}\n.cl-cmp tr:last-child th,.cl-cmp tr:last-child td{border-bottom:0}\n.cl-cmp .cl-yes{color:var(--cl-accent);font-weight:600}\n.cl-cmp a{color:var(--cl-accent)}\n@media(max-width:640px){\n.cl-cmp .cl-stack,.cl-cmp .cl-fit{min-width:0}\n.cl-cmp .cl-fit{font-size:.85rem}\n.cl-cmp .cl-fit th,.cl-cmp .cl-fit td{padding:10px 8px}\n.cl-cmp .cl-stack,.cl-cmp .cl-stack thead,.cl-cmp .cl-stack tbody{display:block}\n.cl-cmp .cl-stack tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack tr:last-child{border-bottom:0}\n.cl-cmp .cl-stack thead tr{border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack th,.cl-cmp .cl-stack td{border-bottom:0;width:auto!important}\n.cl-cmp .cl-stack tbody th{grid-column:1/-1;font-weight:600}\n.cl-cmp .cl-stack tbody tr:not(.cl-group) th{padding-bottom:4px}\n.cl-cmp .cl-stack thead th:first-child{display:none}\n}\n.cl-cmp .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem;line-height:1.5}\n</style>\n<div class=\"cl-scroll\" role=\"region\" aria-label=\"CourseLit and Podia compared\" tabindex=\"0\">\n<table class=\"cl-stack\" role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"width:26%\">Compare</th><th role=\"columnheader\" scope=\"col\" class=\"cl-us\" style=\"width:37%\">CourseLit</th><th role=\"columnheader\" scope=\"col\">Podia</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Price</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Cheapest plan, paid yearly</th><td role=\"cell\" class=\"cl-us\">$24.17 a month ($290 a year) on Pro</td><td role=\"cell\">$42 a month ($504 a year)</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Cheapest plan, paid monthly</th><td role=\"cell\" class=\"cl-us\">$29 on Pro</td><td role=\"cell\">$49</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Platform fee on sales</th><td role=\"cell\" class=\"cl-us\">None</td><td role=\"cell\">5% on Mover, none on Shaker and Earthquaker</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Free trial</th><td role=\"cell\" class=\"cl-us\">14 days, card needed</td><td role=\"cell\">14 days, no card</td></tr>\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Limits</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Products</th><td role=\"cell\" class=\"cl-us\">Unlimited</td><td role=\"cell\">50 on Mover, 150 on Shaker, unlimited on Earthquaker</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Videos</th><td role=\"cell\" class=\"cl-us\">No limit on number</td><td role=\"cell\">500, 1,000 or unlimited</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Email marketing</th><td role=\"cell\" class=\"cl-us\">25,000 a month on Pro, 100,000 on Business</td><td role=\"cell\">100, 500 or 1,000 subscribers included, more at extra cost</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Team members</th><td role=\"cell\" class=\"cl-us\">Unlimited</td><td role=\"cell\">None on Mover, 1 assistant on Shaker, unlimited on Earthquaker</td></tr>\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Features</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Community and custom domain</th><td role=\"cell\" class=\"cl-us\"><span class=\"cl-yes\">✓ Yes</span></td><td role=\"cell\"><span class=\"cl-yes\">✓ Yes</span></td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Certificates and quizzes</th><td role=\"cell\" class=\"cl-us\"><span class=\"cl-yes\">✓ Yes</span></td><td role=\"cell\"><span class=\"cl-yes\">✓ Yes</span></td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Affiliate programme</th><td role=\"cell\" class=\"cl-us\">Not available</td><td role=\"cell\">Shaker and up</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">PayPal</th><td role=\"cell\" class=\"cl-us\">No, Stripe or Razorpay</td><td role=\"cell\">Shaker and up</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">SCORM lessons</th><td role=\"cell\" class=\"cl-us\">Business and self-hosted, in Alpha</td><td role=\"cell\">Not supported</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">API</th><td role=\"cell\" class=\"cl-us\">REST API and MCP server on every plan</td><td role=\"cell\">Not listed on the pricing page</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Run it on your own server</th><td role=\"cell\" class=\"cl-us\">Yes, free and open source</td><td role=\"cell\">Not offered</td></tr>\n</tbody>\n</table>\n</div>\n<p class=\"cl-note\">Podia's details come from the public pages listed below, checked on 2 January 2027.</p>\n</div>"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-0",
+        "maxWidth": "max-w-5xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## What you'd pay each month\n\nThis is the subscription, billed yearly, plus any fee the platform takes from your sales. Card processing isn't included. [Try your own numbers](/course-platform-fees)."
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "cost",
+        "verticalPadding": "py-6",
+        "contentType": "script",
+        "content": "<div class=\"cl-cmp\">\n<style>\n.cl-cmp{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.07);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:61rem;margin:0 auto}\n:host(.dark) .cl-cmp,.dark .cl-cmp{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.09)}\n.cl-cmp *{box-sizing:border-box}\n.cl-cmp .cl-scroll{overflow-x:auto;border:1px solid var(--cl-border);border-radius:16px;background:var(--cl-card)}\n.cl-cmp table{width:100%;min-width:520px;border-collapse:collapse;font-size:.95rem;line-height:1.45}\n.cl-cmp caption{text-align:left;padding:14px 16px;font-weight:600;border-bottom:1px solid var(--cl-border)}\n.cl-cmp th,.cl-cmp td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--cl-border);vertical-align:top}\n.cl-cmp thead th{font-weight:600}\n.cl-cmp tbody th{font-weight:400}\n.cl-cmp .cl-us{background:var(--cl-tint)}\n.cl-cmp .cl-group th{background:var(--cl-muted);font-size:.8rem;color:var(--cl-muted-fg);font-weight:600;padding:8px 16px}\n.cl-cmp tr:last-child th,.cl-cmp tr:last-child td{border-bottom:0}\n.cl-cmp .cl-yes{color:var(--cl-accent);font-weight:600}\n.cl-cmp a{color:var(--cl-accent)}\n@media(max-width:640px){\n.cl-cmp .cl-stack,.cl-cmp .cl-fit{min-width:0}\n.cl-cmp .cl-fit{font-size:.85rem}\n.cl-cmp .cl-fit th,.cl-cmp .cl-fit td{padding:10px 8px}\n.cl-cmp .cl-stack,.cl-cmp .cl-stack thead,.cl-cmp .cl-stack tbody{display:block}\n.cl-cmp .cl-stack tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack tr:last-child{border-bottom:0}\n.cl-cmp .cl-stack thead tr{border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack th,.cl-cmp .cl-stack td{border-bottom:0;width:auto!important}\n.cl-cmp .cl-stack tbody th{grid-column:1/-1;font-weight:600}\n.cl-cmp .cl-stack tbody tr:not(.cl-group) th{padding-bottom:4px}\n.cl-cmp .cl-stack thead th:first-child{display:none}\n}\n.cl-cmp .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem;line-height:1.5}\n</style>\n<div class=\"cl-scroll\" role=\"region\" aria-label=\"Monthly cost at different sales levels\" tabindex=\"0\">\n<table class=\"cl-fit\">\n<thead><tr><th scope=\"col\">Plan</th><th scope=\"col\">$500 in sales</th><th scope=\"col\">$1,000 in sales</th><th scope=\"col\">$5,000 in sales</th><th scope=\"col\">$10,000 in sales</th></tr></thead>\n<tbody>\n<tr><th scope=\"row\" class=\"cl-us\">CourseLit Pro</th><td role=\"cell\" class=\"cl-us\">$24.17</td><td role=\"cell\" class=\"cl-us\">$24.17</td><td role=\"cell\" class=\"cl-us\">$24.17</td><td role=\"cell\" class=\"cl-us\">$24.17</td></tr>\n<tr><th scope=\"row\">Podia Mover</th><td role=\"cell\">$67</td><td role=\"cell\">$92</td><td role=\"cell\">$292</td><td role=\"cell\">$542</td></tr>\n<tr><th scope=\"row\">Podia Shaker</th><td role=\"cell\">$84</td><td role=\"cell\">$84</td><td role=\"cell\">$84</td><td role=\"cell\">$84</td></tr>\n<tr><th scope=\"row\">Podia Earthquaker</th><td role=\"cell\">$150</td><td role=\"cell\">$150</td><td role=\"cell\">$150</td><td role=\"cell\">$150</td></tr>\n</tbody>\n</table>\n</div>\n<p class=\"cl-note\">Extra email subscribers on Podia cost more and aren't included here.</p>\n</div>"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Where the difference comes from\n\n### Mover or Shaker?\n\nPodia's 5% fee on Mover catches up with Shaker's higher price at $840 a month in sales. Above that, Shaker is the cheaper Podia plan. So for a school that's selling steadily, the fair comparison is CourseLit Pro at $24.17 a month against Shaker at $84, both billed yearly. That's about $718 a year.\n\n### Your email list\n\nPodia charges for email by the number of subscribers, and its plans include 100, 500 or 1,000 of them. Most creators outgrow that before they outgrow anything else, so add the cost of extra subscribers when you compare.\n\nCourseLit counts emails sent, not people. A list of 5,000 people who get a weekly newsletter uses about 21,700 emails a month, which fits within Pro. [Broadcasts and sequences](/email-marketing) are both included.\n\n### If you train teams\n\nPodia's help centre says it doesn't accept SCORM files. CourseLit does on the Business plan and when you self-host, along with [single sign-on](/single-sign-on) for learners. SCORM support is still marked Alpha, so test your own package during the trial."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## When Podia is the better choice\n\n- You grow through affiliates. Podia has an affiliate programme from Shaker, and CourseLit doesn't have one.\n- Your buyers expect PayPal. CourseLit takes payments through Stripe or Razorpay.\n- You rely on Zapier to connect your tools.\n- You want to try everything before handing over a card. Podia's trial doesn't ask for one."
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "layout": "list",
+        "maxWidth": "max-w-3xl",
+        "title": "CourseLit and Podia: common questions",
         "items": [
           {
-            "title": "Open source",
-            "description": "Run it on your own server with the self-hosting guide, or use the hosted plan.",
-            "icon": "Code"
+            "question": "Does Podia charge transaction fees?",
+            "answer": "Yes, 5% of each sale on Mover, in addition to what Stripe or PayPal charges. Shaker and Earthquaker have no Podia fee."
           },
           {
-            "title": "Flat Pro plan",
-            "description": "$29 a month, or $290 a year.",
-            "icon": "Wallet"
+            "question": "Which is cheaper, Podia or CourseLit?",
+            "answer": "CourseLit, at every sales level in our table. Billed yearly, Pro is $24.17 a month, and Podia starts at $42 plus 5% of sales or $84 with no fee."
           },
           {
-            "title": "No CourseLit transaction fees",
-            "description": "Your payment processor still charges its own fee.",
-            "icon": "Percent"
-          },
-          {
-            "title": "Unlimited on Pro",
-            "description": "Courses, downloads, learners, team members and storage.",
-            "icon": "Infinity"
+            "question": "Does CourseLit have a community like Podia?",
+            "answer": "Yes. Each school can have a community with spaces, free and paid plans, live events, direct messages and a member directory."
           }
         ]
       }
@@ -89,139 +126,24 @@
     {
       "name": "rich-text",
       "settings": {
-        "verticalPadding": "py-6",
+        "verticalPadding": "py-8",
         "maxWidth": "max-w-3xl",
-        "text": "## CourseLit vs Podia at a glance\n\nBoth platforms help you sell courses, digital downloads and memberships from your own site. Podia is a polished all-in-one for solo creators, with community, email, events and coaching in the same account. CourseLit is an open-source Podia alternative that puts the core tools — courses, a website, email automations, blogs and communities — in a [flat Pro plan](/pricing) so you can focus on running your business instead of calculating which plan is right for you.\n\n### No CourseLit transaction fees\n\n- Podia's Mover plan charges a 5% transaction fee on each sale, on top of Stripe or PayPal processing (typically 2.9% + 30¢, which varies by location). There are no Podia fees on Shaker or Earthquaker; you still pay the processor.\n\n- CourseLit charges a flat monthly fee, with no transaction fees and no student-enrollment caps. Stripe (or another processor) still charges its processing fee, as it does on every platform.\n\n### Limits vs a flat plan\n\n- Podia caps what you can publish and who you can email. Mover includes 50 products, 500 videos, 25 community spaces and 100 email subscribers. Shaker includes 150 products, 1,000 videos, 100 spaces and 500 subscribers, plus an assistant, affiliates, upsells, PayPal and Zapier. Earthquaker removes the product, video, space and assistant caps and includes 1,000 email subscribers. You can buy more email subscribers; Podia does not auto-upgrade your plan.\n\n- CourseLit Pro includes unlimited courses, downloads, learners, team members and storage in one plan, plus a website with a no-code page builder, a community, a blog, graded quizzes and 25,000 marketing emails a month. The REST API and an MCP server for AI assistants are on every plan. Learner single sign-on (SSO), SCORM lessons, an audit log and priority support are on the [Business plan](/pricing).\n\n### Freedom to migrate\n\n- Podia will help you move courses, downloads and customer emails onto Podia (up to 50 products on Mover and 150 on Shaker or Earthquaker). It does not offer a way to host your school on your own server.\n\n- You can self-host CourseLit with every feature, and your content is reachable through the [REST API](/docs/developers) on the cloud and on your own server. There is no one-click move between the two yet.\n\n### Open-source vs proprietary\n\n- Podia is a proprietary platform, so you can't change the product itself.\n\n- CourseLit is open source, so you can extend it on a [self-hosted instance](/docs/self-hosting).\n\n### Native email on both sides\n\n- Podia includes email on every plan, with the subscriber caps above. Sequences, automations and newsletters are part of the product.\n\n- CourseLit also includes [broadcasts and email sequences](/docs/marketing), so you do not have to buy a separate email tool. There is no cap on contacts. Pro includes 25,000 marketing emails a month, which start with your first payment."
-      }
-    },
-    {
-      "name": "pricing",
-      "settings": {
-        "cssId": "pricing",
-        "verticalPadding": "py-12",
-        "maxWidth": "max-w-6xl",
-        "layout": "grid",
-        "title": "Pricing at a glance",
-        "titleLevel": "h2",
-        "description": "Regular list prices as of 1 December 2026 (Asia/Calcutta). No promotional discount was applied.",
-        "pricingSwitcher": true,
-        "monthlyPriceCaption": "Monthly billing",
-        "yearlyPriceCaption": "Yearly billing",
-        "defaultPeriod": "yearly",
-        "tiers": [
-          {
-            "name": "CourseLit Pro",
-            "price": "$29/mo",
-            "priceYearly": "$24.17/mo ($290/yr)",
-            "description": "Flat plan, no CourseLit transaction fees",
-            "features": [
-              "Platform transaction fee: None",
-              "Products: Unlimited",
-              "Email: no contact cap, 25,000 marketing emails a month",
-              "Customers / students: Unlimited",
-              "Trial: 14 days, card needed, charged when it ends"
-            ],
-            "buttonCaption": "Try CourseLit",
-            "buttonAction": "https://dash.courselit.app",
-            "highlighted": true
-          },
-          {
-            "name": "Podia Mover",
-            "price": "$49/mo",
-            "priceYearly": "$42/mo ($504/yr)",
-            "features": [
-              "Platform transaction fee: 5%",
-              "Products: 50",
-              "Email subscribers included: 100",
-              "Customers / students: Unlimited",
-              "Trial: 14 days, no credit card"
-            ]
-          },
-          {
-            "name": "Podia Shaker",
-            "price": "$99/mo",
-            "priceYearly": "$84/mo ($1,008/yr)",
-            "features": [
-              "Platform transaction fee: None",
-              "Products: 150",
-              "Email subscribers included: 500",
-              "Customers / students: Unlimited",
-              "Trial: 14 days, no credit card"
-            ]
-          },
-          {
-            "name": "Podia Earthquaker",
-            "price": "$179/mo",
-            "priceYearly": "$150/mo ($1,800/yr)",
-            "features": [
-              "Platform transaction fee: None",
-              "Products: Unlimited",
-              "Email subscribers included: 1,000",
-              "Customers / students: Unlimited",
-              "Trial: 14 days, no credit card"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "rich-text",
-      "settings": {
-        "verticalPadding": "py-6",
-        "maxWidth": "max-w-3xl",
-        "text": "CourseLit is also free to [self-host](/docs/self-hosting) with every feature (you run the servers, storage and email), and has a [Business plan](/pricing) at $79 a month or $790 a year, which adds learner single sign-on (SSO), SCORM lessons, an audit log, 100,000 marketing emails a month and priority support.\n\nSources: [Podia pricing](https://www.podia.com/pricing), [Podia llms.txt](https://www.podia.com/llms.txt) (updated 28 November 2026), [Understanding Podia transaction fees](https://help.podia.com/en/articles/11371138-understanding-podia-transaction-fees), [Migrating your products to Podia](https://help.podia.com/en/articles/11370439-migrating-your-products-to-podia), [CourseLit pricing](/pricing)."
-      }
-    },
-    {
-      "name": "rich-text",
-      "settings": {
-        "verticalPadding": "py-6",
-        "maxWidth": "max-w-3xl",
-        "text": "## What you pay at $1,000, $5,000 and $10,000 a month in course revenue\n\nThe figures below are **monthly platform subscription (yearly billing) plus Podia or CourseLit transaction fees only**. They exclude Stripe or PayPal processing (typically 2.9% + 30¢), which you pay on every platform.\n\n- **$1,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Podia Mover (5%): $42 + $50 = **$92**; Podia Shaker (0%): $84 + $0 = **$84**; Podia Earthquaker (0%): $150 + $0 = **$150**\n\n- **$5,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Podia Mover (5%): $42 + $250 = **$292**; Podia Shaker (0%): $84 + $0 = **$84**; Podia Earthquaker (0%): $150 + $0 = **$150**\n\n- **$10,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Podia Mover (5%): $42 + $500 = **$542**; Podia Shaker (0%): $84 + $0 = **$84**; Podia Earthquaker (0%): $150 + $0 = **$150**\n\nOn yearly billing, Mover's 5% fee catches up with Shaker's higher subscription at $840 a month in revenue: $42 + (0.05 × $840) = $84. At all three revenue levels in this table, Shaker is the cheaper Podia plan if you have no other reason to stay on Mover.\n\nCompared with Shaker, CourseLit Pro costs $59.83 a month less on yearly billing, or $718 a year, before processing fees. Compared with Mover at $10,000 a month in sales, the gap is $517.83 a month ($42 + $500 − $24.17).\n\nOn monthly billing instead of yearly, add $4.83 for CourseLit Pro ($29 vs $24.17), $7 for Mover ($49 vs $42), $15 for Shaker ($99 vs $84) and $29 for Earthquaker ($179 vs $150). Mover at $1,000 a month in sales would then cost $49 + $50 = $99, the same as Shaker's monthly subscription."
-      }
-    },
-    {
-      "name": "rich-text",
-      "settings": {
-        "verticalPadding": "py-6",
-        "maxWidth": "max-w-3xl",
-        "text": "## When Podia is the better fit\n\nCourseLit is the cheaper way to sell courses if you want a flat fee, no product caps and the option to self-host. Podia is the better fit when you want a more finished all-in-one creator platform, and you are willing to pay more for it.\n\nChoose Podia if:\n\n- You want courses, community, email, events and coaching under one login, with one checkout and one customer list. CourseLit has communities with [live events](/docs/communities/live-events), but no built-in 1:1 booking.\n\n- You want Podia's team to migrate your courses, downloads and customer emails for you (up to 50 products on Mover and 150 on Shaker or Earthquaker; Earthquaker's plan itself allows unlimited products, but the included migration is still capped at 150).\n\n- You need built-in sales tax collection in many jurisdictions, 20+ currencies, or PayPal (Shaker and Earthquaker).\n\n- You want affiliates, upsells or Zapier, which Podia includes from Shaker up.\n\n- You prefer a widely used, proprietary creator platform and do not need to self-host.\n\nCourseLit 0.80 is in pre-release, so Podia is the more established product, though each plan caps how many email subscribers are included."
-      }
-    },
-    {
-      "name": "rich-text",
-      "settings": {
-        "verticalPadding": "py-6",
-        "maxWidth": "max-w-3xl",
-        "text": "## Frequently asked questions\n\n### Does Podia charge transaction fees?\n\nYes, on Mover only: 5% of each sale, on both monthly and yearly billing. Shaker and Earthquaker have no Podia transaction fee. Your payment processor (Stripe, or PayPal on Shaker and Earthquaker) still charges its fee, typically 2.9% + 30¢. CourseLit does not add a platform transaction fee.\n\n### How much is CourseLit compared with Podia?\n\n[CourseLit Pro](/pricing) is $29 a month, or $290 a year ($24.17 a month). Podia is $42/mo billed yearly ($49 monthly) for Mover, $84/mo ($99 monthly) for Shaker and $150/mo ($179 monthly) for Earthquaker, as of 1 December 2026. Above about $840 a month in sales, Shaker is cheaper than Mover because of Mover's 5% fee.\n\n### Is CourseLit a good Podia alternative?\n\nYes, if you want a flat fee with no CourseLit transaction fee, no product or subscriber caps on Pro, and the option to [self-host](/docs/self-hosting). Podia is the better fit if you want a more finished all-in-one — including events, coaching, tax collection and a hands-on migration — and you are willing to pay more for it.\n\n### Can I self-host Podia or CourseLit?\n\nPodia is a hosted, proprietary product. Creators can export their content and customer list, but they cannot run Podia on their own server. CourseLit is open source. You can [run it on your own server](/docs/self-hosting) with every feature at no license cost. CourseLit 0.80 is in pre-release, so self-hosting suits experienced operators.\n\n### Do both platforms include email and community?\n\nYes. Podia includes community and Podia Email on every plan, with subscriber and space limits that rise as you upgrade. CourseLit includes [email marketing](/docs/marketing) and a community on every plan. Pro sends up to 25,000 marketing emails a month and Business up to 100,000.\n\n### Is there a free trial?\n\nYes, both offer 14 days. Podia's trial needs no credit card. CourseLit asks for a card at checkout and takes the first payment when the trial ends."
-      }
-    },
-    {
-      "name": "rich-text",
-      "settings": {
-        "verticalPadding": "py-6",
-        "maxWidth": "max-w-3xl",
-        "text": "## Also compare\n\nAlso compare CourseLit with [Teachable](/courselit-vs-teachable), [Thinkific](/courselit-vs-thinkific) and [Kajabi](/courselit-vs-kajabi). See [CourseLit pricing](/pricing) and the [documentation](/docs), including the [self-hosting guide](/docs/self-hosting).\n\n> \"I no longer have to duct tape a lot of software together to run my online school\"\n>\n> Rajat Saxena — Founder, CodeLit.dev"
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Sources\n\nPrices and features change. Last checked on 2 January 2027. If something is out of date, [tell us](/help) and we'll fix it.\n\n- [Podia pricing](https://www.podia.com/pricing)\n- [Podia plan limits](https://help.podia.com/en/articles/15350975-understanding-podia-plan-limits)\n- [Podia transaction fees](https://help.podia.com/en/articles/11371138-understanding-podia-transaction-fees)\n- [Content you can add to Podia products](https://help.podia.com/en/articles/11370922-what-kind-of-content-can-i-add-to-my-products)\n- [CourseLit pricing](/pricing)\n\n## Keep comparing\n\n- [CourseLit vs Kajabi](/courselit-vs-kajabi)\n- [CourseLit vs Teachable](/courselit-vs-teachable)\n- [CourseLit vs Skool](/courselit-vs-skool)\n- [All comparisons](/compare)"
       }
     },
     {
       "name": "banner",
       "settings": {
-        "layout": "stacked",
-        "title": "Start earning with what you already know",
-        "titleLevel": "h2",
-        "description": "Join hundreds of creators who are monetizing their knowledge to make a living.",
+        "layout": "boxed",
+        "title": "See it with your own course",
+        "description": "Set up your school, add a lesson and look around for 14 days.",
         "buttonCaption": "Start free trial",
         "buttonAction": "https://dash.courselit.app",
-        "secondaryButtonCaption": ""
-      }
-    },
-    {
-      "name": "rich-text",
-      "settings": {
-        "verticalPadding": "py-4",
-        "maxWidth": "max-w-3xl",
-        "text": "*Prices checked on 1 December 2026 (Asia/Calcutta) against official pages.*"
+        "secondaryButtonCaption": "See pricing",
+        "secondaryButtonAction": "/pricing"
       }
     }
   ]

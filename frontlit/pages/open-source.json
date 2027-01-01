@@ -57,7 +57,7 @@
       "settings": {
         "cssId": "what-runs",
         "title": "What a self-hosted deployment is made of",
-        "body": "Each release publishes three container images:\n\n- `codelit/courselit-api`: the REST API, the MCP server and all business logic. The same image also runs the background worker.\n- `codelit/courselit-admin`: the dashboard where you manage your school.\n- `codelit/courselit-storefront`: the public websites your learners use.\n\nThe only data store is **PostgreSQL**. You also bring an external **media storage** service and an **email** service, either SMTP or a team key. One deployment can serve many schools.\n\n[Deploy the services](/docs/self-hosting/deploy)"
+        "body": "Each release publishes three container images:\n\n- `codelit/courselit-api`: the REST API, the MCP server and all business logic. The same image also runs the background worker.\n- `codelit/courselit-admin`: the dashboard where you manage your school.\n- `codelit/courselit-storefront`: the public websites your learners use.\n\nThe only data store is **PostgreSQL**. You also bring an external **media storage** service and an **email** service, either SMTP or a team key. One installation runs one school.\n\n[Deploy the services](/docs/self-hosting/deploy)"
       }
     },
     {
@@ -65,7 +65,7 @@
       "settings": {
         "cssId": "honest",
         "title": "What to expect today",
-        "body": "CourseLit 0.80 is in pre-release, and self-hosting is for experienced operators. There is **no one-command installer** and **no production Compose file**, so you assemble the services yourself. Details can change between pre-releases, and moving between them may need a fresh database.\n\nIf you only want to teach and sell, the cloud is the easier path.\n\n[Read the self-hosting overview](/docs/self-hosting)",
+        "body": "CourseLit 0.80 is in pre-release, and self-hosting is for experienced operators. On one Linux server, **one command** installs everything: the database, the apps, media storage, email and HTTPS certificates. You can also deploy the container images with your own tools. Details can change between pre-releases, so keep backups.\n\nIf you only want to teach and sell, the cloud is the easier path.\n\n[Install on one server](/docs/self-hosting/install)",
         "alignment": "right"
       }
     },
@@ -100,7 +100,7 @@
           },
           {
             "question": "Can I run more than one school?",
-            "answer": "Yes. One deployment serves many schools. Each gets a subdomain of your platform domain and can attach a custom domain."
+            "answer": "Not on one installation. A self-hosted installation runs one school, which can use its own domain. Our cloud is the place for running several."
           },
           {
             "question": "Which version should I deploy?",
