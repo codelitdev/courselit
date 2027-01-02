@@ -82,6 +82,8 @@ The filter bar above the list narrows the contacts. Add one or more filters and 
 | Signed up | before, after, on a date |
 | Permission | has, does not have a team permission |
 
+For **Tag**, search the list of your tags by any part of the name and pick one. Each filter holds one tag; add another filter to use several.
+
 If no contact matches, the list says **No matching contacts** and offers **Clear filters**.
 
 ## Save a segment

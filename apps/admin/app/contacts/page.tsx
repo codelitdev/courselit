@@ -27,6 +27,7 @@ import {
 } from "@/lib/contact-filters";
 import { contactErrorMessage } from "@/lib/contact-errors";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
+import { useContactTagOptions } from "@/lib/use-contact-tag-options";
 
 type School = {
   id: string;
@@ -59,6 +60,7 @@ export default function ContactsPage() {
   const [school, setSchool] = useState<School | null>(null);
   const canRead = hasSchoolPermission(school, "contacts:read");
   const filterDefinitions = useContactFilterDefinitions(school);
+  const { tagOptions, reloadTags } = useContactTagOptions(school);
 
   // Contacts state
   const [contacts, setContacts] = useState<ContactItem[]>([]);
@@ -264,9 +266,10 @@ export default function ContactsPage() {
               {school && hasSchoolPermission(school, "contacts:write") ? (
                 <ImportContactsDialog
                   schoolId={school.id}
-                  onImported={() =>
-                    void loadContacts(school, filter, page, selectedSegmentId)
-                  }
+                  onImported={() => {
+                    void loadContacts(school, filter, page, selectedSegmentId);
+                    reloadTags();
+                  }}
                 />
               ) : null}
               <Button asChild variant="outline">
@@ -287,6 +290,7 @@ export default function ContactsPage() {
           <ContactFilterBuilder
             value={filter}
             filterDefinitions={filterDefinitions}
+            tagOptions={tagOptions}
             searchPlaceholder="Search by name or email"
             onChange={(next) => {
               setSelectedSegmentId("");
