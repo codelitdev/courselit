@@ -243,6 +243,32 @@ describe.serial("school import from a bundle", () => {
     expect(await schools()).toHaveLength(1);
   });
 
+  it.each([true, false])("moves the owner's own newsletter choice (subscribed: %p)", async (subscribed) => {
+    const { clock, db } = await setup();
+    const owned = bundle();
+    const users = owned.collections.get("users") as Array<Record<string, unknown>>;
+    users.find((user) => user.email === "owner@example.com")!.subscribedToUpdates = subscribed;
+    const report = await importSchoolBundle(db, { bundle: owned, clock, mode: "apply", oneSchool: true });
+    // An unsubscribed owner used to fail the check after the import.
+    expect(report.blocking).toEqual([]);
+    expect(report.status).toBe("imported");
+
+    const [owner] = await db
+      .select({ id: schema.schoolAccounts.id })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.email, "owner@example.com"));
+    const syncs = (await db.select().from(schema.integrationOutboxJobs)).filter(
+      (job) =>
+        job.type === "sync_sendlit_contact" &&
+        (job.payload as { schoolAccountId?: string }).schoolAccountId === owner!.id,
+    );
+    expect(syncs).toHaveLength(1);
+    expect(syncs[0]!.payload).toMatchObject({
+      subscribed,
+      consent: { source: "courselit_v0_migration", actor: "app" },
+    });
+  });
+
   it("keeps a hosted school offline until its owner pays, then starts the plan without a trial", async () => {
     const clock = freezeRuntimeClock(new Date("2026-12-19T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock, billingMode: "cloud" });

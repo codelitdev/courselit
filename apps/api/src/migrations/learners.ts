@@ -303,6 +303,28 @@ export async function importLegacyLearners(
         addRejection(rejection(sourceId, "invalid_timestamps"));
         continue;
       }
+      // The newsletter choice moves exactly, the owner's too: someone who
+      // unsubscribed on v0 must not be emailed here.
+      const queueChoice = async (schoolAccountId: string) => {
+        await queueSendLitContactSync(db, {
+          schoolId,
+          schoolAccountId,
+          ...(typeof record.subscribedToUpdates === "boolean"
+            ? {
+                subscribed: record.subscribedToUpdates,
+                consent: {
+                  source: MarketingConsentSource.V0_MIGRATION,
+                  actor: "app" as const,
+                  wording: record.subscribedToUpdates
+                    ? "Subscribed to updates on the school's previous CourseLit version."
+                    : "Unsubscribed from updates on the school's previous CourseLit version.",
+                },
+              }
+            : {}),
+          reason: "v0_migration",
+          clock: input.clock,
+        });
+      };
       const conflict = await db
         .select({ id: schema.schoolAccounts.id })
         .from(schema.schoolAccounts)
@@ -351,6 +373,7 @@ export async function importLegacyLearners(
           runId,
           createdAt: now,
         });
+        await queueChoice(conflict[0].id);
         counts.linked += 1;
         continue;
       }
@@ -393,26 +416,7 @@ export async function importLegacyLearners(
         createdAt,
         updatedAt,
       });
-      // The learner's newsletter choice moves exactly: someone who
-      // unsubscribed on v0 must not be emailed here.
-      await queueSendLitContactSync(db, {
-        schoolId,
-        schoolAccountId,
-        ...(typeof record.subscribedToUpdates === "boolean"
-          ? {
-              subscribed: record.subscribedToUpdates,
-              consent: {
-                source: MarketingConsentSource.V0_MIGRATION,
-                actor: "app" as const,
-                wording: record.subscribedToUpdates
-                  ? "Subscribed to updates on the school's previous CourseLit version."
-                  : "Unsubscribed from updates on the school's previous CourseLit version.",
-              },
-            }
-          : {}),
-        reason: "v0_migration",
-        clock: input.clock,
-      });
+      await queueChoice(schoolAccountId);
       await db.insert(schema.migrationMappings).values({
         id: uuidv7(input.clock),
         sourceSystem,
