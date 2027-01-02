@@ -21,7 +21,7 @@ The CLI is kept lean on purpose. The first release has exactly two commands, `in
 
 Words used here:
 
-- **v0**: the pre-rewrite CourseLit on `main`, backed by MongoDB. On Cloud it stays at `classic.courselit.app`.
+- **v0**: the pre-rewrite CourseLit on `main`, backed by MongoDB. On Cloud it stays at `app.courselit.app`.
 - **1.0**: the rewrite on `platform-based-rewrite`, backed by PostgreSQL. On Cloud it runs at `dash.courselit.app` and takes all new signups.
 - `migrate` means moving a v0 school. Database schema migrations are not a user command: `install` runs them.
 
@@ -450,4 +450,4 @@ With steps 3 and 6, update the self-hosting docs in `frontlit/docs/self-hosting/
 | `migrate` aims for a seamless move of as much data as possible; media files stay in MediaLit; email data moves into the school's SendLit team | 2026-12-16 |
 | A self-hosted installation (`BILLING_MODE=oss`) serves one school, created only by `SUPER_ADMIN_EMAIL` (required in `oss` mode, as in v0). No `MULTITENANT` flag: the billing mode decides | 2026-12-17 |
 | Moved schools get their payment webhooks registered again by the import, and v0's endpoints are cleaned up; no compatibility route for v0's webhook path | 2026-12-17 |
-| 1.0 runs on `dash.courselit.app` instead of `app.courselit.app` | 2026-12-26 |
+| 1.0 runs on `dash.courselit.app` instead of `app.courselit.app`, where v0 stays | 2026-12-26 |
