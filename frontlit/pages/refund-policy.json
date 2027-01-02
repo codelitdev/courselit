@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Refund policy",
   "description": "CourseLit offers a two-day, no-questions-asked refund on its plans. Here is how to ask for one.",
+  "socialImage": {
+    "url": "../assets/social/refund-policy.png",
+    "alt": "CourseLit: Refund Policy"
+  },
   "layout": [
     {
       "name": "hero",

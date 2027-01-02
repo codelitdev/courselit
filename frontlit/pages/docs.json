@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "CourseLit documentation",
   "description": "Guides for setting up your school, building courses, running a community, taking payments, using the API and self-hosting CourseLit.",
+  "socialImage": {
+    "url": "../assets/social/docs.png",
+    "alt": "CourseLit: CourseLit documentation"
+  },
   "layout": [
     {
       "name": "hero",

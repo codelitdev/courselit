@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Course platform fee calculator",
   "description": "Enter your monthly sales to see what CourseLit, Kajabi, Teachable, Thinkific, Podia, Skool and other platforms would cost you, with their fees included.",
+  "socialImage": {
+    "url": "../assets/social/course-platform-fees.png",
+    "alt": "CourseLit: What does your course platform really cost?"
+  },
   "layout": [
     {
       "name": "hero",

@@ -28,8 +28,8 @@ Under **Setup steps for**, choose **Claude**, **ChatGPT**, **Cursor** or **Other
 
 | Assistant | Steps |
 | --- | --- |
-| Claude | Open Settings, then Connectors, and add a custom connector. Paste the CourseLit address and save. Sign in with CourseLit when asked, and choose your school. |
-| ChatGPT | Open Settings, then Connectors, and add a new connector. Paste the CourseLit address. Sign in with CourseLit when asked, and choose your school. |
+| Claude | Open Settings, then Connectors, and add a custom connector. Paste the CourseLit address and save. Sign in with CourseLit when asked, and approve access. |
+| ChatGPT | Open Settings, then Connectors, and add a new connector. Paste the CourseLit address. Sign in with CourseLit when asked, and approve access. |
 | Cursor | Open Settings, then MCP, and add a new server. Paste the CourseLit address as the server URL. Sign in with CourseLit when the browser opens. |
 | Other | Add a remote MCP server in your app. Paste the CourseLit address. Sign in with CourseLit, or use an API key if your app asks for one. |
 
@@ -37,9 +37,11 @@ Under **Setup steps for**, choose **Claude**, **ChatGPT**, **Cursor** or **Other
 
 <Step>
 
-### Sign in and choose your school
+### Sign in and check the school
 
-When the assistant asks you to sign in, sign in with CourseLit and choose the school it should work on.
+When the assistant asks you to sign in, sign in with CourseLit and approve access.
+
+If you have more than one school, the assistant works on the one that is selected in your dashboard. Use the school switcher in the sidebar to change it, then ask the assistant for the school's name to check.
 
 </Step>
 

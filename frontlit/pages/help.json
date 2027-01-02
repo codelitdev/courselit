@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Help and contact",
   "description": "Get help with CourseLit: search the docs, ask the community on Discord, or send us a message and we'll reply by email.",
+  "socialImage": {
+    "url": "../assets/social/help.png",
+    "alt": "CourseLit: How can we help?"
+  },
   "layout": [
     {
       "name": "hero",

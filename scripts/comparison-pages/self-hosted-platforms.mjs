@@ -15,16 +15,12 @@ export const selfHostedPlatforms = [
     hub: "Open source and modern. Selling from a self-hosted copy needs its Enterprise Edition.",
     short: `Pick **CourseLit** if you want to sell. Self-hosted CourseLit has every feature, including payments, single sign-on and SCORM, with no licence key. On LearnHouse, those need the paid Enterprise Edition when you host it yourself.
 
-Pick **LearnHouse** if you teach for free, or if you like its boards, podcasts and interactive plays. Its Community Edition is a capable free platform, and its cloud includes 3 to 25 admin seats with unlimited members.`,
+Pick **LearnHouse** if you teach for free, or if you like its boards, podcasts and interactive plays. Its Community Edition is a capable free platform for that.`,
     rows: [
       ["Self-hosted"],
       ["Licence", "AGPL-3.0", "AGPL-3.0, with a paid Enterprise Edition"],
       ["Taking payments", "Included", "Enterprise Edition"],
-      [
-        "Single sign-on and SCORM",
-        "Included (SCORM is in Alpha)",
-        "Enterprise Edition",
-      ],
+      ["Single sign-on and SCORM", "Included", "Enterprise Edition"],
       ["Certificates", "Included", "Included"],
       [
         "Installer",
@@ -39,7 +35,12 @@ Pick **LearnHouse** if you teach for free, or if you like its boards, podcasts a
       ],
       ["Custom domain and certificates", "Every plan", "Pro, $143 a month paid yearly"],
       ["API and MCP", "Every plan", "Pro"],
-      ["SSO and SCORM", "Business, $79 a month", "Business, $319 a month paid yearly"],
+      [
+        "SSO and SCORM",
+        "Business, $65.83 a month paid yearly",
+        "Business, $319 a month paid yearly",
+      ],
+      ["Team members", "Unlimited", "3, 10 or 25 admin seats"],
       ["Platform fee on sales", "None", "None"],
       ["Free trial", US.trial, "14 days, no card"],
       ["Features"],
@@ -66,7 +67,7 @@ If you plan to charge for courses on your own server, this decides it before you
 
 ### Different cloud plans
 
-On LearnHouse's cloud, the $47 Standard plan doesn't include a custom domain or certificates. Those come with Pro at $143. On CourseLit, both are on the [$29 Pro plan](/pricing), together with the [REST API and MCP server](/developers).
+On LearnHouse's cloud, the $47 Standard plan doesn't include a custom domain or certificates. Those come with Pro at $143. On CourseLit, both are on [Pro at $24.17](/pricing) billed yearly, together with the [REST API and MCP server](/developers).
 
 ### What you can sell
 
@@ -75,7 +76,7 @@ LearnHouse lets you sell courses, community memberships, podcasts, boards and pl
 
 - You want to run free courses on your own server and like its editor. Its Community Edition covers that well.
 - Collaborative boards, podcasts or interactive plays are part of how you teach.
-- You need webhooks, SCIM or LTI. CourseLit doesn't have them.
+- You need webhooks, SCIM or LTI, which CourseLit doesn't have.
 - You want native iOS and Android apps.`,
     faq: [
       [
@@ -108,9 +109,9 @@ LearnHouse lets you sell courses, community memberships, podcasts, boards and pl
       "Moodle runs classes for schools and universities. CourseLit sells courses from your own website. Compare hosting, payments, SCORM and what each does best.",
     hero: "Both are open source, but they answer different questions. Moodle asks how to run a class. CourseLit asks how to sell a course.",
     hub: "The standard for schools and universities. Free to self-host, with a huge plugin library.",
-    short: `Pick **Moodle** if you run classes: teachers, cohorts, assignments, gradebooks, roles and years of records. Few tools come close, and it's free to host yourself.
+    short: `Pick **CourseLit** if you sell courses to the public. It starts with the things Moodle leaves to you: a website with sales pages, checkout with subscriptions and instalments, coupons, and email marketing.
 
-Pick **CourseLit** if you sell courses to the public. It starts with the things Moodle leaves to you: a website with sales pages, checkout with subscriptions and instalments, coupons, and email marketing.`,
+Pick **Moodle** if you run classes: teachers, cohorts, assignments, gradebooks, roles and years of records. Few tools come close, and it's free to host yourself.`,
     rows: [
       ["Running it"],
       ["Licence", "AGPL-3.0", "GPL-3.0"],
@@ -133,7 +134,7 @@ Pick **CourseLit** if you sell courses to the public. It starts with the things 
       ["Assignments and gradebook", "Not available", "y"],
       [
         "Quizzes",
-        "Multiple choice, graded",
+        "Multiple choice with one or several answers, graded automatically",
         "Many question types, with question banks",
       ],
       ["SCORM", US.scorm, "SCORM 1.2, built in"],
@@ -152,7 +153,7 @@ What you don't get is a shop around it. You'd add a website for the sales page, 
 
 ### Teaching a class on CourseLit
 
-This is where Moodle is far ahead. It has assignments that teachers mark, a real gradebook, question banks, group work and permissions for a whole institution. CourseLit has lessons, multiple-choice quizzes, drip schedules, discussions and certificates. That's enough for most courses people buy. It isn't enough for a university term.
+This is what Moodle was made for. It has assignments that teachers mark, a real gradebook, question banks, group work and permissions for a whole institution. CourseLit has lessons, multiple-choice quizzes, drip schedules, discussions and certificates. That covers most courses people buy online. For a university term with marked work, use Moodle.
 
 ### What hosting really costs
 
@@ -172,11 +173,11 @@ If you'd rather not run anything, MoodleCloud charges by users. Its pages showed
       ],
       [
         "Is CourseLit a replacement for Moodle?",
-        "For selling courses to the public, it can be. For running classes with assignments and grades, no. Stay with Moodle.",
+        "For selling courses to the public, it can be. For classes with marked assignments and a gradebook, Moodle is the better fit.",
       ],
       [
         "Can I use my SCORM packages from Moodle in CourseLit?",
-        "Yes, if you have the original package files. CourseLit accepts SCORM 1.2 and 2004 on Business and when self-hosted. The feature is marked Alpha, so test each package first.",
+        "Yes, if you have the original package files. CourseLit accepts SCORM 1.2 and 2004 on Business and when self-hosted. A package with several activities opens only the first, so test each one.",
       ],
     ],
     sources: [
@@ -203,9 +204,9 @@ If you'd rather not run anything, MoodleCloud charges by users. Its pages showed
       "Open edX powers large course catalogues for universities and governments. CourseLit suits people selling their own courses. Compare setup, payments and cost.",
     hero: "Open edX is built for institutions with thousands of learners and an engineering team. CourseLit is built for the person who made the course.",
     hub: "Built for universities and governments. Powerful, and it needs a technical team.",
-    short: `Pick **Open edX** if you're a university, government or large company with a technical team, or a budget for a hosting partner. It's proven at a scale few others reach.
+    short: `Pick **CourseLit** if you're one person or a small team selling courses. You can start in our cloud today, and payments, website and email are already connected. Open edX's own shop software is deprecated.
 
-Pick **CourseLit** if you're one person or a small team selling courses. You can start in our cloud today, and payments, website and email are already connected. Open edX's own shop software is deprecated.`,
+Pick **Open edX** if you're a university, government or large company with a technical team, or a budget for a hosting partner. It's proven at a scale few others reach.`,
     rows: [
       ["Running it"],
       ["Licence", "AGPL-3.0", "AGPL-3.0"],
@@ -221,7 +222,7 @@ Pick **CourseLit** if you're one person or a small team selling courses. You can
       ],
       [
         "Self-hosting",
-        "One-command installer, in pre-release",
+        "One-command installer",
         "Tutor, the official Docker distribution",
       ],
       [
@@ -259,7 +260,7 @@ CourseLit has an API, a worker, two web apps and [one PostgreSQL database](/open
 
 ### Scale
 
-The Open edX project reports more than 70,000 courses and 165 million learners across its sites. CourseLit can't point to numbers like that. If you're planning for hundreds of thousands of learners, that track record matters more than an easy setup.`,
+The Open edX project reports more than 70,000 courses and 165 million learners across its sites. If you're planning for hundreds of thousands of learners, that track record matters more than an easy setup. Most schools that sell their own courses will never need it.`,
     better: `## When Open edX is the better choice
 
 - You run degree, public or national programmes at very large scale.
@@ -277,7 +278,7 @@ The Open edX project reports more than 70,000 courses and 165 million learners a
       ],
       [
         "Is CourseLit easier to self-host than Open edX?",
-        "It has fewer parts and a one-command installer. Both suit someone who's comfortable with Linux, and CourseLit 0.80 is still in pre-release.",
+        "It has fewer parts and a one-command installer. Both suit someone who's comfortable with Linux.",
       ],
     ],
     sources: [
@@ -304,9 +305,9 @@ The Open edX project reports more than 70,000 courses and 165 million learners a
       "LearnDash adds courses to a WordPress site you run, from $350 a year. CourseLit is a complete platform at $290 a year. Compare upkeep, costs and features.",
     hero: "LearnDash turns a WordPress site into a school. CourseLit is a school from the start, with no plugins to keep in step.",
     hub: "A WordPress plugin. A strong choice if you already run a WordPress site.",
-    short: `Pick **LearnDash** if you already have a WordPress site you like and someone who looks after it. You keep your theme, your plugins and your content, and add courses to them.
+    short: `Pick **CourseLit** if you're starting fresh or are tired of updates. Website, checkout, community and email come together, and our cloud looks after the servers. Pro is $290 a year with hosting included. LearnDash is $350 a year for one site, and you add hosting.
 
-Pick **CourseLit** if you're starting fresh or are tired of updates. Website, checkout, community and email come together, and our cloud looks after the servers. Pro is $290 a year with hosting included. LearnDash is $350 a year for one site, and you add hosting.`,
+Pick **LearnDash** if you already have a WordPress site you like and someone who looks after it. You keep your theme, your plugins and your content, and add courses to them.`,
     rows: [
       ["Price"],
       [
@@ -325,7 +326,7 @@ Pick **CourseLit** if you're starting fresh or are tired of updates. Website, ch
       ],
       [
         "After you stop paying",
-        "Cloud stops. Self-hosting is free, and you move by hand",
+        "Your cloud school closes. You can still self-host for free",
         "No updates or support",
       ],
       ["Features"],
@@ -339,7 +340,7 @@ Pick **CourseLit** if you're starting fresh or are tired of updates. Website, ch
         "Stripe or Razorpay",
         "Stripe, PayPal and Razorpay, or a shop plugin",
       ],
-      ["Quizzes", "Multiple choice", "8 question types"],
+      ["Quizzes", "Multiple choice with one or several answers", "8 question types"],
       ["Certificates", "y", "y"],
       ["Email marketing", US.email, "Through another plugin or service"],
       ["Community", "y", "Through another plugin"],

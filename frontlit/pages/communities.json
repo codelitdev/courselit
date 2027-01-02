@@ -1,7 +1,11 @@
 {
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Run a paid online community on your own site",
-  "description": "Host a community with spaces, free or paid plans, member approval and moderation, plus discussions inside your courses. Paid to your own account.",
+  "description": "Host a community with spaces, live events, polls, direct messages and a leaderboard. Free or paid plans, paid straight to your own account.",
+  "socialImage": {
+    "url": "../assets/social/communities.png",
+    "alt": "CourseLit: Give your learners a place to talk"
+  },
   "layout": [
     {
       "name": "hero",
@@ -18,7 +22,7 @@
         "layout": "centered",
         "preTitle": "Community",
         "title": "Give your learners *a place to talk*",
-        "description": "Run a community on your own website with spaces, free or paid plans and moderation tools. Add discussions to a course too.",
+        "description": "Run a community on your own website with spaces, live events, messages and free or paid plans. Add discussions to a course too.",
         "buttonCaption": "Start free trial",
         "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": "Read the community docs",
@@ -51,8 +55,23 @@
           },
           {
             "title": "Posts and reactions",
-            "description": "Members write posts with images, videos, files and GIFs, comment, reply and react with six emoji.",
+            "description": "Members write posts with images, videos, files, GIFs and polls. They can @mention each other, comment, reply, react and save posts for later.",
             "icon": "MessagesSquare"
+          },
+          {
+            "title": "Live events",
+            "description": "Schedule calls and workshops on your own Zoom, Meet or other link. Collect RSVPs, and CourseLit emails reminders a day and an hour before.",
+            "icon": "CalendarDays"
+          },
+          {
+            "title": "Direct messages",
+            "description": "Let members talk one to one. Conversations stay private, and your team sees a message only if someone reports it.",
+            "icon": "MessageCircle"
+          },
+          {
+            "title": "Member directory",
+            "description": "Members who opt in can find each other. Add your own profile fields, such as city or skill level.",
+            "icon": "BookUser"
           },
           {
             "title": "Welcome banner",
@@ -66,7 +85,7 @@
           },
           {
             "title": "Roles",
-            "description": "Give trusted members the Moderator role so they can pin posts and delete others' posts and comments.",
+            "description": "Give trusted members the Moderator role so they can pin posts, turn off comments and delete others' posts and comments.",
             "icon": "ShieldCheck"
           },
           {
@@ -78,10 +97,51 @@
       }
     },
     {
+      "name": "featured",
+      "settings": {
+        "cssId": "engagement",
+        "layout": "grid",
+        "title": "Give people a reason to come back",
+        "description": "Points and challenges are off until you turn them on.",
+        "items": [
+          {
+            "title": "Points and a leaderboard",
+            "description": "Members earn points for taking part. Show a weekly, monthly or all-time leaderboard.",
+            "icon": "Trophy"
+          },
+          {
+            "title": "Streaks",
+            "description": "Members see how many days in a row they've been active.",
+            "icon": "Flame"
+          },
+          {
+            "title": "Challenges",
+            "description": "Set a goal with a start and end date, and let members work towards it.",
+            "icon": "Target"
+          },
+          {
+            "title": "Scheduled posts",
+            "description": "Write posts ahead of time, and repeat one every week, such as a Monday prompt.",
+            "icon": "CalendarClock"
+          },
+          {
+            "title": "A welcome for newcomers",
+            "description": "Greet new members with a message and a short checklist to get them started.",
+            "icon": "Hand"
+          },
+          {
+            "title": "On their phones",
+            "description": "Members can install your site as an app and turn on push notifications. It isn't in the app stores.",
+            "icon": "Smartphone"
+          }
+        ]
+      }
+    },
+    {
       "name": "content",
       "settings": {
         "title": "Charge for *membership*",
-        "body": "Offer one plan or several, so people can join the way they prefer. Paid plans use your own Stripe or Razorpay account.\n\n- Free, one-time, subscription (monthly or yearly) and instalment plans\n- Choose which plan is shown first on the sales page\n- Archive an old plan without affecting the members already on it\n\n[See payment options](/payments)"
+        "body": "Offer one plan or several, so people can join the way they prefer. Paid plans use your own Stripe or Razorpay account.\n\n- Free, one-time, subscription (monthly or yearly) and instalment plans\n- Free trials on subscription plans, and discount codes\n- Choose which plan is shown first on the sales page\n- Archive an old plan without affecting the members already on it\n\n[See payment options](/payments)"
       }
     },
     {
@@ -90,6 +150,13 @@
         "title": "Bundle *courses and downloads* with a plan",
         "body": "Add published courses and digital downloads to a community plan. Everyone who joins on that plan gets them automatically, with no extra checkout.\n\nIncluded products follow the membership. If a member leaves or you remove them, access to the included products ends with it.\n\n[Explore courses](/courses)",
         "alignment": "right"
+      }
+    },
+    {
+      "name": "content",
+      "settings": {
+        "title": "See how your community is *doing*",
+        "body": "Community analytics show active members, posts and comments, your busiest spaces, and who joined or left.\n\nFor paid communities, you also see revenue, monthly recurring revenue and churn. Filter any of it by period or plan.\n\n[What the analytics show](/docs/communities/analytics)"
       }
     },
     {
@@ -114,6 +181,11 @@
             "title": "Reporters stay private",
             "description": "The author is never told who reported their content.",
             "icon": "EyeOff"
+          },
+          {
+            "title": "Mute, suspend or ban",
+            "description": "Stop someone posting, or remove their access for a few days or for good. Each member has a history of what was done and why.",
+            "icon": "Ban"
           }
         ]
       }
@@ -146,6 +218,14 @@
           {
             "question": "Do I need payments set up to go live?",
             "answer": "Only if a plan is paid. To go live you need a name and at least one starred plan. Free plans work without a payment provider."
+          },
+          {
+            "question": "Does CourseLit host the video calls?",
+            "answer": "No. You hold the call on Zoom, Google Meet, Microsoft Teams or another service and add its link to the event. CourseLit handles the page, RSVPs and reminders."
+          },
+          {
+            "question": "Is there a mobile app?",
+            "answer": "Members can install your school's website as an app from their browser, with push notifications. It isn't listed in the App Store or Google Play."
           }
         ]
       }

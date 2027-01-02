@@ -50,8 +50,8 @@ If you don't, help them connect. The CourseLit address is `https://api.courselit
 
 | Assistant | How to connect |
 | --- | --- |
-| Claude | **Settings**, **Connectors**, add a custom connector, paste the address, then sign in with CourseLit and choose the school |
-| ChatGPT | **Settings**, **Connectors**, add a new connector, paste the address, then sign in with CourseLit and choose the school |
+| Claude | **Settings**, **Connectors**, add a custom connector, paste the address, then sign in with CourseLit |
+| ChatGPT | **Settings**, **Connectors**, add a new connector, paste the address, then sign in with CourseLit |
 | Cursor | **Settings**, **MCP**, add a new server with the address as the server URL, then sign in when the browser opens |
 | Other apps | Add a remote MCP server with the address, then sign in with CourseLit |
 
@@ -59,7 +59,7 @@ Adding a connector may need a new chat or a reload before the tools show up. If 
 
 If their app can't connect to a remote MCP server, say so plainly. Offer to do the interview anyway and write the offer out, so they can enter it in the dashboard by following [Create a product](/docs/products/create-a-product).
 
-Once connected, call `get_school_overview` to check the connection works. You act on the school they chose when they signed in, so ask them to confirm its name before you go on. If they have more than one school and picked the wrong one, they can disconnect and connect again from **Settings**, **AI assistants**.
+Once connected, call `get_school_overview` to check the connection works. You act on the school that is selected in their dashboard, so read the site title with `get_school_website_branding` and ask them to confirm it is the right school before you go on. If it is the wrong one, they can change it with the school switcher in the dashboard sidebar. Then read the title again.
 
 ### Step 3: Interview them
 

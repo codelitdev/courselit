@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "CourseLit changelog",
   "description": "Every CourseLit release: new features, improvements and fixes, newest first.",
+  "socialImage": {
+    "url": "../assets/social/changelog.png",
+    "alt": "CourseLit: What's new in CourseLit"
+  },
   "layout": [
     {
       "name": "hero",

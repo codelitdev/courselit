@@ -13,12 +13,16 @@ export const communityPlatforms = [
       "Skool is $9 a month plus 10% of sales, or $99 a month on Pro. CourseLit is $29 with no platform fee and your own website. See which one fits you.",
     hero: "Skool is a community with courses attached. CourseLit is a school with a community inside, on a website that's yours.",
     hub: "A simple, lively community with a shared network. Hobby costs $9 a month plus 10% of sales.",
-    short: `Pick **Skool** if the community is the product. It's simple, members already know it, and $9 a month is a cheap way to find out whether people will pay.
+    short: `Pick **CourseLit** if you sell several things and want them on your own website, with your own email list. You also get drip schedules, graded quizzes, certificates, digital downloads and email marketing, and we don't take a share of your sales.
 
-Pick **CourseLit** if you sell several things and want them on your own website, with your own email list. You also get drip schedules, graded quizzes, certificates, digital downloads and email marketing, and we don't take a share of your sales.`,
+Pick **Skool** if the community is the product. It's simple, members already know it, and the Hobby plan is a cheap way to find out whether people will pay: $9 a month plus 10% of your sales. The Pro plan is $99 a month with a 2.9% fee.`,
     rows: [
       ["Price"],
-      ["Plans", "Pro $29 a month, Business $79", "Hobby $9 a month, Pro $99"],
+      [
+        "Plans",
+        "Pro $29 a month, Business $79, and no cut of your sales",
+        "Hobby $9 a month plus 10% of sales, Pro $99 plus 2.9%",
+      ],
       [
         "Fee on sales",
         "None from us. Stripe or Razorpay charges its own",
@@ -52,7 +56,9 @@ Pick **CourseLit** if you sell several things and want them on your own website,
 
 ### Ten percent is fine until it isn't
 
-Skool Hobby is the cheapest way to start, even next to CourseLit. At $200 a month in sales, Hobby costs about $23 above normal card fees, and CourseLit Pro costs $29. At around $280 a month the two are level, and after that Hobby's fee keeps climbing.
+Skool Hobby looks like $9 a month, but Skool also keeps 10% of everything you sell. At $1,000 a month in sales that's $100, so you pay Skool about $109 in all. Around $29 of that replaces normal card fees, which leaves $80 against CourseLit Pro's $29.
+
+Hobby only works out cheaper below about $280 a month in sales. After that, its fee keeps climbing and CourseLit's price stays the same.
 
 Skool's own Pro plan beats Hobby from about $1,270 a month in sales. At that point you're comparing $99 with $29.
 
@@ -67,7 +73,7 @@ CourseLit gives you a [website with your own domain](/website-builder), pages yo
 Skool works best when you sell one membership with everything in it. CourseLit suits a catalogue: a free download that collects emails, a $49 workshop, a $400 course on a payment plan, and a paid community that includes some of them.`,
     better: `## When Skool is the better choice
 
-- You're testing a paid community and want the smallest monthly bill.
+- You're testing a paid community and expect less than about $280 a month in sales. Above that, CourseLit Pro costs less than Hobby.
 - Your members already use Skool and like its app.
 - You host frequent live calls and want them built in. CourseLit events link to Zoom, Google Meet or another tool.
 - You want members to earn by bringing in others. Skool has affiliates, and CourseLit doesn't.`,
@@ -106,14 +112,18 @@ Skool works best when you sell one membership with everything in it. CourseLit s
     title: "CourseLit vs Circle: community, courses and price",
     description:
       "Circle starts at $89 a month billed yearly plus 2% of sales, with email as an add-on. CourseLit Pro is $24.17 with email included. Compare the two.",
-    hero: "Circle is a polished home for a serious community. CourseLit costs less when courses are what you mainly sell.",
+    hero: "Circle is a polished home for a serious community. CourseLit puts your courses first, at less than a third of the price.",
     hub: "A polished community platform with apps and workflows. All plans take a share of sales.",
-    short: `Pick **Circle** if your community is the business and members spend their day in it. It has native apps, more community structure and a fuller set of workflows.
+    short: `Pick **CourseLit** if you mainly sell courses or downloads and want a community beside them. Pro is $24.17 a month billed yearly, includes email marketing and takes nothing from your sales. Circle starts at $89 a month plus 2% of your sales, and sells its email tool separately.
 
-Pick **CourseLit** if you mainly sell courses or downloads and want a community beside them. Pro is $24.17 a month billed yearly, includes email marketing and takes nothing from your sales. Circle starts at $89, takes 2%, and sells its email tool separately.`,
+Pick **Circle** if your community is the business and members spend their day in it. It has native apps and more community structure, with workflows from its Business plan, at $199 a month plus 1% of sales.`,
     rows: [
       ["Price"],
-      ["Cheapest plan, paid yearly", US.priceYear, "$89 a month ($1,068 a year)"],
+      [
+        "Cheapest plan, paid yearly",
+        US.priceYear,
+        "$89 a month ($1,068 a year) plus 2% of sales",
+      ],
       [
         "Platform fee on sales",
         "None",
@@ -152,7 +162,7 @@ Most course platforms drop their fee as you move up. Circle lowers it but keeps 
 
 Circle is organised around spaces. Discussions, events, chat and courses all live in one members' area, and it shows in the details.
 
-CourseLit is organised around products. Each [course or download](/courses) has its own sales page, prices and learners, and the [community](/communities) is one more thing people can join. It has spaces, live events, direct messages, a member directory and points, but it isn't trying to replace a busy chat app.
+CourseLit is organised around products. Each [course or download](/courses) has its own sales page, prices and learners, and the [community](/communities) is one more thing people can join. It has spaces, live events, direct messages, a member directory, points, a leaderboard and challenges.
 
 ### Email is where the bills separate
 
@@ -161,7 +171,7 @@ To write to your list from Circle, you add its Email Hub to your plan. CourseLit
 
 - Members are active every day and you want native iOS and Android apps.
 - You want your own branded app, which Circle sells with Plus.
-- You need automated workflows across a large community.
+- You need automated workflows across a large community, and Business or a higher plan fits your budget.
 - Several communities or a big team of moderators depend on fine-grained structure.`,
     faq: [
       [
@@ -190,13 +200,13 @@ To write to your list from Circle, you add its Email Hub to your plan. CourseLit
       "Mighty Networks starts at $950 a year plus 2% of sales. CourseLit Pro is $290 a year with no fee and email included. Compare features, limits and costs.",
     hero: "Mighty Networks builds everything around members meeting each other. CourseLit builds it around what you teach and sell.",
     hub: "A network-first community platform, with courses and branded apps.",
-    short: `Pick **Mighty Networks** if you're building a members' network and courses come second. It includes quizzes, SCORM embeds, landing pages and its own apps, and it can build you a branded one.
+    short: `Pick **CourseLit** if the courses come first. Pro costs $290 a year and takes no share of your sales, against $950 a year plus 2% of sales. It also includes email marketing, which we couldn't find as a built-in tool on Mighty Networks.
 
-Pick **CourseLit** if the courses come first. Pro costs $290 a year against $950, takes no share of your sales, and includes email marketing, which we couldn't find as a built-in tool on Mighty Networks.`,
+Pick **Mighty Networks** if you're building a members' network and courses come second. It includes quizzes, SCORM embeds, landing pages and its own apps, and it can build you a branded one.`,
     rows: [
       ["Price"],
-      ["Cheapest plan, paid yearly", "$290 a year", "$950 a year"],
-      ["Cheapest plan, paid monthly", US.priceMonth, "$95"],
+      ["Cheapest plan, paid yearly", "$290 a year", "$950 a year plus 2% of sales"],
+      ["Cheapest plan, paid monthly", US.priceMonth, "$95 plus 2% of sales"],
       [
         "Platform fee on sales",
         "None",
@@ -229,7 +239,7 @@ Pick **CourseLit** if the courses come first. Pro costs $290 a year against $950
 
 ### Starter's price isn't the whole price
 
-Mighty's Starter covers a lot: unlimited members, courses, landing pages and a custom domain. But automations through Zapier or Kit, certifications and the API begin on Momentum, which is $2,510 a year.
+Mighty's Starter covers a lot: unlimited members, courses, landing pages and a custom domain. But automations through Zapier or Kit, certifications and the API begin on Momentum, which is $2,510 a year plus 1% of sales.
 
 CourseLit has email sequences, [certificates](/courses) and the [API](/developers) on Pro. The jump to Business, at $790 a year, is for [single sign-on](/single-sign-on), SCORM and an audit log.
 
@@ -245,11 +255,11 @@ Mighty is good at helping members find each other, and its whole design points t
 - Members join to meet each other, and your lessons support that.
 - You want a branded app with your name on it and have the budget for Mighty Pro.
 - You need SCORM content on the entry plan. Mighty lists SCORM embeds on all plans, and CourseLit has SCORM on Business.
-- You already use Kit for email and plan to keep it.`,
+- You already use Kit for email and plan to keep it. Mighty connects to it from Momentum, at $2,510 a year plus 1% of sales.`,
     faq: [
       [
         "How much does Mighty Networks cost?",
-        "Starter is $95 a month or $950 a year, Momentum is $251 or $2,510, and Path to Pro is $503 or $5,030. Mighty Pro has custom pricing.",
+        "Starter is $95 a month or $950 a year, plus 2% of sales. Momentum is $251 or $2,510 and Path to Pro is $503 or $5,030, each plus 1% of sales. Mighty Pro has custom pricing.",
       ],
       [
         "Does Mighty Networks charge transaction fees?",

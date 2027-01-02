@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Privacy policy",
   "description": "How CourseLit collects, uses, shares and protects personal data, your rights under GDPR, and the cookies we use.",
+  "socialImage": {
+    "url": "../assets/social/privacy.png",
+    "alt": "CourseLit: Privacy Policy"
+  },
   "layout": [
     {
       "name": "hero",

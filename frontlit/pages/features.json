@@ -1,7 +1,11 @@
 {
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Features for selling courses, downloads and communities",
-  "description": "Everything CourseLit includes: courses, digital downloads, communities, a website builder, email marketing, payments, SCORM, learner SSO and an API.",
+  "description": "Everything CourseLit includes: courses, downloads, a community, a website builder, email marketing, payments, discounts, SCORM, learner SSO and an API.",
+  "socialImage": {
+    "url": "../assets/social/features.png",
+    "alt": "CourseLit: Everything you need to teach and sell online"
+  },
   "layout": [
     {
       "name": "hero",
@@ -37,10 +41,17 @@
         "items": [
           {
             "title": "Courses",
-            "description": "Sections and lessons in eight formats, with quizzes, drip schedules, previews and certificates.",
+            "description": "Lessons that mix video, text, files, quizzes and live sessions, with drip schedules, previews and certificates.",
             "icon": "GraduationCap",
             "buttonCaption": "Explore courses",
             "buttonAction": "/courses"
+          },
+          {
+            "title": "AI course builder",
+            "description": "Tell Claude or ChatGPT what you teach, and review the course it drafts in your school.",
+            "icon": "Sparkles",
+            "buttonCaption": "Explore building with AI",
+            "buttonAction": "/ai-course-builder"
           },
           {
             "title": "Digital downloads",
@@ -51,7 +62,7 @@
           },
           {
             "title": "Communities",
-            "description": "Spaces for posts, comments and reactions, with member approval, roles and moderation.",
+            "description": "Spaces, live events, polls, direct messages, a member directory and a leaderboard, with free or paid plans.",
             "icon": "Users",
             "buttonCaption": "Explore communities",
             "buttonAction": "/communities"
@@ -65,14 +76,14 @@
           },
           {
             "title": "Email marketing",
-            "description": "Contacts, tags and segments, plus broadcasts and automated sequences in a visual editor.",
+            "description": "Contacts, tags and segments, plus broadcasts and automated sequences in a visual editor. Import your list from a CSV file.",
             "icon": "Mail",
             "buttonCaption": "Explore email marketing",
             "buttonAction": "/email-marketing"
           },
           {
             "title": "Payments",
-            "description": "Free, one-time, subscription and instalment plans through your own payment provider.",
+            "description": "One-time, subscription and instalment plans through your own account, with free trials, discount codes and order bumps.",
             "icon": "CreditCard",
             "buttonCaption": "Explore payments",
             "buttonAction": "/payments"
@@ -93,12 +104,20 @@
           },
           {
             "title": "API and MCP server",
-            "description": "Automate your school with the REST API, or let Claude, ChatGPT or Cursor manage it.",
+            "description": "Automate your school with the REST API, or connect your own tools through MCP.",
             "icon": "Code",
             "buttonCaption": "Explore the API",
             "buttonAction": "/developers"
+          },
+          {
+            "title": "Integrations",
+            "description": "Add analytics, ad pixels and chat widgets, and connect Zoom, Okta or an AI assistant.",
+            "icon": "Plug",
+            "buttonCaption": "Explore integrations",
+            "buttonAction": "/integrations"
           }
-        ]
+        ],
+        "columns": 2
       }
     },
     {
@@ -137,6 +156,21 @@
             "title": "Learner dashboard",
             "description": "Progress, purchases and certificates in one place.",
             "icon": "LayoutDashboard"
+          },
+          {
+            "title": "Live sessions",
+            "description": "Put a Zoom, Meet or Teams call inside a lesson.",
+            "icon": "CalendarClock"
+          },
+          {
+            "title": "An app on their phone",
+            "description": "Learners can install your site as an app and get push notifications.",
+            "icon": "Smartphone"
+          },
+          {
+            "title": "Six languages",
+            "description": "Show your school in English, Spanish, French, German, Italian or Brazilian Portuguese.",
+            "icon": "Languages"
           }
         ]
       }

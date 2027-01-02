@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Terms of use",
   "description": "The terms and conditions for using the CourseLit website at courselit.app and its services.",
+  "socialImage": {
+    "url": "../assets/social/terms.png",
+    "alt": "CourseLit: Terms and Conditions"
+  },
   "layout": [
     {
       "name": "hero",

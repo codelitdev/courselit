@@ -16,7 +16,7 @@ export const coursePlatforms = [
     hub: "A polished marketing suite with its own mobile app. Plans limit products and contacts.",
     short: `Pick **CourseLit** if the price or the caps are what bother you about Kajabi. CourseLit Pro costs $290 a year and doesn't limit products, learners or team members. Kajabi Basic costs $1,716 a year and stops at 5 products and 2,500 contacts.
 
-Pick **Kajabi** if you live in your marketing tools. Its advanced automations, its own customer app and its branded app option go further than what CourseLit has today, and it has been refined for much longer.`,
+Pick **Kajabi** if you need its advanced automations, its customer app or a branded app of your own, and they're worth about six times the price to you. Automations start on Growth and the branded app on Pro.`,
     rows: [
       ["Price"],
       ["Cheapest plan, paid yearly", US.priceYear, "$143 a month ($1,716 a year)"],
@@ -63,7 +63,7 @@ CourseLit has two cloud plans, and neither counts products or learners. You move
 
 ### Email works differently
 
-Kajabi limits who is on your list and lets you email them as often as you like. CourseLit limits how many marketing emails you send: 25,000 a month on Pro and 100,000 on Business. If you email 2,000 people daily, Kajabi's model suits you better. If you have 10,000 people and write twice a month, CourseLit Pro covers it.
+Kajabi limits who is on your list and lets you email them as often as you like. CourseLit limits how many marketing emails you send: 25,000 a month on Pro and 100,000 on Business. If you have 10,000 people and write twice a month, CourseLit Pro covers it, while Kajabi needs Growth at $2,388 a year. Writing to 2,000 people every day comes to about 60,000 emails. That takes CourseLit Business, and at $790 a year it's still less than half the price of Kajabi Basic.
 
 Both have broadcasts and automated sequences. Kajabi's advanced automations start on Growth. CourseLit's [sequences](/email-marketing) start when someone subscribes, buys or gets a tag, and they're on both plans.
 
@@ -74,7 +74,7 @@ With CourseLit, learners pay into [your own Stripe or Razorpay account](/payment
 
 - You want your own app in the App Store and Google Play. Kajabi sells that on Pro. CourseLit has a [web app learners can install](/docs/learners/install-app), which isn't listed in the stores.
 - Your sales depend on complex automations, and you want them in the same tool as your courses.
-- You need webhooks to push events into other systems. CourseLit has an API but doesn't send webhooks.
+- You need webhooks to push events into other systems, which Kajabi has from Growth. With CourseLit, you read changes through the API.
 - Your school already runs well on Kajabi and the fee is small next to your sales. Moving takes real work.`,
     faq: [
       [
@@ -109,13 +109,17 @@ With CourseLit, learners pay into [your own Stripe or Razorpay account](/payment
       "Teachable Starter takes 7.5% of each sale and allows 5 products. CourseLit takes 0% and has no product cap. Compare the plans and the real monthly cost.",
     hero: "On Teachable, the cheapest plan takes a share of every sale and each plan caps your products. CourseLit does neither.",
     hub: "A well-known course seller with student apps. The Starter plan takes 7.5% of sales.",
-    short: `Pick **CourseLit** if you sell often or plan to publish many products. It takes no share of your sales, and Pro has no product limit. It also includes community, email marketing and a website on a $29 plan.
+    short: `Pick **CourseLit** if you sell often or plan to publish many products. It takes no share of your sales and has no product limit. Pro is $24.17 a month billed yearly, with community, email marketing, certificates and a website included.
 
-Pick **Teachable** if you want its iOS and Android student apps, or want tax handled along with the payment. At low sales, the difference in price is small: Teachable Starter is $29 a month billed yearly, plus 7.5% of each sale.`,
+Pick **Teachable** if you want its iOS and Android student apps, or want tax handled along with the payment. Its cheapest plan, Starter, is $29 a month billed yearly plus 7.5% of each sale. Builder, the first plan without that fee, is $69.`,
     rows: [
       ["Price"],
-      ["Cheapest plan, paid yearly", US.priceYear, "$29 a month ($348 a year)"],
-      ["Cheapest plan, paid monthly", US.priceMonth, "$39"],
+      [
+        "Cheapest plan, paid yearly",
+        US.priceYear,
+        "$29 a month ($348 a year) plus 7.5% of sales",
+      ],
+      ["Cheapest plan, paid monthly", US.priceMonth, "$39 plus 7.5% of sales"],
       [
         "Platform fee on sales",
         "None",
@@ -128,7 +132,8 @@ Pick **Teachable** if you want its iOS and Android student apps, or want tax han
       ["Team members", "Unlimited", "1 admin on Starter and Builder, 5 on Growth"],
       ["Features"],
       ["Student mobile app", US.app, "iOS and Android on all plans"],
-      ["Certificates", "Every plan", "y"],
+      ["Certificates", "Every plan", "Listed from Growth, $139 a month paid yearly"],
+      ["Remove the platform's branding", "Every paid plan", "Listed from Growth"],
       ["API", US.api, "Offered, check which plan includes it"],
       ["Outgoing webhooks", US.webhooks, "1, 3 or 5, depending on the plan"],
       [
@@ -167,8 +172,8 @@ This one goes Teachable's way for many sellers. It processes payments and handle
 
 - Your students want a native phone app. Teachable includes iOS and Android apps on all plans. CourseLit's [installable web app](/docs/learners/install-app) works on phones but isn't in the app stores.
 - You'd rather not deal with sales tax or VAT yourself.
-- You need webhooks to trigger other tools. CourseLit doesn't send them.
-- You have one or two courses with modest sales, and already know Teachable.`,
+- You need webhooks to trigger other tools. With CourseLit, you read changes through the API.
+- You already run on Teachable, and one or two courses are all you plan to sell.`,
     faq: [
       [
         "Does Teachable take a cut of sales?",
@@ -202,7 +207,7 @@ This one goes Teachable's way for many sellers. It processes payments and handle
       "After its 2026 price rise, Thinkific starts at $82 a month billed yearly. CourseLit Pro is $24.17 and includes the API. Compare plans, fees and limits.",
     hero: "Thinkific raised its prices in August 2026 and keeps its API for the middle plan. CourseLit includes the API from the first one.",
     hub: "An established course platform for solo teachers and customer education teams.",
-    short: `Pick **CourseLit** if you want API access, no branding and email marketing without climbing plans. All three are on Pro at $29 a month. On Thinkific, API access and branding removal start on Grow, at $219 a month or $164 billed yearly.
+    short: `Pick **CourseLit** if you want API access, no branding and email marketing without climbing plans. All three are on Pro, at $29 a month or $24.17 billed yearly. On Thinkific, API access and branding removal start on Grow, at $219 a month or $164 billed yearly.
 
 Pick **Thinkific** if you sell training to other companies, need several separate communities, or want phone support. Its higher plans are built for that.`,
     rows: [
@@ -298,11 +303,15 @@ Thinkific announced a rise of about 10% on several plans from 13 August 2026. St
     hub: "A friendly all-in-one for solo creators. The entry plan takes 5% of sales.",
     short: `Pick **CourseLit** if email matters to your sales or you don't want to pay a share of them. Pro includes 25,000 marketing emails a month and takes no fee. Podia's entry plan, Mover, includes 100 email subscribers and takes 5% of each sale.
 
-Pick **Podia** if you want affiliates, PayPal and Zapier in one friendly package, or a trial that doesn't ask for a card. Those three features start on its Shaker plan.`,
+Pick **Podia** if you want affiliates, PayPal and Zapier in one friendly package, or a trial that doesn't ask for a card. Affiliates, PayPal and Zapier start on its Shaker plan, at $84 a month billed yearly.`,
     rows: [
       ["Price"],
-      ["Cheapest plan, paid yearly", US.priceYear, "$42 a month ($504 a year)"],
-      ["Cheapest plan, paid monthly", US.priceMonth, "$49"],
+      [
+        "Cheapest plan, paid yearly",
+        US.priceYear,
+        "$42 a month ($504 a year) plus 5% of sales",
+      ],
+      ["Cheapest plan, paid monthly", US.priceMonth, "$49 plus 5% of sales"],
       ["Platform fee on sales", "None", "5% on Mover, none on Shaker and Earthquaker"],
       ["Free trial", US.trial, "14 days, no card"],
       ["Limits"],
@@ -347,12 +356,12 @@ CourseLit counts emails sent, not people. A list of 5,000 people who get a weekl
 
 ### If you train teams
 
-Podia's help centre says it doesn't accept SCORM files. CourseLit does on the Business plan and when you self-host, along with [single sign-on](/single-sign-on) for learners. SCORM support is still marked Alpha, so test your own package during the trial.`,
+Podia's help centre says it doesn't accept SCORM files. CourseLit does on the Business plan and when you self-host, along with [single sign-on](/single-sign-on) for learners. Test your own package during the trial.`,
     better: `## When Podia is the better choice
 
-- You grow through affiliates. Podia has an affiliate programme from Shaker, and CourseLit doesn't have one.
-- Your buyers expect PayPal. CourseLit takes payments through Stripe or Razorpay.
-- You rely on Zapier to connect your tools.
+- You grow through affiliates. Podia has an affiliate programme from Shaker, at $1,008 a year. CourseLit doesn't have one.
+- Your buyers expect PayPal, which Podia adds on Shaker. CourseLit takes payments through Stripe or Razorpay.
+- You rely on Zapier to connect your tools, also from Shaker.
 - You want to try everything before handing over a card. Podia's trial doesn't ask for one.`,
     faq: [
       [
@@ -395,9 +404,9 @@ Podia's help centre says it doesn't accept SCORM files. CourseLit does on the Bu
       "Need SCORM or single sign-on? LearnWorlds puts SSO on its $249 a month plan. CourseLit Business has both for $79. Compare limits, fees and features.",
     hero: "LearnWorlds goes deep on interactive teaching. CourseLit brings SCORM and single sign-on to a much lower price.",
     hub: "Deep teaching tools and team training features. Single sign-on starts at $249 a month.",
-    short: `Pick **CourseLit** if you need single sign-on or an API on a small budget, or if you don't want a cap on active learners. CourseLit Business is $79 a month with both SSO and SCORM. On LearnWorlds, SSO and the API start on Learning Center at $299 a month, or $249 billed yearly.
+    short: `Pick **CourseLit** if you need single sign-on or an API on a small budget, or if you don't want a cap on active learners. CourseLit Business has both SSO and SCORM, at $79 a month or $65.83 billed yearly. The API is on every plan. On LearnWorlds, SSO and the API start on Learning Center at $299 a month, or $249 billed yearly.
 
-Pick **LearnWorlds** if SCORM is the heart of your training today, or if you want white-label mobile apps. Its SCORM support is established, and ours is still marked Alpha.`,
+Pick **LearnWorlds** if SCORM is the heart of your training today, or if you want a branded mobile app and can pay for the add-on. Its SCORM support has been around longer than ours.`,
     rows: [
       ["Price"],
       [
@@ -432,6 +441,11 @@ Pick **LearnWorlds** if SCORM is the heart of your training today, or if you wan
         US.scorm,
         "20 packages on Pro Trainer, unlimited on Learning Center",
       ],
+      [
+        "Remove the platform's branding",
+        "Every paid plan",
+        "White-label options from Learning Center",
+      ],
       ["Single sign-on", US.sso, "Learning Center and up"],
       ["API", US.api, "Learning Center and up"],
       [
@@ -462,11 +476,11 @@ If you train a client's staff, sooner or later their IT team asks for single sig
 
 ### How SCORM compares
 
-LearnWorlds includes 20 SCORM packages on Pro Trainer and has no limit on Learning Center. CourseLit plays SCORM 1.2 and 2004 packages without a package limit, but the feature is marked Alpha in our lesson editor. Upload your own packages during the trial and check that scores and progress come through before you commit.`,
+LearnWorlds includes 20 SCORM packages on Pro Trainer and has no limit on Learning Center. CourseLit plays SCORM 1.2 and 2004 packages without a package limit. It tracks completion, but doesn't report scores, and a package with several activities opens only the first. Upload your own packages during the trial before you commit.`,
     better: `## When LearnWorlds is the better choice
 
 - Most of your content is SCORM and it has to work for a client next week.
-- You want your own branded mobile app.
+- You want your own branded mobile app, listed as a $149 a month add-on.
 - Your courses depend on interactive video and other rich teaching tools. LearnWorlds has invested in these for years.
 - You'd like a longer look first. Its trial is 30 days and doesn't ask for a card.`,
     faq: [
@@ -480,7 +494,7 @@ LearnWorlds includes 20 SCORM packages on Pro Trainer and has no limit on Learni
       ],
       [
         "Is CourseLit's SCORM support ready?",
-        "It plays SCORM 1.2 and 2004 packages and records progress, but it's marked Alpha. Test your own packages as a learner before you rely on it.",
+        "It plays SCORM 1.2 and 2004 packages with one activity, and saves each learner's progress. It doesn't report scores. Test your own packages as a learner before you rely on it.",
       ],
     ],
     sources: [

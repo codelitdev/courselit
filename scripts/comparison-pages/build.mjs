@@ -2,56 +2,23 @@
 //
 //   node scripts/comparison-pages/build.mjs           write the pages
 //   node scripts/comparison-pages/build.mjs --check   fail if a page is out of date
-import { readFileSync, writeFileSync } from "node:fs";
+import { esc, hero, START, text, writePages } from "../site-pages/blocks.mjs";
 import { communityPlatforms } from "./community-platforms.mjs";
 import { coursePlatforms } from "./course-platforms.mjs";
 import { PRO_MONTH, PRO_YEAR } from "./courselit.mjs";
 import { feeCalculator } from "./fee-calculator.mjs";
 import { selfHostedPlatforms } from "./self-hosted-platforms.mjs";
 
-const pagesDir = new URL("../../frontlit/pages/", import.meta.url);
 const all = [...coursePlatforms, ...communityPlatforms, ...selfHostedPlatforms];
 const bySlug = Object.fromEntries(all.map((c) => [c.slug, c]));
-const START = "https://dash.courselit.app";
 const SAMPLE_SALES = [500, 1000, 5000, 10000];
 const SAMPLE_PRICE = 100;
 
-const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const money = (n) =>
   `$${n.toLocaleString("en-US", {
     minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
-
-const hero = (settings) => ({
-  name: "hero",
-  settings: {
-    verticalPadding: "py-20",
-    background: {
-      type: "gradient",
-      backgroundImage:
-        "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(198,91,76,.38) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
-      backgroundImageDark:
-        "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(235,131,115,.35) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
-      gradientBackgroundSize: "100% 100%, 100% 36px, 100% 100%",
-      gradientBackgroundRepeat: "repeat",
-      gradientMaskImage: "linear-gradient(black 75%, transparent)",
-    },
-    layout: "centered",
-    ...settings,
-  },
-});
-
-const text = (markdown, settings = {}) => ({
-  name: "rich-text",
-  settings: {
-    verticalPadding: "py-8",
-    maxWidth: "max-w-3xl",
-    animation: { effect: "none" },
-    text: markdown.trim(),
-    ...settings,
-  },
-});
 
 const tableCss = (width) => `<style>
 .cl-cmp{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.07);color:var(--cl-fg);font:inherit;font-family:"fl-hanken-grotesk","Hanken Grotesk",ui-sans-serif,system-ui,sans-serif;max-width:61rem;margin:0 auto}
@@ -229,52 +196,64 @@ const comparisonPage = (c) => ({
 const HUB_ROWS = [
   [
     "CourseLit",
-    "$290 on Pro",
+    "$290 on Pro, no cut of sales",
     "None",
     "Yes, free",
     "Selling courses, downloads and a community from your own site",
   ],
   [
     "kajabi",
-    "$1,716",
+    "$1,716 on Basic",
     "None*",
     "No",
     "Established creators who want a full marketing suite",
   ],
   [
     "teachable",
-    "$348",
+    "$348 + 7.5% of sales on Starter",
     "7.5% on Starter, then none*",
     "No",
     "Course sellers who want student apps and tax handled",
   ],
-  ["thinkific", "$978", "None*", "No", "Selling training to companies"],
+  ["thinkific", "$978 on Start", "None*", "No", "Selling training to companies"],
   [
     "podia",
-    "$504",
+    "$504 + 5% of sales on Mover",
     "5% on Mover, then none",
     "No",
     "Solo creators who use affiliates and PayPal",
   ],
   [
     "learnworlds",
-    "$528",
+    "$528 + $5 per enrolment on Starter",
     "$5 per enrolment on Starter, then none",
     "No",
     "SCORM training and interactive lessons",
   ],
   [
     "skool",
-    "$9 a month",
+    "$9 a month + 10% of sales on Hobby",
     "10% on Hobby. On Pro, 2.9%, about what card processing costs",
     "No",
     "A simple paid community",
   ],
-  ["circle", "$1,068", "0.5% to 2%", "No", "Busy communities that want native apps"],
-  ["mighty-networks", "$950", "0.5% to 2%", "No", "Member networks"],
+  [
+    "circle",
+    "$1,068 + 2% of sales on Professional",
+    "0.5% to 2%",
+    "No",
+    "Busy communities that want native apps",
+  ],
+  [
+    "mighty-networks",
+    "$950 + 2% of sales on Starter",
+    "0.5% to 2%",
+    "No",
+    "Member networks",
+  ],
   [
     "learnhouse",
-    "$564",
+    "$564 on Standard",
     "None",
     "Yes, payments need its Enterprise Edition",
     "Free courses on your own server",
@@ -312,7 +291,7 @@ const hub = {
       title: "Find the course platform *that fits you*",
       titleLevel: "h1",
       description:
-        "Prices, fees and honest advice on 12 alternatives, including when you should pick one of them over CourseLit.",
+        "Prices, fees and honest advice on 12 alternatives, with the cases where each one fits best.",
       buttonCaption: "Work out your fees",
       buttonAction: "/course-platform-fees",
       secondaryButtonCaption: "See CourseLit pricing",
@@ -400,26 +379,4 @@ const pages = {
   ...Object.fromEntries(all.map((c) => [`courselit-vs-${c.slug}`, comparisonPage(c)])),
 };
 
-const problems = [];
-const seen = new Map();
-for (const [slug, page] of Object.entries(pages)) {
-  if (page.title.length > 60)
-    problems.push(`${slug}: title is ${page.title.length} characters`);
-  if (page.description.length < 120 || page.description.length > 160)
-    problems.push(`${slug}: description is ${page.description.length} characters`);
-  for (const value of [page.title, page.description]) {
-    if (seen.has(value))
-      problems.push(`${slug}: same title or description as ${seen.get(value)}`);
-    seen.set(value, slug);
-  }
-  const file = new URL(`${slug}.json`, pagesDir);
-  const json = `${JSON.stringify(page, null, 2)}\n`;
-  if (!process.argv.includes("--check")) writeFileSync(file, json);
-  else if (readFileSync(file, "utf8") !== json)
-    problems.push(`${slug}: out of date, run build.mjs`);
-}
-if (problems.length) {
-  console.error(problems.join("\n"));
-  process.exit(1);
-}
-console.log(`${Object.keys(pages).length} pages OK`);
+writePages(pages, "comparison-pages");

@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Data Processing Agreement",
   "description": "CourseLit's GDPR Article 28 data processing agreement for schools that use hosted CourseLit to process learner data.",
+  "socialImage": {
+    "url": "../assets/social/dpa.png",
+    "alt": "CourseLit: Data Processing Agreement"
+  },
   "layout": [
     {
       "name": "hero",

@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Learner single sign-on (SAML) for your school",
   "description": "Let learners sign in with Okta, Microsoft Entra ID, Google Workspace or Keycloak over SAML 2.0. Set up per school, for learners only.",
+  "socialImage": {
+    "url": "../assets/social/single-sign-on.png",
+    "alt": "CourseLit: Let learners sign in with their work accounts"
+  },
   "layout": [
     {
       "name": "hero",
