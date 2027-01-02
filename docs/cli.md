@@ -354,6 +354,10 @@ Cloud uses the same `courselit-internal` import from the 1.0 image, run by staff
 4. **Promote:** move the school's hostnames from the v0 backend to the 1.0 backend in the edge hostname map, replay payment events received meanwhile, and email the owner and learners to sign in again.
 5. **Abort before promotion** removes the imported school and lifts the freeze. After promotion, fixes are forward-only, and v0's MongoDB stays read-only for a set period.
 
+The school's CourseLit plan: on Cloud the import creates the school as `imported`, not `active`. It is offline and the lifecycle check leaves it alone, so nothing makes it read-only or warns its owner about deletion. Its owner and team can sign in and set it up, and the owner's first payment for a plan makes it `active`. The import also marks the owner's free trial as used, because they already are a customer: their plan starts in full at checkout. Promote the school only after the owner has paid. A self-hosted import (`BILLING_MODE=oss`) is not affected: its school is `active` at once.
+
+While v0 still serves the school, import with `--skip-payment-webhooks`. Otherwise the import takes over the payment provider's webhook and v0 stops recording its payments. Save the payment settings in the admin when promoting, to register 1.0's webhook.
+
 Routing: v0 and 1.0 share `*.courselit.app` and custom domains, so one edge routes by hostname. The list of v0 hostnames is frozen when v0 signups close, and it only shrinks. Every hostname not on it goes to 1.0. v0 custom domains CNAME to `<school>.courselit.app`, so they follow the wildcard and need no DNS change from school owners.
 
 Cloud-only items, outside the CLI:
@@ -362,7 +366,7 @@ Cloud-only items, outside the CLI:
 - an endpoint on v0 that answers whether a subdomain belongs to a v0 school. 1.0's `LEGACY_SCHOOL_CHECK_URL` expects one, and `main` has none yet.
 - the per-school freeze on v0
 - the edge hostname map and the promotion command
-- mapping each school's CourseLit plan to Platform billing
+- each subscriber's classic price, given as a discount code at their first checkout
 
 ### 4.7 Current state
 

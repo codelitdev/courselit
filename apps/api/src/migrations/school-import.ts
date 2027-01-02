@@ -18,6 +18,7 @@ import type { AppDb } from "../types.js";
 import { importLegacyBlogPosts, isV0BlogPost } from "./blog-posts.js";
 import { importLegacyCertificateTemplates } from "./certificate-templates.js";
 import { importLegacyCommunities } from "./communities.js";
+import { recordCheckoutTrial } from "../school-trials.js";
 import { importLegacyDomains } from "./domains.js";
 import { importLegacyEnrolments } from "./enrolments.js";
 import { importLegacyInvoices } from "./invoices.js";
@@ -146,7 +147,9 @@ function holdsAnotherSchool(bundle: Bundle, domainId: string): boolean {
 
 /**
  * Imports the bundle's school. With `oneSchool` (a self-hosted installation)
- * it is blocked when the installation already has a school.
+ * it is blocked when the installation already has a school. Without it (the
+ * hosted product) the school arrives `imported`, offline until its owner picks
+ * a CourseLit plan, and the owner's free trial counts as used.
  */
 export async function importSchoolBundle(
   db: AppDb,
@@ -255,7 +258,15 @@ export async function importSchoolBundle(
       const owner = await ensureOwnerAccount(tx, input.clock, ownerEmail, all("users"));
 
       const schoolOptions = { clock: input.clock, mode: "apply" as const };
-      const school = await importLegacyDomains(tx, { ...schoolOptions, records: domains, subdomain: input.subdomain });
+      const school = await importLegacyDomains(tx, {
+        ...schoolOptions,
+        records: domains,
+        subdomain: input.subdomain,
+        // A hosted school needs a CourseLit plan. Arriving `active` without
+        // one, the lifecycle check would make it read-only and warn its owner
+        // that it will be deleted. `imported` waits for the owner's checkout.
+        status: input.oneSchool ? "active" : "imported",
+      });
       report.steps.push(track("school", school));
       if (school.warnings.length > 0) {
         report.warnings.push({
@@ -288,6 +299,11 @@ export async function importSchoolBundle(
       if (!mapping) throw new Error("imported_school_not_mapped");
       // From here on, every record is matched within this school.
       const options = { ...schoolOptions, schoolId: mapping.targetId };
+      // The owner already is a customer, so their first checkout here starts
+      // the plan in full, without the free trial and its limits.
+      if (!input.oneSchool) {
+        await recordCheckoutTrial(tx, { schoolId: mapping.targetId, endsAt: null }, input.clock);
+      }
       const [imported] = await tx
         .select({ publicId: schema.schools.publicId })
         .from(schema.schools)

@@ -113,7 +113,8 @@ export async function schoolOwnerAccount(
  * Records that the school's owner used their one trial, when a subscription
  * started with a trial at checkout. The row only marks the trial as used: it
  * is closed at once (`purchased`), because billing, not this table, runs a
- * checkout trial. Does nothing when the account or mailbox already has one.
+ * checkout trial. The v0 importer also uses it, for an owner who already is a
+ * customer. Does nothing when the account or mailbox already has one.
  */
 export async function recordCheckoutTrial(
   db: AppDb,

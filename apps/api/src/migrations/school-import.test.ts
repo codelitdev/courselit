@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import type { Bundle } from "@courselit/migration-bundle";
 import { eq } from "drizzle-orm";
+import { billingCheckoutAttempts } from "../db/schema/billing.generated.js";
 import * as schema from "../db/schema/index.js";
 import type { MediaLitAsset } from "../media.js";
 import { MediaLitRequestError } from "../media-lit-client.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "../runtime.js";
+import { readPublicBillingCatalog, startSchoolCheckout } from "../school-billing.js";
+import { evaluateSchoolLifecycle } from "../school-lifecycle.js";
+import { schoolPlan } from "../school-plan.js";
 import { readLessonQuiz } from "@courselit/lesson-content";
 import { importSchoolBundle } from "./school-import.js";
 import { verifySchoolImport } from "./verify.js";
@@ -155,6 +159,8 @@ describe.serial("school import from a bundle", () => {
     expect(school).toMatchObject({
       subdomain: "moved-school",
       publicId: report.schoolPublicId,
+      // Self-hosted: no plan to wait for, and no trial to use up.
+      status: "active",
       name: "Moved School",
       currency: "INR",
     });
@@ -186,6 +192,7 @@ describe.serial("school import from a bundle", () => {
       .where(eq(schema.selectedSchools.userId, owner!.id));
     expect(selected?.schoolId).toBe(school!.id);
     expect(await users("learner@example.com")).toHaveLength(1);
+    expect(await db.select().from(schema.schoolTrials)).toEqual([]);
 
     // Set up already: no setup wizard, checklist or resume prompt.
     const [onboarding] = await db
@@ -234,6 +241,100 @@ describe.serial("school import from a bundle", () => {
     expect(again.status).toBe("blocked");
     expect(again.blocking.map((item) => item.code)).toEqual(["school_exists"]);
     expect(await schools()).toHaveLength(1);
+  });
+
+  it.each([true, false])("moves the owner's own newsletter choice (subscribed: %p)", async (subscribed) => {
+    const { clock, db } = await setup();
+    const owned = bundle();
+    const users = owned.collections.get("users") as Array<Record<string, unknown>>;
+    users.find((user) => user.email === "owner@example.com")!.subscribedToUpdates = subscribed;
+    const report = await importSchoolBundle(db, { bundle: owned, clock, mode: "apply", oneSchool: true });
+    // An unsubscribed owner used to fail the check after the import.
+    expect(report.blocking).toEqual([]);
+    expect(report.status).toBe("imported");
+
+    const [owner] = await db
+      .select({ id: schema.schoolAccounts.id })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.email, "owner@example.com"));
+    const syncs = (await db.select().from(schema.integrationOutboxJobs)).filter(
+      (job) =>
+        job.type === "sync_sendlit_contact" &&
+        (job.payload as { schoolAccountId?: string }).schoolAccountId === owner!.id,
+    );
+    expect(syncs).toHaveLength(1);
+    expect(syncs[0]!.payload).toMatchObject({
+      subscribed,
+      consent: { source: "courselit_v0_migration", actor: "app" },
+    });
+  });
+
+  it("keeps a hosted school offline until its owner pays, then starts the plan without a trial", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-12-19T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "cloud" });
+    openRuntimes.push(runtime);
+    const { db, billing } = runtime;
+    const report = await importSchoolBundle(db, { bundle: bundle(), clock, mode: "apply", oneSchool: false });
+    expect(report.status).toBe("imported");
+    const school = async () => (await db.select().from(schema.schools))[0]!;
+    const { id } = await school();
+    expect((await school()).status).toBe("imported");
+
+    // No plan for months: no read-only, no deletion and no email about either.
+    const lifecycle = (at: Date) =>
+      evaluateSchoolLifecycle(
+        { db, billing: billing.billing, mode: "cloud", clock: freezeRuntimeClock(at) },
+        id,
+      );
+    expect(await lifecycle(clock.now())).toBe("unchanged");
+    expect(await lifecycle(new Date("2027-03-19T00:00:00.000Z"))).toBe("unchanged");
+    expect(await school()).toMatchObject({ status: "imported", graceEndsAt: null });
+    expect(
+      await db
+        .select()
+        .from(schema.rateLimitEvents)
+        .where(eq(schema.rateLimitEvents.scope, "lifecycle_notice")),
+    ).toEqual([]);
+
+    // The owner's checkout has no trial, so the plan is paid from the start.
+    const [owner] = await db.select().from(schema.user).where(eq(schema.user.email, "owner@example.com"));
+    await billing.billing.verifyRequestedCatalog();
+    const catalog = await readPublicBillingCatalog(billing.billing);
+    const started = await startSchoolCheckout({
+      db,
+      billing,
+      clock,
+      principalId: owner!.id,
+      schoolInternalId: id,
+      plan: "pro",
+      interval: "year",
+      catalogRevision: catalog.catalogRevision!,
+      returnUrl: "https://app.test/billing",
+      session: { id: "session-1", createdAt: clock.now() },
+    });
+    if (!started.ok) throw new Error(`checkout failed: ${started.error.code}`);
+    const [attempt] = await db.select().from(billingCheckoutAttempts);
+    expect(attempt!.trialDays).toBe(0);
+    const paid = await billing.fake.simulatePayment(attempt!.providerCheckoutSessionId!);
+    await billing.billing.ingestWebhook({
+      provider: "fake",
+      raw: billing.fake.signWebhook(
+        JSON.stringify({
+          type: "subscription.active",
+          data: {
+            subscription_id: paid.providerSubscriptionId,
+            metadata: { checkoutAttemptId: attempt!.attemptId },
+          },
+        }),
+      ),
+    });
+    await billing.billing.runWebhookInboxBatch({ workerId: "test-webhooks" });
+
+    expect(await lifecycle(clock.now())).toBe("activated");
+    expect((await school()).status).toBe("active");
+    expect(
+      await schoolPlan({ db, billing: billing.billing, mode: "cloud", clock }, id),
+    ).toEqual({ kind: "paid", plan: "pro", status: "active" });
   });
 
   it("finds the v0 owner as the author of their courses and plans", async () => {

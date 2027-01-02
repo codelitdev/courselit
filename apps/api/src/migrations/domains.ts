@@ -251,6 +251,11 @@ export async function importLegacyDomains(
      * v0's name stays the MediaLit group its files were uploaded under.
      */
     subdomain?: string | null;
+    /**
+     * The status the school arrives in: `active` by default. `imported` keeps
+     * it offline until its owner picks a CourseLit plan (the hosted product).
+     */
+    status?: "active" | "imported";
   },
 ): Promise<DomainImportResult> {
   const now = input.clock.now();
@@ -430,7 +435,7 @@ export async function importLegacyDomains(
           publicId,
           name: domain.title ?? domain.name,
           subdomain,
-          status: "active",
+          status: input.status ?? "active",
           locale: resolveLearnerLocale(domain.locale),
           currency: domain.currency,
           createdAt: domain.createdAt,
