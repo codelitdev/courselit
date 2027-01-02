@@ -1,6 +1,6 @@
 // Draws the pictures on the integration pages from the official logos in logos/.
 //
-//   SHARP=/path/to/node_modules/sharp node scripts/integration-pages/artwork.mjs
+//   SHARP=/path/to/node_modules/sharp node scripts/website/integration-pages/artwork.mjs
 //
 // Run it after adding or replacing a logo, and commit the pictures. Each logo sits
 // on a white tile with space around it and keeps its own colours and shape, as
@@ -49,7 +49,7 @@ const image = (name) => {
   return `data:image/svg+xml;base64,${readFileSync(svg).toString("base64")}`;
 };
 const courselit = `data:image/svg+xml;base64,${Buffer.from(
-  readFileSync(file("../../assets/logo.svg"), "utf8")
+  readFileSync(file("../../../assets/logo.svg"), "utf8")
     .replaceAll("oklch(0.62 0.16 30 / 0.18)", "rgba(198,91,76,.18)")
     .replaceAll("oklch(0.62 0.16 30)", "#c65b4c"),
 ).toString("base64")}`;
@@ -119,7 +119,7 @@ await Promise.all(
       sharp(Buffer.from(art(COLORS[slug], inner)))
         .webp({ quality: 88 })
         .toFile(
-          file(`../../frontlit/assets/integrations/${slug}${suffix}.webp`).pathname,
+          file(`../../../frontlit/assets/integrations/${slug}${suffix}.webp`).pathname,
         ),
     );
   }),

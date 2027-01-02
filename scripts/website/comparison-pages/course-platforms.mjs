@@ -1,6 +1,6 @@
 // Facts and copy for the pages that compare CourseLit with hosted course platforms.
 // Every price or feature claim here must be supported by a link in `sources`.
-// After re-reading those links, update `checked` and run `node scripts/comparison-pages/build.mjs`.
+// After re-reading those links, update `checked` and run `node scripts/website/comparison-pages/build.mjs`.
 import { US } from "./courselit.mjs";
 
 export const coursePlatforms = [

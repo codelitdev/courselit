@@ -1,7 +1,7 @@
 // Writes the integration pages in frontlit/pages from the data files beside this script.
 //
-//   node scripts/integration-pages/build.mjs           write the pages
-//   node scripts/integration-pages/build.mjs --check   fail if a page is out of date
+//   node scripts/website/integration-pages/build.mjs           write the pages
+//   node scripts/website/integration-pages/build.mjs --check   fail if a page is out of date
 //
 // Add an integration only when it has something of its own to say: setup that is
 // particular to CourseLit, what it can't do, and how to use it for a school.

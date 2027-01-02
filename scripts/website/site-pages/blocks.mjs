@@ -1,7 +1,7 @@
 // Blocks and checks shared by the scripts that generate website pages.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-const pagesDir = new URL("../../frontlit/pages/", import.meta.url);
+const pagesDir = new URL("../../../frontlit/pages/", import.meta.url);
 export const START = "https://dash.courselit.app";
 
 export const esc = (s) =>
@@ -62,7 +62,7 @@ export function writePages(pages, script) {
     };
     if (!existsSync(new URL(`../assets/social/${slug}.png`, pagesDir)))
       problems.push(
-        `${slug}: no picture yet, run site-pages/social-images.mjs ${slug}`,
+        `${slug}: no picture yet, run scripts/website/site-pages/social-images.mjs ${slug}`,
       );
     if (page.title.length > 60)
       problems.push(`${slug}: title is ${page.title.length} characters`);
@@ -77,7 +77,7 @@ export function writePages(pages, script) {
     const json = `${JSON.stringify(page, null, 2)}\n`;
     if (!process.argv.includes("--check")) writeFileSync(file, json);
     else if (readFileSync(file, "utf8") !== json)
-      problems.push(`${slug}: out of date, run ${script}/build.mjs`);
+      problems.push(`${slug}: out of date, run scripts/website/${script}/build.mjs`);
   }
   if (problems.length) {
     console.error(problems.join("\n"));

@@ -1,7 +1,7 @@
 // Writes the comparison pages in frontlit/pages from the data files beside this script.
 //
-//   node scripts/comparison-pages/build.mjs           write the pages
-//   node scripts/comparison-pages/build.mjs --check   fail if a page is out of date
+//   node scripts/website/comparison-pages/build.mjs           write the pages
+//   node scripts/website/comparison-pages/build.mjs --check   fail if a page is out of date
 import { esc, hero, START, text, writePages } from "../site-pages/blocks.mjs";
 import { communityPlatforms } from "./community-platforms.mjs";
 import { coursePlatforms } from "./course-platforms.mjs";

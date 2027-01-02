@@ -1,7 +1,7 @@
 // Draws the picture each website page shows when it's shared, and adds it to the page.
 //
 //   PUPPETEER=/path/to/puppeteer-core CHROME=/path/to/chrome SHARP=/path/to/sharp \
-//     node scripts/site-pages/social-images.mjs [page ...]
+//     node scripts/website/site-pages/social-images.mjs [page ...]
 //
 // Name pages to redraw only those. It needs network access for the heading and emoji fonts.
 // The generated comparison and integration pages add the picture themselves
@@ -17,7 +17,7 @@ const { default: puppeteer } = await import(
 );
 const sharp = require(process.env.SHARP ?? "sharp");
 
-const root = new URL("../../", import.meta.url);
+const root = new URL("../../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const sans = readFileSync(
   new URL("apps/admin/app/fonts/hanken-grotesk-latin.woff2", root),
