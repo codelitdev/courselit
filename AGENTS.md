@@ -20,7 +20,7 @@
 
 ## Website pages
 
-- The website's pages are in `frontlit/pages`, published by FrontLit. The comparison pages (`courselit-vs-*`, `compare`, `course-platform-fees`) and integration pages (`*-integration`, `integrations`) are generated: never edit their JSON. Change the data in `scripts/website`, run the matching `build.mjs`, and commit both. See `scripts/website/README.md`. Edit every other page directly.
+- The website's pages are in `frontlit/pages`, published by FrontLit. The comparison pages (`compare/*`, `compare`, `course-platform-fees`) and integration pages (`integrations/*`, `integrations`) are generated: never edit their JSON. Change the data in `scripts/website`, run the matching `build.mjs`, and commit both. See `scripts/website/README.md`. Edit every other page directly.
 
 ## Billing segregation
 - `@codelitdev/billing` remains only for CourseLit platform plans and school subscriptions.

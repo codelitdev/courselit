@@ -15,7 +15,7 @@ export const feeCalculator = ({ all, hero, text, START }) => {
           sub: p.sub,
           pct: p.pct,
           flat: p.flat,
-          href: `/courselit-vs-${c.slug}`,
+          href: `/compare/${c.slug}`,
         })),
       ),
   ].map((p) => ({ ...p, sub: Math.round(p.sub * 100) / 100 }));

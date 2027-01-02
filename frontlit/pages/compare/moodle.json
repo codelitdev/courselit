@@ -1,0 +1,134 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "CourseLit vs Moodle: selling courses or running classes",
+  "description": "Moodle runs classes for schools and universities. CourseLit sells courses from your own website. Compare hosting, payments, SCORM and what each does best.",
+  "socialImage": {
+    "url": "../../assets/social/compare/moodle.png",
+    "alt": "CourseLit: CourseLit vs Moodle"
+  },
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(198,91,76,.38) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(235,131,115,.35) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 100%, 100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "centered",
+        "preTitle": "Comparison",
+        "title": "CourseLit vs *Moodle*",
+        "titleLevel": "h1",
+        "description": "Both are open source, but they answer different questions. Moodle asks how to run a class. CourseLit asks how to sell a course.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See the table",
+        "secondaryButtonAction": "#compare",
+        "smallPrint": "We make CourseLit, so we've linked our sources. Checked 2 January 2027."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## The short answer\n\nPick **CourseLit** if you sell courses to the public. It starts with the things Moodle leaves to you: a website with sales pages, checkout with subscriptions and instalments, coupons, and email marketing.\n\nPick **Moodle** if you run classes: teachers, cohorts, assignments, gradebooks, roles and years of records. Few tools come close, and it's free to host yourself."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-0",
+        "maxWidth": "max-w-5xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## CourseLit and Moodle side by side"
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "compare",
+        "verticalPadding": "py-6",
+        "contentType": "script",
+        "content": "<div class=\"cl-cmp\">\n<style>\n.cl-cmp{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.07);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:61rem;margin:0 auto}\n:host(.dark) .cl-cmp,.dark .cl-cmp{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.09)}\n.cl-cmp *{box-sizing:border-box}\n.cl-cmp .cl-scroll{overflow-x:auto;border:1px solid var(--cl-border);border-radius:16px;background:var(--cl-card)}\n.cl-cmp table{width:100%;min-width:560px;border-collapse:collapse;font-size:.95rem;line-height:1.45}\n.cl-cmp caption{text-align:left;padding:14px 16px;font-weight:600;border-bottom:1px solid var(--cl-border)}\n.cl-cmp th,.cl-cmp td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--cl-border);vertical-align:top}\n.cl-cmp thead th{font-weight:600}\n.cl-cmp tbody th{font-weight:400}\n.cl-cmp .cl-us{background:var(--cl-tint)}\n.cl-cmp .cl-group th{background:var(--cl-muted);font-size:.8rem;color:var(--cl-muted-fg);font-weight:600;padding:8px 16px}\n.cl-cmp tr:last-child th,.cl-cmp tr:last-child td{border-bottom:0}\n.cl-cmp .cl-yes{color:var(--cl-accent);font-weight:600}\n.cl-cmp a{color:var(--cl-accent)}\n@media(max-width:640px){\n.cl-cmp .cl-stack,.cl-cmp .cl-fit{min-width:0}\n.cl-cmp .cl-fit{font-size:.85rem}\n.cl-cmp .cl-fit th,.cl-cmp .cl-fit td{padding:10px 8px}\n.cl-cmp .cl-stack,.cl-cmp .cl-stack thead,.cl-cmp .cl-stack tbody{display:block}\n.cl-cmp .cl-stack tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack tr:last-child{border-bottom:0}\n.cl-cmp .cl-stack thead tr{border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack th,.cl-cmp .cl-stack td{border-bottom:0;width:auto!important}\n.cl-cmp .cl-stack tbody th{grid-column:1/-1;font-weight:600}\n.cl-cmp .cl-stack tbody tr:not(.cl-group) th{padding-bottom:4px}\n.cl-cmp .cl-stack thead th:first-child{display:none}\n}\n.cl-cmp .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem;line-height:1.5}\n</style>\n<div class=\"cl-scroll\" role=\"region\" aria-label=\"CourseLit and Moodle compared\" tabindex=\"0\">\n<table class=\"cl-stack\" role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"width:26%\">Compare</th><th role=\"columnheader\" scope=\"col\" class=\"cl-us\" style=\"width:37%\">CourseLit</th><th role=\"columnheader\" scope=\"col\">Moodle</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Running it</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Licence</th><td role=\"cell\" class=\"cl-us\">AGPL-3.0</td><td role=\"cell\">GPL-3.0</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Self-hosting</th><td role=\"cell\" class=\"cl-us\">Free, every feature</td><td role=\"cell\">Free, every feature</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Official hosting</th><td role=\"cell\" class=\"cl-us\">From $29 a month, unlimited learners</td><td role=\"cell\">MoodleCloud, priced by number of users</td></tr>\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Selling</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Website with sales pages</th><td role=\"cell\" class=\"cl-us\"><span class=\"cl-yes\">✓ Yes</span></td><td role=\"cell\">Not its focus. Most sites pair it with a CMS</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Taking payments</th><td role=\"cell\" class=\"cl-us\">Stripe or Razorpay, built in</td><td role=\"cell\">PayPal is standard, other gateways are plugins</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Subscriptions and instalments</th><td role=\"cell\" class=\"cl-us\"><span class=\"cl-yes\">✓ Yes</span></td><td role=\"cell\">Not in the standard payment enrolment</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Email marketing</th><td role=\"cell\" class=\"cl-us\"><span class=\"cl-yes\">✓ Yes</span></td><td role=\"cell\">Not its focus</td></tr>\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Teaching</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Assignments and gradebook</th><td role=\"cell\" class=\"cl-us\">Not available</td><td role=\"cell\"><span class=\"cl-yes\">✓ Yes</span></td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Quizzes</th><td role=\"cell\" class=\"cl-us\">Multiple choice with one or several answers, graded automatically</td><td role=\"cell\">Many question types, with question banks</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">SCORM</th><td role=\"cell\" class=\"cl-us\">Business and self-hosted</td><td role=\"cell\">SCORM 1.2, built in</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Certificates</th><td role=\"cell\" class=\"cl-us\">Built in</td><td role=\"cell\">Through the Custom certificate plugin</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">SAML single sign-on</th><td role=\"cell\" class=\"cl-us\">SAML on Business and self-hosted</td><td role=\"cell\">Through a plugin</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Plugins</th><td role=\"cell\" class=\"cl-us\">No plugin directory</td><td role=\"cell\">A large official directory</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">API</th><td role=\"cell\" class=\"cl-us\">REST API and MCP server on every plan</td><td role=\"cell\">Web services API</td></tr>\n</tbody>\n</table>\n</div>\n<p class=\"cl-note\">Moodle's details come from the public pages listed below, checked on 2 January 2027.</p>\n</div>"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Where the difference comes from\n\n### Selling a course on Moodle\n\nYou can charge for a Moodle course. Its \"Enrolment on payment\" method puts a price on the course and takes the money through a payment gateway. PayPal comes as standard, and others, such as Stripe, are plugins that Moodle says you use at your own risk.\n\nWhat you don't get is a shop around it. You'd add a website for the sales page, something for coupons and instalments, and an email tool for launches. CourseLit has [the website](/website-builder), [checkout](/payments) and [email](/email-marketing) in one place.\n\n### Teaching a class on CourseLit\n\nThis is what Moodle was made for. It has assignments that teachers mark, a real gradebook, question banks, group work and permissions for a whole institution. CourseLit has lessons, multiple-choice quizzes, drip schedules, discussions and certificates. That covers most courses people buy online. For a university term with marked work, use Moodle.\n\n### What hosting really costs\n\nBoth are free to download, and with both you pay for a server and someone's time. Moodle's advantage is age: there are guides, partners and administrators everywhere. Its current long-term release, 5.3, gets security fixes until October 2029. CourseLit 0.80 is in pre-release, though its [installer](/docs/self-hosting/install) sets up the whole stack with one command.\n\nIf you'd rather not run anything, MoodleCloud charges by users. Its pages showed about US$170 a year for 50 users, and around $2,000 for 750, with a custom domain as an extra or on the top plan. Prices are set in Australian dollars, so check the current figure. CourseLit's cloud doesn't count learners."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## When Moodle is the better choice\n\n- You're a school, university or training department with teachers and marked work.\n- You need LTI, competencies, offline activities or something only a plugin provides.\n- Policy requires a long-established platform with a published support period.\n- You have a Moodle administrator already."
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "layout": "list",
+        "maxWidth": "max-w-3xl",
+        "title": "CourseLit and Moodle: common questions",
+        "items": [
+          {
+            "question": "Can I use Moodle to sell courses?",
+            "answer": "Yes, with its Enrolment on payment method, which includes PayPal. You'll need other tools for a sales website, instalments and marketing emails."
+          },
+          {
+            "question": "Is CourseLit a replacement for Moodle?",
+            "answer": "For selling courses to the public, it can be. For classes with marked assignments and a gradebook, Moodle is the better fit."
+          },
+          {
+            "question": "Can I use my SCORM packages from Moodle in CourseLit?",
+            "answer": "Yes, if you have the original package files. CourseLit accepts SCORM 1.2 and 2004 on Business and when self-hosted. A package with several activities opens only the first, so test each one."
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Sources\n\nPrices and features change. Last checked on 2 January 2027. If something is out of date, [tell us](/help) and we'll fix it.\n\n- [Moodle source and licence](https://github.com/moodle/moodle)\n- [Moodle releases](https://moodledev.io/general/releases)\n- [Enrolment on payment](https://docs.moodle.org/502/en/Enrolment_on_payment)\n- [Payment gateways](https://docs.moodle.org/503/en/Payment_gateways)\n- [SCORM questions](https://docs.moodle.org/503/en/SCORM_FAQ)\n- [Custom certificate](https://docs.moodle.org/503/en/Custom_certificate_module)\n- [MoodleCloud plans](https://www.moodlecloud.com/standard-plans/)\n- [CourseLit pricing](/pricing)\n\n## Keep comparing\n\n- [CourseLit vs Open edX](/compare/open-edx)\n- [CourseLit vs LearnHouse](/compare/learnhouse)\n- [CourseLit vs LearnWorlds](/compare/learnworlds)\n- [All comparisons](/compare)"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "See it with your own course",
+        "description": "Set up your school, add a lesson and look around for 14 days.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See pricing",
+        "secondaryButtonAction": "/pricing"
+      }
+    }
+  ]
+}

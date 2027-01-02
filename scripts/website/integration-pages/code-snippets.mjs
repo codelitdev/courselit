@@ -132,7 +132,7 @@ Don't rely on that alone for ad tags. CourseLit sends Google's Consent Mode sign
 
 ## When you don't need it
 
-If Google Analytics is the only tag you use, [add it directly](/google-analytics-integration). Tag Manager pays off once you have three or four tags, or an agency that changes them often.`,
+If Google Analytics is the only tag you use, [add it directly](/integrations/google-analytics). Tag Manager pays off once you have three or four tags, or an agency that changes them often.`,
     faq: [
       [
         "Where does the noscript part go?",
@@ -615,7 +615,7 @@ Use one method or the other. With both, you'd count each sale twice.
 - **Razorpay payments.** They open on top of your page, so the address never changes.
 - **People who decline marketing cookies.** The tag waits for the **Marketing** category. CourseLit also sends Google's Consent Mode signals, so the tag knows what was accepted.
 
-If you run Google Analytics as well, you can import its \`purchase\` event into Google Ads and skip this setup. The [Google Analytics page](/google-analytics-integration) shows how to send it. Pick one source for your bidding.`,
+If you run Google Analytics as well, you can import its \`purchase\` event into Google Ads and skip this setup. The [Google Analytics page](/integrations/google-analytics) shows how to send it. Pick one source for your bidding.`,
     faq: [
       [
         "Can I track sign-ups for a free download?",

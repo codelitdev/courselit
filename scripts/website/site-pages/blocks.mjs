@@ -1,5 +1,5 @@
 // Blocks and checks shared by the scripts that generate website pages.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const pagesDir = new URL("../../../frontlit/pages/", import.meta.url);
 export const START = "https://dash.courselit.app";
@@ -37,11 +37,14 @@ export const text = (markdown, settings = {}) => ({
   },
 });
 
+/** The path from a page's file to frontlit/. Pages can be in folders, such as integrations/zoom. */
+export const toRoot = (slug) => "../".repeat(slug.split("/").length);
+
 /** The picture shown when a page is shared, drawn by social-images.mjs. */
 export const socialImage = (slug, page) => {
   const { title } = page.layout.find((block) => block.name === "hero").settings;
   return {
-    url: `../assets/social/${slug}.png`,
+    url: `${toRoot(slug)}assets/social/${slug}.png`,
     alt: `CourseLit: ${title.replaceAll("*", "")}`,
   };
 };
@@ -75,8 +78,10 @@ export function writePages(pages, script) {
     }
     const file = new URL(`${slug}.json`, pagesDir);
     const json = `${JSON.stringify(page, null, 2)}\n`;
-    if (!process.argv.includes("--check")) writeFileSync(file, json);
-    else if (readFileSync(file, "utf8") !== json)
+    if (!process.argv.includes("--check")) {
+      mkdirSync(new URL(".", file), { recursive: true });
+      writeFileSync(file, json);
+    } else if (!existsSync(file) || readFileSync(file, "utf8") !== json)
       problems.push(`${slug}: out of date, run scripts/website/${script}/build.mjs`);
   }
   if (problems.length) {

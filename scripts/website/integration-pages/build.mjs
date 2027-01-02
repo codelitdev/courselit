@@ -5,16 +5,16 @@
 //
 // Add an integration only when it has something of its own to say: setup that is
 // particular to CourseLit, what it can't do, and how to use it for a school.
-import { esc, hero, START, text, writePages } from "../site-pages/blocks.mjs";
+import { esc, hero, START, text, toRoot, writePages } from "../site-pages/blocks.mjs";
 import { builtIn } from "./built-in.mjs";
 import { codeSnippets } from "./code-snippets.mjs";
 
 const all = [...codeSnippets, ...builtIn];
 const bySlug = Object.fromEntries(all.map((i) => [i.slug, i]));
-const pageSlug = (i) => `${i.slug}-integration`;
+const pageSlug = (i) => `integrations/${i.slug}`;
 /** Drawn by artwork.mjs from the official logos in logos/. */
-const picture = (i, suffix, alt) => ({
-  url: `../assets/integrations/${i.slug}${suffix}.webp`,
+const picture = (page, i, suffix, alt) => ({
+  url: `${toRoot(page)}assets/integrations/${i.slug}${suffix}.webp`,
   alt,
 });
 
@@ -161,7 +161,7 @@ const integrationPage = (i) => ({
       background: splitBackground,
       alignment: "right",
       mediaRadius: 6,
-      media: picture(i, "", `CourseLit connected to ${i.name}`),
+      media: picture(pageSlug(i), i, "", `CourseLit connected to ${i.name}`),
       preTitle: "Integration",
       title: `CourseLit and *${i.name}*`,
       titleLevel: "h1",
@@ -281,7 +281,7 @@ const hub = {
           .map((i) => ({
             title: i.name,
             description: i.card,
-            media: picture(i, "-card", `${i.name} logo`),
+            media: picture("integrations", i, "-card", `${i.name} logo`),
             buttonCaption: `Set up ${i.name}`,
             buttonAction: `/${pageSlug(i)}`,
           })),

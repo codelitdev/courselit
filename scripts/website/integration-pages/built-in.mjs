@@ -250,7 +250,7 @@ A lesson is a page, so you can put a YouTube clip at the top, your own uploaded 
 
 ## Working with an assistant
 
-If you build courses with [Claude](/claude-integration) or [ChatGPT](/chatgpt-integration), give them the links. They can add YouTube and Vimeo videos to lessons, but they can't upload files for you.`,
+If you build courses with [Claude](/integrations/claude) or [ChatGPT](/integrations/chatgpt), give them the links. They can add YouTube and Vimeo videos to lessons, but they can't upload files for you.`,
     faq: [
       [
         "Can I use a YouTube playlist?",
@@ -305,7 +305,7 @@ You can turn Google off at any time, as long as another way to sign in stays on.
 
 ## If you need company accounts
 
-Google sign-in accepts any Google account. If only people from one company should get in with their work account, you want [single sign-on](/single-sign-on). It works with Google Workspace, [Okta](/okta-integration) and [Microsoft Entra ID](/microsoft-entra-id-integration), and it's part of Business and self-hosted CourseLit.`,
+Google sign-in accepts any Google account. If only people from one company should get in with their work account, you want [single sign-on](/single-sign-on). It works with Google Workspace, [Okta](/integrations/okta) and [Microsoft Entra ID](/integrations/microsoft-entra-id), and it's part of Business and self-hosted CourseLit.`,
     faq: [
       [
         "Do I need a Google Cloud project?",
@@ -525,7 +525,7 @@ If a teammate should only work on lessons, give them a role that covers just tha
 
 ## What it can't do
 
-Claude can't upload files to your media library. Upload videos and PDFs yourself, or give it [YouTube and Vimeo links](/youtube-integration).`,
+Claude can't upload files to your media library. Upload videos and PDFs yourself, or give it [YouTube and Vimeo links](/integrations/youtube).`,
     faq: [
       [
         "Does CourseLit charge extra for this?",

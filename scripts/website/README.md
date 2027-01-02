@@ -8,10 +8,12 @@ These scripts write some of the pages of [courselit.app](https://courselit.app) 
 
 | Page | Where to edit it |
 | --- | --- |
-| `courselit-vs-*`, `compare`, `course-platform-fees` | `comparison-pages/`, then run its `build.mjs` |
-| `*-integration`, `integrations` | `integration-pages/`, then run its `build.mjs` |
+| `compare/*`, `compare`, `course-platform-fees` | `comparison-pages/`, then run its `build.mjs` |
+| `integrations/*`, `integrations` | `integration-pages/`, then run its `build.mjs` |
 | Every other page | Its file in `frontlit/pages` |
 | Header menu, footer, redirects, summary for AI tools | `frontlit/site.json` |
+
+A file's path is its address: `frontlit/pages/integrations/zoom.json` is `/integrations/zoom`. The page at `/integrations` is `integrations.json`, beside the folder.
 
 Don't edit the generated pages in `frontlit/pages`: the next run overwrites them.
 
@@ -34,7 +36,7 @@ CourseLit's prices also appear on pages that aren't generated, such as `pricing.
 
 1. Add its data and, for an integration, its official logo in `integration-pages/logos`. Run `integration-pages/artwork.mjs` to draw the logo's pictures.
 2. Run the `build.mjs`. It stops with a message, after writing the page, because the page has no sharing image yet.
-3. Run `site-pages/social-images.mjs <page>` to draw the sharing image, then the `build.mjs` again.
+3. Run `site-pages/social-images.mjs <page>`, for example `integrations/zoom`, to draw the sharing image, then the `build.mjs` again.
 4. Link to the page from `frontlit/site.json` if it belongs in the menu or footer.
 
 The comments at the top of the two picture scripts list the tools they need. `site-pages/blocks.mjs` holds the code the builders share.

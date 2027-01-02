@@ -122,7 +122,7 @@ ${[row(us, true), ...c.plans.map((p) => row(p))].join("\n")}
   );
 };
 
-const link = (slug) => `[CourseLit vs ${bySlug[slug].name}](/courselit-vs-${slug})`;
+const link = (slug) => `[CourseLit vs ${bySlug[slug].name}](/compare/${slug})`;
 
 const comparisonPage = (c) => ({
   $schema: "https://frontlit.app/schema/page.v1.json",
@@ -277,7 +277,7 @@ const HUB_ROWS = [
 
 const group = (title, intro, list) =>
   `## ${title}\n\n${intro}\n\n${list
-    .map((c) => `- **[CourseLit vs ${c.name}](/courselit-vs-${c.slug}).** ${c.hub}`)
+    .map((c) => `- **[CourseLit vs ${c.name}](/compare/${c.slug}).** ${c.hub}`)
     .join("\n")}`;
 
 const hub = {
@@ -310,7 +310,7 @@ const hub = {
 <tbody>
 ${HUB_ROWS.map(([slug, ...cells]) => {
   const c = bySlug[slug];
-  const name = c ? `<a href="/courselit-vs-${slug}">${esc(c.name)}</a>` : slug;
+  const name = c ? `<a href="/compare/${slug}">${esc(c.name)}</a>` : slug;
   return `<tr><th scope="row"${c ? "" : ' class="cl-us"'}>${name}</th>${cells.map((v) => cell(v, !c)).join("")}</tr>`;
 }).join("\n")}
 </tbody>
@@ -376,7 +376,7 @@ Found a mistake? [Tell us](/help) and we'll correct it.`),
 const pages = {
   compare: hub,
   "course-platform-fees": feeCalculator({ all, hero, text, START, monthlyCost }),
-  ...Object.fromEntries(all.map((c) => [`courselit-vs-${c.slug}`, comparisonPage(c)])),
+  ...Object.fromEntries(all.map((c) => [`compare/${c.slug}`, comparisonPage(c)])),
 };
 
 writePages(pages, "comparison-pages");

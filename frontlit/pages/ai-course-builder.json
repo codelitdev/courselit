@@ -148,14 +148,14 @@
             "description": "Add CourseLit as a custom connector. It works on any Claude plan.",
             "icon": "Sparkles",
             "buttonCaption": "Connect Claude",
-            "buttonAction": "/claude-integration"
+            "buttonAction": "/integrations/claude"
           },
           {
             "title": "ChatGPT",
             "description": "Add CourseLit as a custom app, if your account or workspace allows them.",
             "icon": "MessageSquare",
             "buttonCaption": "Connect ChatGPT",
-            "buttonAction": "/chatgpt-integration"
+            "buttonAction": "/integrations/chatgpt"
           },
           {
             "title": "Cursor and others",

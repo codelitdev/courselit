@@ -1,0 +1,125 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Meta Pixel for your online course website",
+  "description": "Add the Meta Pixel to your CourseLit site to measure Facebook and Instagram ads. Count sales with a URL rule and no extra code, and ask for consent first.",
+  "socialImage": {
+    "url": "../../assets/social/integrations/meta-pixel.png",
+    "alt": "CourseLit: CourseLit and Meta Pixel"
+  },
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "normal",
+        "alignment": "right",
+        "mediaRadius": 6,
+        "media": {
+          "url": "../../assets/integrations/meta-pixel.webp",
+          "alt": "CourseLit connected to Meta Pixel"
+        },
+        "preTitle": "Integration",
+        "title": "CourseLit and *Meta Pixel*",
+        "titleLevel": "h1",
+        "description": "Learn which Facebook and Instagram ads sell your course, and reach people who looked but didn't buy.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See the steps",
+        "secondaryButtonAction": "#steps"
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "cssId": "steps",
+        "layout": "numbered",
+        "title": "Set it up",
+        "description": "",
+        "items": [
+          {
+            "title": "Copy the base code",
+            "description": "In Meta Events Manager, open your pixel and copy its base code."
+          },
+          {
+            "title": "Add it to CourseLit",
+            "description": "Open Website, then Settings, then Code Injection, and click Add snippet. Name it Meta Pixel, paste the base code, and choose Head and Marketing."
+          },
+          {
+            "title": "Test it",
+            "description": "Open your site, accept marketing cookies and check that a PageView reaches Events Manager."
+          }
+        ]
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "settings",
+        "verticalPadding": "py-8",
+        "contentType": "script",
+        "content": "<div class=\"cl-int\">\n<style>\n.cl-int{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.09);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:46rem;margin:0 auto;line-height:1.5}\n:host(.dark) .cl-int,.dark .cl-int{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.12)}\n.cl-int *{box-sizing:border-box}\n.cl-int .cl-card{border:1px solid var(--cl-border);border-radius:18px;background:var(--cl-card);overflow:hidden}\n.cl-int dl{margin:0}\n.cl-int .cl-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 20px;padding:14px 22px;border-bottom:1px solid var(--cl-border)}\n.cl-int .cl-row:last-child{border-bottom:0}\n.cl-int dt{color:var(--cl-muted-fg)}\n.cl-int dd{margin:0;font-weight:500;overflow-wrap:anywhere}\n.cl-int .cl-dlg{padding:22px}\n.cl-int .cl-dlg p{margin:0}\n.cl-int .cl-h{font-weight:600;font-size:1.1rem;margin-bottom:16px!important}\n.cl-int .cl-l{font-weight:600;font-size:.9rem;margin:16px 0 6px!important}\n.cl-int .cl-in{border:1px solid var(--cl-border);border-radius:12px;padding:10px 14px}\n.cl-int pre{margin:0;border:1px solid var(--cl-border);border-radius:12px;padding:12px 14px;font-family:\"fl-spline-sans-mono\",\"Spline Sans Mono\",ui-monospace,monospace;font-size:.8rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--cl-muted-fg)}\n.cl-int .cl-opts{display:flex;flex-wrap:wrap;gap:8px}\n.cl-int .cl-opt{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--cl-border);border-radius:12px;padding:8px 14px;color:var(--cl-muted-fg)}\n.cl-int .cl-opt i{width:14px;height:14px;border-radius:50%;border:1.5px solid currentColor}\n.cl-int .cl-on{border-color:var(--cl-accent);background:var(--cl-tint);color:var(--cl-fg);font-weight:600}\n.cl-int .cl-on i{border:4px solid var(--cl-accent)}\n.cl-int .cl-scroll{overflow-x:auto}\n.cl-int table{width:100%;border-collapse:collapse;font-size:.95rem}\n.cl-int th,.cl-int td{padding:12px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--cl-border)}\n.cl-int thead th{font-weight:600;background:var(--cl-muted)}\n.cl-int tbody th{font-weight:500}\n.cl-int tbody tr:last-child>*{border-bottom:0}\n.cl-int code{font-family:\"fl-spline-sans-mono\",\"Spline Sans Mono\",ui-monospace,monospace;font-size:.9em}\n.cl-int .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem}\n@media(max-width:560px){.cl-int .cl-row{grid-template-columns:1fr}}\n</style>\n<div class=\"cl-card cl-dlg\" role=\"img\" aria-label=\"The Add snippet dialog with the name Meta Pixel, location Head and cookie category Marketing\">\n<p class=\"cl-h\">Add snippet</p>\n<p class=\"cl-l\">Name</p>\n<div class=\"cl-in\">Meta Pixel</div>\n<p class=\"cl-l\">Code</p>\n<pre>&lt;!-- Meta Pixel Code --&gt;\n&lt;script&gt;\n  !function(f,b,e,v,n,t,s){…}\n  fbq('init', 'YOUR_PIXEL_ID');\n…</pre>\n<p class=\"cl-l\">Location</p>\n<div class=\"cl-opts\"><span class=\"cl-opt cl-on\"><i></i>Head</span><span class=\"cl-opt\"><i></i>Body</span></div>\n<p class=\"cl-l\">Cookie category</p>\n<div class=\"cl-opts\"><span class=\"cl-opt\"><i></i>Necessary</span><span class=\"cl-opt\"><i></i>Preferences</span><span class=\"cl-opt\"><i></i>Analytics</span><span class=\"cl-opt cl-on\"><i></i>Marketing</span></div>\n</div>\n<p class=\"cl-note\">What to choose in CourseLit. Code snippets are part of Pro, Business and self-hosted CourseLit. During a free trial, they run only for you as the school's owner.</p>\n</div>"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Count sales without more code\n\nThe base code records page views, including when someone moves between pages on your site. To turn a sale into something your ads can aim for, create a **custom conversion** in Events Manager with this rule: the URL contains `payment=submitted`.\n\nThat's in the address buyers return to after paying through Stripe. You can enter a value for the conversion yourself, which works well if the ad sells one course at one price.\n\nTwo cases to know about:\n\n- Free trials started through Stripe match the rule too.\n- Razorpay payments don't change the address, so they aren't counted.\n\n## Audiences that make sense for a course\n\n- People who opened a course's sales page in the last 30 days and didn't reach `payment=submitted`.\n- People who read your blog, for a free download or a webinar.\n- Buyers, so you can leave them out. Nobody likes ads for a course they already own.\n\nUse the page addresses to build these, for example URLs that contain `/p/` and your course's name.\n\n## Consent comes first\n\nThe pixel is advertising code, so its category is **Marketing**. It loads only for people who accept marketing cookies, and your results will cover only them. That's true of every website that asks properly, and it's why Meta's numbers will be lower than your sales in CourseLit."
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "layout": "list",
+        "maxWidth": "max-w-3xl",
+        "title": "Meta Pixel questions",
+        "items": [
+          {
+            "question": "Does CourseLit support the Conversions API?",
+            "answer": "Not built in. Only the browser pixel works from a snippet. If you need server events, a developer can build that with our API."
+          },
+          {
+            "question": "Can I use the pixel during the free trial?",
+            "answer": "You can add and test it. During the trial it runs only for you as the owner, and it goes live for everyone with a paid plan."
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Read more\n\n- [Add code to every page](/docs/website/code-injection)\n- [Cookie consent banner](/docs/website/cookie-consent)\n- [Install the Meta Pixel](https://developers.facebook.com/docs/meta-pixel/get-started)\n- [Page changes and the pixel](https://developers.facebook.com/docs/meta-pixel/implementation/tag_spa)\n\n## Related integrations\n\n- [Google Ads](/integrations/google-ads)\n- [LinkedIn Insight Tag](/integrations/linkedin-insight-tag)\n- [Google Tag Manager](/integrations/google-tag-manager)\n- [All integrations](/integrations)"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "Set up your school first",
+        "description": "Add a course, connect your tools and see how it feels for 14 days.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See pricing",
+        "secondaryButtonAction": "/pricing"
+      }
+    }
+  ]
+}

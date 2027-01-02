@@ -49,7 +49,7 @@
               "alt": "Google Analytics logo"
             },
             "buttonCaption": "Set up Google Analytics",
-            "buttonAction": "/google-analytics-integration"
+            "buttonAction": "/integrations/google-analytics"
           },
           {
             "title": "Google Tag Manager",
@@ -59,7 +59,7 @@
               "alt": "Google Tag Manager logo"
             },
             "buttonCaption": "Set up Google Tag Manager",
-            "buttonAction": "/google-tag-manager-integration"
+            "buttonAction": "/integrations/google-tag-manager"
           },
           {
             "title": "Plausible",
@@ -69,7 +69,7 @@
               "alt": "Plausible logo"
             },
             "buttonCaption": "Set up Plausible",
-            "buttonAction": "/plausible-integration"
+            "buttonAction": "/integrations/plausible"
           },
           {
             "title": "Matomo",
@@ -79,7 +79,7 @@
               "alt": "Matomo logo"
             },
             "buttonCaption": "Set up Matomo",
-            "buttonAction": "/matomo-integration"
+            "buttonAction": "/integrations/matomo"
           },
           {
             "title": "PostHog",
@@ -89,7 +89,7 @@
               "alt": "PostHog logo"
             },
             "buttonCaption": "Set up PostHog",
-            "buttonAction": "/posthog-integration"
+            "buttonAction": "/integrations/posthog"
           },
           {
             "title": "Microsoft Clarity",
@@ -99,7 +99,7 @@
               "alt": "Microsoft Clarity logo"
             },
             "buttonCaption": "Set up Microsoft Clarity",
-            "buttonAction": "/microsoft-clarity-integration"
+            "buttonAction": "/integrations/microsoft-clarity"
           },
           {
             "title": "Google Search Console",
@@ -109,7 +109,7 @@
               "alt": "Google Search Console logo"
             },
             "buttonCaption": "Set up Google Search Console",
-            "buttonAction": "/google-search-console-integration"
+            "buttonAction": "/integrations/google-search-console"
           }
         ]
       }
@@ -133,7 +133,7 @@
               "alt": "Meta Pixel logo"
             },
             "buttonCaption": "Set up Meta Pixel",
-            "buttonAction": "/meta-pixel-integration"
+            "buttonAction": "/integrations/meta-pixel"
           },
           {
             "title": "Google Ads",
@@ -143,7 +143,7 @@
               "alt": "Google Ads logo"
             },
             "buttonCaption": "Set up Google Ads",
-            "buttonAction": "/google-ads-integration"
+            "buttonAction": "/integrations/google-ads"
           },
           {
             "title": "LinkedIn Insight Tag",
@@ -153,7 +153,7 @@
               "alt": "LinkedIn Insight Tag logo"
             },
             "buttonCaption": "Set up LinkedIn Insight Tag",
-            "buttonAction": "/linkedin-insight-tag-integration"
+            "buttonAction": "/integrations/linkedin-insight-tag"
           }
         ]
       }
@@ -177,7 +177,7 @@
               "alt": "HubSpot logo"
             },
             "buttonCaption": "Set up HubSpot",
-            "buttonAction": "/hubspot-integration"
+            "buttonAction": "/integrations/hubspot"
           },
           {
             "title": "Intercom",
@@ -187,7 +187,7 @@
               "alt": "Intercom logo"
             },
             "buttonCaption": "Set up Intercom",
-            "buttonAction": "/intercom-integration"
+            "buttonAction": "/integrations/intercom"
           },
           {
             "title": "tawk.to",
@@ -197,7 +197,7 @@
               "alt": "tawk.to logo"
             },
             "buttonCaption": "Set up tawk.to",
-            "buttonAction": "/tawk-to-integration"
+            "buttonAction": "/integrations/tawk-to"
           }
         ]
       }
@@ -222,7 +222,7 @@
               "alt": "Stripe logo"
             },
             "buttonCaption": "Set up Stripe",
-            "buttonAction": "/stripe-integration"
+            "buttonAction": "/integrations/stripe"
           },
           {
             "title": "Razorpay",
@@ -232,7 +232,7 @@
               "alt": "Razorpay logo"
             },
             "buttonCaption": "Set up Razorpay",
-            "buttonAction": "/razorpay-integration"
+            "buttonAction": "/integrations/razorpay"
           }
         ]
       }
@@ -257,7 +257,7 @@
               "alt": "Zoom logo"
             },
             "buttonCaption": "Set up Zoom",
-            "buttonAction": "/zoom-integration"
+            "buttonAction": "/integrations/zoom"
           },
           {
             "title": "YouTube and Vimeo",
@@ -267,7 +267,7 @@
               "alt": "YouTube and Vimeo logo"
             },
             "buttonCaption": "Set up YouTube and Vimeo",
-            "buttonAction": "/youtube-integration"
+            "buttonAction": "/integrations/youtube"
           }
         ]
       }
@@ -291,7 +291,7 @@
               "alt": "Google sign-in logo"
             },
             "buttonCaption": "Set up Google sign-in",
-            "buttonAction": "/google-sign-in-integration"
+            "buttonAction": "/integrations/google-sign-in"
           },
           {
             "title": "Okta",
@@ -301,7 +301,7 @@
               "alt": "Okta logo"
             },
             "buttonCaption": "Set up Okta",
-            "buttonAction": "/okta-integration"
+            "buttonAction": "/integrations/okta"
           },
           {
             "title": "Microsoft Entra ID",
@@ -311,7 +311,7 @@
               "alt": "Microsoft Entra ID logo"
             },
             "buttonCaption": "Set up Microsoft Entra ID",
-            "buttonAction": "/microsoft-entra-id-integration"
+            "buttonAction": "/integrations/microsoft-entra-id"
           }
         ]
       }
@@ -336,7 +336,7 @@
               "alt": "Claude logo"
             },
             "buttonCaption": "Set up Claude",
-            "buttonAction": "/claude-integration"
+            "buttonAction": "/integrations/claude"
           },
           {
             "title": "ChatGPT",
@@ -346,7 +346,7 @@
               "alt": "ChatGPT logo"
             },
             "buttonCaption": "Set up ChatGPT",
-            "buttonAction": "/chatgpt-integration"
+            "buttonAction": "/integrations/chatgpt"
           }
         ]
       }

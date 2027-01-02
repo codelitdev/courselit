@@ -568,11 +568,27 @@
     },
     {
       "from": "/p/courselit-vs-teachable",
-      "to": "/courselit-vs-teachable"
+      "to": "/compare/teachable"
     },
     {
       "from": "/p/courselit-vs-thinkific",
-      "to": "/courselit-vs-thinkific"
+      "to": "/compare/thinkific"
+    },
+    {
+      "from": "/courselit-vs-kajabi",
+      "to": "/compare/kajabi"
+    },
+    {
+      "from": "/courselit-vs-podia",
+      "to": "/compare/podia"
+    },
+    {
+      "from": "/courselit-vs-teachable",
+      "to": "/compare/teachable"
+    },
+    {
+      "from": "/courselit-vs-thinkific",
+      "to": "/compare/thinkific"
     },
     {
       "from": "/demo",

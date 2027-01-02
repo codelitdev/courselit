@@ -25,12 +25,11 @@ const sans = readFileSync(
 const logo = read("assets/logo.svg");
 const pagesDir = new URL("frontlit/pages/", root);
 const outDir = new URL("frontlit/assets/social/", root);
-mkdirSync(outDir, { recursive: true });
 
 /** The homepage has a picture of its own. */
 const SKIP = new Set(["index"]);
 const wanted = process.argv.slice(2);
-const slugs = readdirSync(pagesDir)
+const slugs = readdirSync(pagesDir, { recursive: true })
   .filter((name) => name.endsWith(".json"))
   .map((name) => name.slice(0, -5))
   .filter((slug) => !SKIP.has(slug) && (!wanted.length || wanted.includes(slug)));
@@ -41,9 +40,9 @@ const heading = (s) => esc(s).replace(/\*([^*]+)\*/g, "<em>$1</em>");
 
 /** What goes on the right: the page's own illustration, its logos, or our star. */
 function art(slug, page) {
-  if (slug.endsWith("-integration")) {
+  if (slug.startsWith("integrations/")) {
     const file = new URL(
-      `frontlit/assets/integrations/${slug.replace(/-integration$/, "")}-card.webp`,
+      `frontlit/assets/integrations/${slug.slice("integrations/".length)}-card.webp`,
       root,
     );
     return `<div class="logos"><img src="data:image/webp;base64,${readFileSync(file).toString("base64")}"></div>`;
@@ -53,7 +52,7 @@ function art(slug, page) {
   );
   if (!embed) return `<div class="star">${logo}</div>`;
   // Sized to show both platforms, or the chat with its draft below.
-  const fit = slug.includes("-vs-")
+  const fit = slug.startsWith("compare/")
     ? " table"
     : slug === "ai-course-builder"
       ? " narrow"
@@ -128,7 +127,9 @@ for (const slug of slugs) {
   const png = await sharp(Buffer.from(await tab.screenshot({ type: "png" })))
     .png({ palette: true, quality: 90, effort: 8 })
     .toBuffer();
-  writeFileSync(new URL(`${slug}.png`, outDir), png);
+  const picture = new URL(`${slug}.png`, outDir);
+  mkdirSync(new URL(".", picture), { recursive: true });
+  writeFileSync(picture, png);
   total += png.length;
   const { $schema, title, description, socialImage: _, ...rest } = page;
   const next = {
