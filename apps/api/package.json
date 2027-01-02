@@ -39,7 +39,7 @@
     "@better-auth/oauth-provider": "1.7.22",
     "@better-auth/utils": "0.5.1",
     "@better-fetch/fetch": "1.3.3",
-    "@codelitdev/billing": "0.20.0",
+    "@codelitdev/billing": "0.25.0",
     "@codelitdev/mcp-server-kit": "0.20.0",
     "@codelitdev/oauth-server-kit": "0.24.0",
     "@codelitdev/observability": "0.20.0",

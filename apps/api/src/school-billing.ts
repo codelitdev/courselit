@@ -294,6 +294,7 @@ export type SchoolPlanDto = {
   interval: "month" | "year" | null;
   /** Provider subscription status, for example `active`, `past_due`, `cancelled`. */
   status: string | null;
+  /** The price at each renewal after discounts and before tax. */
   amountMinor: number | null;
   currency: string | null;
   trialEndsAt: string | null;
@@ -382,7 +383,8 @@ export async function readSchoolPlan(input: {
     plan,
     interval: state.billingInterval,
     status: state.subscriptionStatus,
-    amountMinor: offer?.amountMinor ?? null,
+    // What this school pays: a discount code makes it less than the offer.
+    amountMinor: offer ? (state.recurringAmountMinor ?? offer.amountMinor) : null,
     currency: offer?.currency ?? null,
     trialEndsAt: iso(state.providerTrialEndsAt),
     currentPeriodEndsAt: iso(state.currentPeriodEndsAt),

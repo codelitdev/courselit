@@ -65,7 +65,7 @@
         "@better-auth/oauth-provider": "1.7.22",
         "@better-auth/utils": "0.5.1",
         "@better-fetch/fetch": "1.3.3",
-        "@codelitdev/billing": "0.20.0",
+        "@codelitdev/billing": "0.25.0",
         "@codelitdev/mcp-server-kit": "0.20.0",
         "@codelitdev/oauth-server-kit": "0.24.0",
         "@codelitdev/observability": "0.20.0",
@@ -371,7 +371,7 @@
 
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
 
-    "@codelitdev/billing": ["@codelitdev/billing@0.20.0", "", { "dependencies": { "drizzle-orm": "^0.45.2", "nanoid": "^5.1.6", "zod": "^3.25.76" }, "peerDependencies": { "dodopayments": "^2.48.0" }, "optionalPeers": ["dodopayments"], "bin": { "codelit-billing": "bin/codelit-billing.js" } }, "sha512-UMQJKYO42dPjOFHIaddJRtv2uwf3aXDRusRhnzbfc7rSc68qVWF2tQKP1h535ASTVCTQTjmn4Puqwqt2PjAKLQ=="],
+    "@codelitdev/billing": ["@codelitdev/billing@0.25.0", "", { "dependencies": { "drizzle-orm": "^0.45.2", "nanoid": "^5.1.6", "zod": "^3.25.76" }, "peerDependencies": { "dodopayments": "^2.48.0" }, "optionalPeers": ["dodopayments"], "bin": { "codelit-billing": "bin/codelit-billing.js" } }, "sha512-r675mqlmxqnrRZb5IHZ3IlHIuQMMCI1Iw9tN+903KcaEuH+tDVmEd1KAh6wEFxK9EX6LaQXL4mTTpeH/YyI2vw=="],
 
     "@codelitdev/design-system": ["@codelitdev/design-system@0.23.0", "", { "peerDependencies": { "react": ">=18", "react-dom": ">=18" } }, "sha512-EGQD3X2Wcm3N7C9jKh5lc5q6fZ8gtN4FR9M++TXZplXVpSv0e2t9wDXyB8G+LK0Eb15YCO7GWYLonQTDHWBpiA=="],
 
