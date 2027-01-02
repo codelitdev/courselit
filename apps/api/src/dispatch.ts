@@ -1372,6 +1372,7 @@ async function dispatchRequest(
               productPublicId: segment(1),
               lessonPublicId: segment(2),
               mediaPublicId: routeMatch[3] === undefined ? undefined : segment(3),
+              stored: routeMatch[3] === undefined && query.get("stored") === "true",
               viewer: learner
                 ? {
                     kind: "learner",

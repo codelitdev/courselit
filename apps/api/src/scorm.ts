@@ -12,7 +12,13 @@ import { unzipSync } from "fflate";
 import { lessonUnlockAt, replaceLessonMedia, sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
-import { isScorm2004, organizationTitle, tagAttributes } from "./scorm-manifest.js";
+import {
+  isScorm2004,
+  itemObjectives,
+  nextTag,
+  organizationTitle,
+  tagAttributes,
+} from "./scorm-manifest.js";
 import type { AppDb } from "./types.js";
 
 const DEFAULT_SCORM_STATE: Record<string, unknown> = { cmi: {} };
@@ -31,6 +37,8 @@ export type ScormPackageInfoDto = {
   entryPoint: string;
   scoCount: number;
   fileCount: number;
+  /** IDs of the objectives a SCORM 2004 manifest declares for the activity. */
+  objectives: string[];
 };
 
 export type ScormRuntimeInput = {
@@ -78,6 +86,23 @@ class ScormPackageValidationError extends Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+/**
+ * Whether the package itself said the learner finished it. Saved progress alone
+ * doesn't count: packages save as soon as they open.
+ *
+ * SCORM 1.2 has one status, so a failed test replaces "completed" there. SCORM
+ * 2004 reports the two apart; "completed" with "failed" is refused as well, so
+ * the same course behaves alike in both versions and a failed test never earns
+ * a certificate.
+ */
+export function scormReportsCompletion(state: unknown): boolean {
+  const cmi = isRecord(state) && isRecord(state.cmi) ? state.cmi : {};
+  const status12 = isRecord(cmi.core) ? cmi.core.lesson_status : undefined;
+  if (status12 === "completed" || status12 === "passed") return true;
+  if (cmi.success_status === "passed") return true;
+  return cmi.completion_status === "completed" && cmi.success_status !== "failed";
 }
 
 function cloneState(value: unknown): Record<string, unknown> {
@@ -336,6 +361,16 @@ function safeManifestPath(value: string): string | null {
   return segments.join("/");
 }
 
+/** Splits a launch address such as `page.html?content=intro` into the file and
+ * the query string or fragment the package reads when it starts. */
+function launchAddress(href: string): { file: string | null; suffix: string } {
+  const address = href.replaceAll("&amp;", "&");
+  const end = address.search(/[?#]/);
+  return end === -1
+    ? { file: safeManifestPath(address), suffix: "" }
+    : { file: safeManifestPath(address.slice(0, end)), suffix: address.slice(end) };
+}
+
 export function parseScormManifest(bytes: Uint8Array): ScormPackageInfoDto {
   if (bytes.byteLength > MAX_PACKAGE_BYTES) throw new Error("scorm_package_too_large");
   // Only the manifest is unpacked; the other entries are just listed.
@@ -378,29 +413,41 @@ export function parseScormManifest(bytes: Uint8Array): ScormPackageInfoDto {
       .map(([identifier]) => identifier),
   );
   const orderedLaunches: string[] = [];
-  for (const attributes of tagAttributes(manifest, "item")) {
-    const identifierRef = attributeValue(attributes, "identifierref");
+  let objectives: string[] = [];
+  for (
+    let item = nextTag(manifest, "item");
+    item;
+    item = nextTag(manifest, "item", item.end)
+  ) {
+    const identifierRef = attributeValue(item.attributes, "identifierref");
     if (!identifierRef || !scoResourceIds.has(identifierRef)) continue;
     const resource = resourceById.get(identifierRef);
-    if (resource) orderedLaunches.push(resource.href);
+    if (!resource) continue;
+    if (orderedLaunches.length === 0 && version === "2004") {
+      objectives = itemObjectives(manifest, item.end).flatMap(
+        (attributes) => attributeValue(attributes, "objectiveID") ?? [],
+      );
+    }
+    orderedLaunches.push(resource.href);
   }
   if (orderedLaunches.length === 0) {
     const firstResource = [...resourceById.values()].find((resource) => resource.isSco);
     if (firstResource) orderedLaunches.push(firstResource.href);
   }
-  const entryPoint = safeManifestPath(orderedLaunches[0] ?? "");
-  if (!entryPoint) throw new Error("scorm_entry_point_missing");
-  if (!fileNames.some((name) => name.toLowerCase() === entryPoint.toLowerCase())) {
+  const { file, suffix } = launchAddress(orderedLaunches[0] ?? "");
+  if (!file) throw new Error("scorm_entry_point_missing");
+  if (!fileNames.some((name) => name.toLowerCase() === file.toLowerCase())) {
     throw new ScormPackageValidationError("scorm_entry_point_not_found", {
-      entryPoint,
+      entryPoint: file,
     });
   }
   return {
     version,
     title: organizationTitle(manifest) ?? "Untitled SCORM Course",
-    entryPoint,
+    entryPoint: file + suffix,
     scoCount: orderedLaunches.length,
     fileCount: fileNames.length,
+    objectives: [...new Set(objectives)],
   };
 }
 
@@ -479,6 +526,7 @@ export async function processScormPackage(
       version: packageInfo.version,
       scoCount: packageInfo.scoCount,
       fileCount: packageInfo.fileCount,
+      objectives: packageInfo.objectives,
     };
     await db.transaction(async (tx) => {
       await tx

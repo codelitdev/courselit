@@ -30,7 +30,7 @@ Each course has its own template, so you can give every course its own wording.
 
 ## When a learner gets a certificate
 
-CourseLit issues the certificate when a learner has completed every live lesson in the course. Lessons count as completed when the learner selects **Mark complete**. Quizzes must be passed first, and SCORM lessons must have been used.
+CourseLit issues the certificate when a learner has completed every live lesson in the course. Lessons count as completed when the learner selects **Mark complete**. Quizzes must be passed first, and SCORM packages must report that the learner completed or passed them.
 
 A course with no live lessons never issues certificates. Each learner receives one certificate per course. If you add new live lessons later, learners who already have a certificate keep it.
 

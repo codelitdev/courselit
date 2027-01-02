@@ -86002,7 +86002,7 @@
     },
     "/v1/public/{schoolId}/products/{productId}/lessons/{lessonId}/media": {
       "get": {
-        "description": "Returns the URL and file details of a lesson's main video, audio, document or other file. Free preview lessons are open to everyone; other lessons need a signed-in learner with access and are refused with `not_enrolled`, or with `lesson_locked` and the `availableAt` time when they open later. Links to private files are temporary, so request them again when needed. Lesson ids come from `GET /v1/public/{schoolId}/products/{productId}`.",
+        "description": "Returns the URL and file details of a lesson's main video, audio, document or other file. Free preview lessons are open to everyone; other lessons need a signed-in learner with access and are refused with `not_enrolled`, or with `lesson_locked` and the `availableAt` time when they open later. Links to private files are temporary, so request them again when needed. With `stored=true` only access and the file's details are checked and no fresh link is made, so the `url` of a private file may not open. Lesson ids come from `GET /v1/public/{schoolId}/products/{productId}`.",
         "summary": "Get public lesson media",
         "tags": [
           "Public Website"
@@ -86032,6 +86032,17 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "stored",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           }
         ],
@@ -87904,7 +87915,7 @@
     },
     "/v1/lessons/{lessonId}/scorm/process": {
       "post": {
-        "description": "Reads an uploaded SCORM package, sets it as the lesson's file in place of any earlier one, and returns its version, title and entry point. Needs a `lessonId` of a SCORM lesson from `GET /v1/products/{productId}` and the `mediaId` of the zip file from `POST /v1/media`. Refused with `plan_required` when the school's plan doesn't include SCORM, `scorm_package_too_large` above 300 MB, and `scorm_manifest_missing` or `scorm_entry_point_not_found` for a broken package.",
+        "description": "Reads an uploaded SCORM package, sets it as the lesson's file in place of any earlier one, and returns its version, title and entry point. When `scoCount` is above 1, learners can only open the first activity. Needs a `lessonId` of a SCORM lesson from `GET /v1/products/{productId}` and the `mediaId` of the zip file from `POST /v1/media`. Refused with `plan_required` when the school's plan doesn't include SCORM, `scorm_package_too_large` above 300 MB, and `scorm_manifest_missing` or `scorm_entry_point_not_found` for a broken package.",
         "summary": "Process SCORM package",
         "tags": [
           "Products & Courses"
@@ -87977,6 +87988,12 @@
                           "type": "integer",
                           "minimum": 0,
                           "exclusiveMinimum": 0
+                        },
+                        "objectives": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -87984,7 +88001,8 @@
                         "title",
                         "entryPoint",
                         "scoCount",
-                        "fileCount"
+                        "fileCount",
+                        "objectives"
                       ]
                     }
                   },
@@ -102247,7 +102265,7 @@
     },
     "/v1/learner/lessons/{lessonId}/complete": {
       "post": {
-        "description": "Marks a lesson complete for the signed-in learner; completing a course's last lesson also issues its certificate, if it has one, and returns its id. Needs access to the lesson's product. Refused with `need_to_pass` until the lesson's quiz is passed, `live_session_not_started` before its last live session begins, `scorm_content_incomplete` until its SCORM package has saved progress, and `lesson_locked` before it opens.",
+        "description": "Marks a lesson complete for the signed-in learner; completing a course's last lesson also issues its certificate, if it has one, and returns its id. Needs access to the lesson's product. Refused with `need_to_pass` until the lesson's quiz is passed, `live_session_not_started` before its last live session begins, `scorm_content_incomplete` until its SCORM package reports that the learner completed or passed it, and while it reports a failed test, and `lesson_locked` before it opens.",
         "summary": "Mark a lesson complete",
         "tags": [
           "Learners"

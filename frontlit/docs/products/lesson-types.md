@@ -139,6 +139,6 @@ Learners open lessons in the course viewer. A page shows its blocks in order, st
 
 - A page with a quiz can be marked complete only after the learner passes the quiz. Otherwise they see "Pass the quiz to complete this lesson."
 - A page with a [live session](#live-session) can be marked complete only after the session has started.
-- A SCORM lesson can be marked complete only after the package has reported progress.
+- A SCORM lesson can be marked complete only after the package reports that the learner completed or passed it.
 
 Completing every live lesson finishes the course and, when [certificates](/docs/products/certificates) are on, issues the certificate.

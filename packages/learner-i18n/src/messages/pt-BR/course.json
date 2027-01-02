@@ -67,7 +67,7 @@
   },
   "completionErrors": {
     "needToPass": "Passe no quiz para concluir esta aula.",
-    "scormIncomplete": "Termine a atividade SCORM para concluir esta aula.",
+    "scormIncomplete": "A atividade SCORM ainda não informou que você a terminou. Conclua a atividade, passe no teste, se houver, e tente novamente.",
     "liveSessionNotStarted": "Você poderá concluir esta aula quando a sessão ao vivo começar.",
     "signIn": "Entre para concluir esta aula.",
     "notYet": "Esta aula ainda não pode ser concluída.",
