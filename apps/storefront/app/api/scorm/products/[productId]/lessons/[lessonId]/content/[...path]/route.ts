@@ -78,7 +78,18 @@ async function readRange(filePath: string, { start, end }: ByteRange) {
   }
 }
 
-async function extractPackage(mediaId: string, url: string): Promise<void> {
+/** The package can't be read right now; trying again later may work. */
+class PackageUnavailableError extends Error {}
+
+/**
+ * Unpacks a package the first time it is opened. `packageUrl` is only called
+ * then: a fresh link costs a call to the media service, whose request limit is
+ * shared by every school, and a package can have hundreds of files.
+ */
+async function extractPackage(
+  mediaId: string,
+  packageUrl: () => Promise<string>,
+): Promise<void> {
   const packageDir = path.join(CACHE_ROOT, mediaId);
   const marker = path.join(packageDir, ".extracted");
   try {
@@ -94,11 +105,14 @@ async function extractPackage(mediaId: string, url: string): Promise<void> {
   } catch {
     for (let attempt = 0; attempt < 120; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 250));
+      // Read before the marker: the extractor writes that before it unlocks.
+      const extracting = await stat(lock).catch(() => null);
       try {
         await stat(marker);
         return;
       } catch {
-        // Keep waiting for the extractor.
+        // Keep waiting for the extractor, unless it gave up.
+        if (!extracting) throw new PackageUnavailableError("scorm_extraction_failed");
       }
     }
     throw new Error("scorm_extraction_timeout");
@@ -110,7 +124,7 @@ async function extractPackage(mediaId: string, url: string): Promise<void> {
     } catch {
       // Continue with extraction after acquiring the lock.
     }
-    const response = await fetch(url, { redirect: "follow" });
+    const response = await fetch(await packageUrl(), { redirect: "follow" });
     if (!response.ok) throw new Error("scorm_package_fetch_failed");
     const contentLength = Number(response.headers.get("content-length") ?? 0);
     if (contentLength > MAX_PACKAGE_BYTES) throw new Error("scorm_package_too_large");
@@ -124,11 +138,16 @@ async function extractPackage(mediaId: string, url: string): Promise<void> {
   }
 }
 
-async function getMediaUrl(
+/**
+ * Checks that the learner can open the lesson and returns its package, or null
+ * when they can't. With `stored`, no fresh download link is made.
+ */
+async function getPackageMedia(
   request: NextRequest,
   schoolId: string,
   productId: string,
   lessonId: string,
+  { stored }: { stored: boolean },
 ) {
   const headers = new Headers(forwardedForHeaders(request.headers));
   const cookieName = request.cookies.get(SECURE_LEARNER_SESSION_COOKIE)?.value
@@ -139,9 +158,12 @@ async function getMediaUrl(
     headers.set("cookie", `${cookieName}=${learnerSession}`);
   }
   const response = await fetch(
-    `${API_URL}/v1/public/${encodeURIComponent(schoolId)}/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lessonId)}/media`,
+    `${API_URL}/v1/public/${encodeURIComponent(schoolId)}/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lessonId)}/media${stored ? "?stored=true" : ""}`,
     { headers, cache: "no-store" },
   );
+  if (response.status === 429 || response.status >= 500) {
+    throw new PackageUnavailableError("scorm_media_lookup_failed");
+  }
   if (!response.ok) return null;
   return (await response.json()) as {
     id: string;
@@ -169,12 +191,19 @@ export async function GET(
     if (school.status === "unknown" || school.status === "offline") {
       return NextResponse.json({ message: "SCORM package not found" }, { status: 404 });
     }
-    const media = await getMediaUrl(request, school.schoolId, productId, lessonId);
+    const readMedia = (stored: boolean) =>
+      getPackageMedia(request, school.schoolId, productId, lessonId, { stored });
+    const media = await readMedia(true);
     if (!media) return NextResponse.json({ message: "SCORM package not found" }, { status: 404 });
     if (media.lessonType !== undefined && media.lessonType !== "scorm") {
       return NextResponse.json({ message: "SCORM package not found" }, { status: 404 });
     }
-    await extractPackage(media.id, media.url);
+    await extractPackage(media.id, async () => {
+      const fresh = await readMedia(false);
+      // The package was replaced, or access ended, since the check above.
+      if (fresh?.id !== media.id) throw new PackageUnavailableError("scorm_package_changed");
+      return fresh.url;
+    });
     const file = await findFileCaseInsensitive(path.join(CACHE_ROOT, media.id), requestedPath);
     if (!file) return NextResponse.json({ message: "File not found in SCORM package" }, { status: 404 });
     const contentType = MIME_TYPES[path.extname(requestedPath).toLowerCase()] ?? "application/octet-stream";
@@ -217,6 +246,9 @@ export async function GET(
     });
   } catch (error) {
     console.error("SCORM content fetch error", error);
+    if (error instanceof PackageUnavailableError) {
+      return NextResponse.json({ message: "Unable to load SCORM content" }, { status: 503 });
+    }
     return NextResponse.json({ message: "Unable to load SCORM content" }, { status: 502 });
   }
 }

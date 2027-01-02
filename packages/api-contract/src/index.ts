@@ -2425,6 +2425,7 @@ export const scormPackageInfoSchema = z.object({
   entryPoint: z.string(),
   scoCount: z.number().int().positive(),
   fileCount: z.number().int().positive(),
+  objectives: z.array(z.string()),
 });
 export const processScormPackageBodySchema = z.object({
   mediaId: z.string().min(1),
@@ -7973,6 +7974,8 @@ export const contract = c.router({
       productId: z.string(),
       lessonId: z.string(),
     }),
+    /** `stored`: answer from our own records, without making fresh links. */
+    query: z.object({ stored: z.enum(["true", "false"]).optional() }),
     responses: {
       200: learnerLessonMediaSchema,
       401: platformErrorSchema,

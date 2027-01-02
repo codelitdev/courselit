@@ -2,7 +2,7 @@
 
 import { MediaUploadDialog, type SelectedMedia } from "@frontlit/media-uploader";
 import { CourseLitLoadingIcon } from "@/components/loading";
-import { CheckCircle, FileWarning, Package, Upload } from "lucide-react";
+import { CheckCircle, FileWarning, Package, TriangleAlert, Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/codelit/button";
 import {
@@ -11,6 +11,7 @@ import {
   mediaMatchesAcceptedTypes,
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
+import { scormActivitiesWarning } from "@/lib/scorm-activities";
 import type { LessonContent, School } from "./product-types";
 
 const SCORM_PACKAGE_SIZE_LIMIT = 300 * 1024 * 1024;
@@ -117,6 +118,7 @@ export function ScormLessonUpload({
           entryPoint: string;
           scoCount: number;
           fileCount: number;
+          objectives: string[];
         };
       };
       if (!processed.packageInfo) {
@@ -131,6 +133,7 @@ export function ScormLessonUpload({
         version: processed.packageInfo.version,
         scoCount: processed.packageInfo.scoCount,
         fileCount: processed.packageInfo.fileCount,
+        objectives: processed.packageInfo.objectives,
       };
       const lessonResponse = await fetch(
         `/api/v1/lessons/${encodeURIComponent(lessonId)}`,
@@ -182,6 +185,7 @@ export function ScormLessonUpload({
   const packageVersion = typeof content.version === "string" ? content.version : null;
   const packageFileCount =
     typeof content.fileCount === "number" ? content.fileCount : null;
+  const warning = scormActivitiesWarning(content.scoCount);
 
   return (
     <div className="space-y-4">
@@ -205,6 +209,15 @@ export function ScormLessonUpload({
             </div>
           </div>
           <CheckCircle className="size-5 text-green-500" />
+        </div>
+      ) : null}
+      {warning ? (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          {warning}
         </div>
       ) : null}
       <div>

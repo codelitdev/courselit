@@ -16,6 +16,8 @@ SCORM lessons you already added keep playing. If you try to replace a package, y
 
 - Export your content as a SCORM 1.2 or SCORM 2004 package in ZIP format.
 - Keep the package under 300 MB.
+- Export the course as a single activity. When a package has several, learners can open only the first.
+- Turn on completion reporting in your authoring tool, for example "completed" after the last slide or "passed" after a quiz. Learners can't finish the lesson without it.
 - The package must contain an `imsmanifest.xml` file with an entry point (a launch file) listed in it.
 - Upload only packages you trust. A package runs its own code in the browser of every learner who opens it, on your school's site.
 
@@ -36,6 +38,8 @@ On the **Content** tab, select **Add lesson** in a section, choose **SCORM** in 
 ### Upload the package
 
 Under **SCORM package**, select **Upload SCORM package** and choose your ZIP file in the dialog **Select SCORM package**. CourseLit checks the package and shows its title, version and file count, for example "Version 1.2 · 42 files". The lesson can go live once its package is uploaded.
+
+If the package has more than one activity, you see a warning with their number. You can still use the package, but learners can only open the first activity. Export the course as a single activity, or add a SCORM lesson for each one.
 
 </Step>
 
@@ -65,10 +69,21 @@ CourseLit tells you why the package was rejected:
 
 Learners see a **Enter SCORM content** button that opens the activity in a separate window. CourseLit saves their progress in the package, so they can leave and return.
 
-A learner cannot select **Mark complete** on a SCORM lesson until the package has reported progress, such as a completed status or recorded interaction. Learners see "Finish the SCORM activity to complete this lesson."
+**Mark complete** works once the package reports that the learner finished:
+
+| Package | What it must report |
+| --- | --- |
+| SCORM 1.2 | A lesson status of "completed" or "passed" |
+| SCORM 2004 | A success status of "passed", or a completion status of "completed" without a success status of "failed" |
+
+Opening the package or saving progress in it isn't enough, and neither is a failed test. Until then, learners see "The SCORM activity hasn't reported that you finished it. Complete it, and pass its test if it has one, then try again." They can go back in and continue or retake the test, if the package allows it.
+
+A SCORM 1.2 package that closes its session without ever setting a status counts as completed, as the SCORM 1.2 standard says. If the package says on closing that the learner will come back later, the lesson stays unfinished.
+
+A lesson that a learner already completed stays completed, whatever the package reports later.
 
 SCORM lessons count like any other lesson towards finishing a course. See [Certificates](/docs/products/certificates).
 
 ## Before you sell a SCORM course
 
-Test your package as a learner before you sell the course. [Invite yourself](/docs/products/customers) with a second email address and work through the lesson.
+Test your package as a learner before you sell the course. [Invite yourself](/docs/products/customers) with a second email address and work through the lesson to the end. Check that **Mark complete** is refused when you leave early and works when you finish.

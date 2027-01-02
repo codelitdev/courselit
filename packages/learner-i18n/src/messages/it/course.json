@@ -67,7 +67,7 @@
   },
   "completionErrors": {
     "needToPass": "Supera il quiz per completare questa lezione.",
-    "scormIncomplete": "Termina l'attività SCORM per completare questa lezione.",
+    "scormIncomplete": "L'attività SCORM non ha ancora segnalato che l'hai terminata. Completala, supera il test se ce n'è uno, poi riprova.",
     "liveSessionNotStarted": "Potrai completare questa lezione quando inizia la sessione dal vivo.",
     "signIn": "Accedi per completare questa lezione.",
     "notYet": "Questa lezione non può ancora essere completata.",

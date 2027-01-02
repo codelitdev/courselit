@@ -12,6 +12,7 @@ import { learnerHeaders } from "@/lib/school";
 import {
   createScormApis,
   prepareScormState,
+  scormLaunchUrl,
   type ScormState,
   setNestedValue,
 } from "@/lib/scorm-runtime";
@@ -21,10 +22,13 @@ export function ScormViewer({
   productId,
   lessonId,
   launchUrl,
+  objectives,
 }: {
   productId: string;
   lessonId: string;
   launchUrl: string;
+  /** IDs of the objectives the package's manifest declares. */
+  objectives: string[];
 }) {
   const t = useTranslations("course");
   const tLayout = useTranslations("layout");
@@ -34,6 +38,8 @@ export function ScormViewer({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const scormState = useRef<ScormState>({ cmi: {} });
   const sessionActive = useRef(false);
+  const objectivesRef = useRef(objectives);
+  objectivesRef.current = objectives;
   const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const runtimeUrl = `/api/v1/learner/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lessonId)}/scorm/runtime`;
@@ -75,7 +81,7 @@ export function ScormViewer({
           throw new TypeError("scorm_runtime_load_failed");
         }
         scormState.current = loaded as ScormState;
-        prepareScormState(scormState.current, learner);
+        prepareScormState(scormState.current, learner, objectivesRef.current);
         setIsDataLoaded(true);
       })
       // Starting without the saved progress would overwrite it with a new
@@ -123,12 +129,7 @@ export function ScormViewer({
   }, [runtimeUrl, saves, send]);
 
   const openInPopup = useCallback(() => {
-    const contentPath = launchUrl
-      .split("/")
-      .filter(Boolean)
-      .map((part) => encodeURIComponent(part))
-      .join("/");
-    const url = `/api/scorm/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lessonId)}/content/${contentPath}`;
+    const url = scormLaunchUrl(productId, lessonId, launchUrl);
     window.open(url, "scorm_content", "width=1200,height=800,resizable=yes,scrollbars=yes");
   }, [launchUrl, lessonId, productId]);
 

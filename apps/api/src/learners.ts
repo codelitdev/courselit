@@ -23,6 +23,7 @@ import {
 import { notifyFreeEnrolment } from "./purchase-notifications.js";
 import { queueAccessGrantedEmail, queueLeadMagnetEmail } from "./school-emails.js";
 import { type LearnerProfileFields, readLearnerProfile } from "./learner-profile.js";
+import { scormReportsCompletion } from "./scorm.js";
 import { type SendLitConfig, sendLitConfig } from "./sendlit-client.js";
 import { type MarketingConsent, MarketingConsentSource } from "./marketing-consent.js";
 import {
@@ -238,6 +239,11 @@ export async function getLearnerLessonMedia(
      * apply, and media the lesson doesn't reference is not found (L5).
      */
     mediaPublicId?: string;
+    /**
+     * Answers from the stored record, without asking the media service for
+     * fresh links. For callers that only need the access check and the id.
+     */
+    stored?: boolean;
     viewer: LessonMediaViewer;
   },
   now: Date,
@@ -357,7 +363,9 @@ export async function getLearnerLessonMedia(
   // Private files need fresh signed URLs. Videos and audio are read live too,
   // because their HLS, MP4 and captions appear after the upload; a public one
   // that can't be read live still plays from its stored URL.
-  const live = media.accessPolicy === "private" || media.kind === "video" || media.kind === "audio";
+  const live =
+    !input.stored &&
+    (media.accessPolicy === "private" || media.kind === "video" || media.kind === "audio");
   let liveAsset: MediaLitAsset | null = null;
   if (live) {
     try {
@@ -1829,27 +1837,19 @@ export async function completeLesson(
         ),
       )
       .limit(1);
-    const runtime = runtimeRows[0]?.state;
-    const cmi =
-      runtime && typeof runtime.cmi === "object" && runtime.cmi !== null
-        ? (runtime.cmi as Record<string, unknown>)
-        : null;
-    const core =
-      cmi?.core && typeof cmi.core === "object" && cmi.core !== null
-        ? (cmi.core as Record<string, unknown>)
-        : null;
-    const status12 = core?.lesson_status;
-    const completion2004 = cmi?.completion_status;
-    const success2004 = cmi?.success_status;
-    const hasCompletionStatus =
-      status12 === "completed" ||
-      status12 === "passed" ||
-      completion2004 === "completed" ||
-      success2004 === "passed";
-    const hasInteractionData = Boolean(
-      cmi?.suspend_data || core?.session_time || core?.exit,
-    );
-    if (!hasCompletionStatus && !hasInteractionData) {
+    // A lesson completed earlier stays complete, whatever the package says now.
+    const completedRows = await db
+      .select({ id: schema.lessonProgress.id })
+      .from(schema.lessonProgress)
+      .where(
+        and(
+          eq(schema.lessonProgress.membershipId, membership.id),
+          eq(schema.lessonProgress.lessonId, row.lesson.id),
+          isNotNull(schema.lessonProgress.completedAt),
+        ),
+      )
+      .limit(1);
+    if (!completedRows[0] && !scormReportsCompletion(runtimeRows[0]?.state)) {
       return {
         ok: false,
         error: createPlatformError("validation_failed", {

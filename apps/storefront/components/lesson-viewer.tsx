@@ -121,7 +121,8 @@ export function LessonMediaContent({
       ? `/api/v1/preview/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lesson.id)}/media`
       : publicApiPath(
           schoolId,
-          `/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lesson.id)}/media`,
+          // A SCORM package opens from our own copy, so it needs no fresh link.
+          `/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lesson.id)}/media${lesson.type === "scorm" ? "?stored=true" : ""}`,
         );
     void fetch(base, {
       credentials: "include",
@@ -155,7 +156,7 @@ export function LessonMediaContent({
     return () => {
       active = false;
     };
-  }, [lesson.id, lesson.mediaId, previewToken, productId, schoolId]);
+  }, [lesson.id, lesson.mediaId, lesson.type, previewToken, productId, schoolId]);
 
   if (loading) return <CourseLitLoading label={t("lesson.loadingMedia")} />;
   if (failed || !media)
@@ -176,8 +177,16 @@ export function LessonMediaContent({
       lesson.content && typeof lesson.content.launchUrl === "string"
         ? lesson.content.launchUrl
         : "index.html";
+    const objectives = Array.isArray(lesson.content?.objectives)
+      ? lesson.content.objectives.filter((id): id is string => typeof id === "string")
+      : [];
     return (
-      <ScormViewer productId={productId} lessonId={lesson.id} launchUrl={launchUrl} />
+      <ScormViewer
+        productId={productId}
+        lessonId={lesson.id}
+        launchUrl={launchUrl}
+        objectives={objectives}
+      />
     );
   }
   const label = mediaFileButtonLabel(t, media.fileName, compact);

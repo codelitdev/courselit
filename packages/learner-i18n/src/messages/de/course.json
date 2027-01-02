@@ -67,7 +67,7 @@
   },
   "completionErrors": {
     "needToPass": "Bestehe das Quiz, um diese Lektion abzuschließen.",
-    "scormIncomplete": "Schließ die SCORM-Aktivität ab, um diese Lektion abzuschließen.",
+    "scormIncomplete": "Die SCORM-Aktivität hat noch nicht gemeldet, dass du sie abgeschlossen hast. Schließ sie ab, bestehe den Test, falls es einen gibt, und versuch es dann erneut.",
     "liveSessionNotStarted": "Du kannst diese Lektion abschließen, sobald die Live-Sitzung beginnt.",
     "signIn": "Melde dich an, um diese Lektion abzuschließen.",
     "notYet": "Diese Lektion kann noch nicht abgeschlossen werden.",

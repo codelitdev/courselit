@@ -67,7 +67,7 @@
   },
   "completionErrors": {
     "needToPass": "Pass the quiz to complete this lesson.",
-    "scormIncomplete": "Finish the SCORM activity to complete this lesson.",
+    "scormIncomplete": "The SCORM activity hasn't reported that you finished it. Complete it, and pass its test if it has one, then try again.",
     "liveSessionNotStarted": "You can mark this lesson complete once the live session starts.",
     "signIn": "Sign in to complete this lesson.",
     "notYet": "This lesson can't be completed yet.",

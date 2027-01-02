@@ -50,6 +50,17 @@ export function organizationTitle(manifest: string): string | null {
   return stripTags(manifest.slice(title.end, close.index)).trim() || null;
 }
 
+/**
+ * The attributes of each objective declared by the item whose opening tag ends
+ * at `itemEnd`. Manifests name them with or without a namespace prefix.
+ */
+export function itemObjectives(manifest: string, itemEnd: number): string[] {
+  const boundary = /<\/?item\b/gi;
+  boundary.lastIndex = itemEnd;
+  const own = manifest.slice(itemEnd, boundary.exec(manifest)?.index);
+  return [...tagAttributes(own, "(?:\\w+:)?(?:primaryObjective|objective)")];
+}
+
 /** Whether the manifest is SCORM 2004, from its namespaces or schema version. */
 export function isScorm2004(manifest: string): boolean {
   if (/adlcp_v1p3|adlseq_v1p3|adlnav_v1p3|imsss/i.test(manifest)) return true;
