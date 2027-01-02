@@ -18,6 +18,10 @@
 - If a browser tool is available, see if you can automatically take relevant screenshots and include them in the documentation.
 - All workspace packages under `packages/` should use Tailwind 4 for the styling.
 
+## Website pages
+
+- The website's pages are in `frontlit/pages`, published by FrontLit. The comparison pages (`courselit-vs-*`, `compare`, `course-platform-fees`) and integration pages (`*-integration`, `integrations`) are generated: never edit their JSON. Change the data in `scripts/website`, run the matching `build.mjs`, and commit both. See `scripts/website/README.md`. Edit every other page directly.
+
 ## Billing segregation
 - `@codelitdev/billing` remains only for CourseLit platform plans and school subscriptions.
 - The school payment provider contract live under learner commerce and use school-owned gateway credentials only.
