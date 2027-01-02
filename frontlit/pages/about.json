@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "About CourseLit: the open-source course platform",
   "description": "CourseLit is built by CodeLit with one goal: an affordable, open-source alternative to costly course and membership platforms. Open source since 2019.",
+  "socialImage": {
+    "url": "../assets/social/about.png",
+    "alt": "CourseLit: The WordPress of course and membership platforms"
+  },
   "layout": [
     {
       "name": "hero",

@@ -1,7 +1,11 @@
 {
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Accept payments for courses with no fee on sales",
-  "description": "Connect your own Stripe or Razorpay account and sell with one-time, subscription or instalment plans. CourseLit takes no cut of your sales.",
+  "description": "Sell with one-time, subscription or instalment plans, free trials and discount codes. Paid to your own Stripe or Razorpay, with no fee from us.",
+  "socialImage": {
+    "url": "../assets/social/payments.png",
+    "alt": "CourseLit: Get paid directly, with no fee on your sales"
+  },
   "layout": [
     {
       "name": "hero",
@@ -78,7 +82,7 @@
           },
           {
             "title": "Subscription",
-            "description": "A recurring payment, monthly or yearly, for as long as the learner stays.",
+            "description": "A recurring payment, monthly or yearly, for as long as the learner stays. Add a free trial if you like.",
             "icon": "RefreshCw"
           },
           {
@@ -87,6 +91,39 @@
             "icon": "CalendarDays"
           }
         ]
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "cssId": "sell-more",
+        "layout": "grid",
+        "title": "Tools that help you *sell more*",
+        "description": "Included on every plan.",
+        "items": [
+          {
+            "title": "Discount codes",
+            "description": "Take off a percentage or a fixed amount. Set dates and limits, and share a link that applies the code for the learner.",
+            "icon": "TicketPercent"
+          },
+          {
+            "title": "Order bumps",
+            "description": "Offer one more product at checkout, at a special price if you like. Learners add it with a single tick.",
+            "icon": "ShoppingCart"
+          },
+          {
+            "title": "Free trials",
+            "description": "Let people start a subscription free for 1 to 90 days. CourseLit reminds them before the first payment.",
+            "icon": "Hourglass"
+          }
+        ]
+      }
+    },
+    {
+      "name": "content",
+      "settings": {
+        "title": "See what *works*",
+        "body": "See how often each discount code is used and how much it has sold. For order bumps, see how many buyers took the offer and what it earned.\n\nProduct analytics show sales and free trials, so you can tell which offers bring people in.\n\n[Selling tools in the docs](/docs/sales)"
       }
     },
     {
@@ -113,6 +150,14 @@
           {
             "question": "Does CourseLit take a percentage of my sales?",
             "answer": "No. CourseLit charges no fee on your sales on any plan. Your payment provider's own fees still apply."
+          },
+          {
+            "question": "Which plans can have a free trial?",
+            "answer": "Monthly and yearly subscription plans. A trial lasts 1 to 90 days, and each learner gets one. With Stripe, nothing is charged when it starts. With Razorpay, the learner approves a ₹5 payment that is refunded straight away."
+          },
+          {
+            "question": "Which plans can have an order bump?",
+            "answer": "One-time plans. Each plan can offer one other course or download."
           },
           {
             "question": "Can I sell before connecting a provider?",

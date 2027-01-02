@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "SCORM lessons for your online courses",
   "description": "Upload a SCORM 1.2 or 2004 ZIP package to a course. CourseLit remembers each learner's progress, and the lesson counts toward course completion.",
+  "socialImage": {
+    "url": "../assets/social/scorm.png",
+    "alt": "CourseLit: Deliver SCORM packages inside your courses"
+  },
   "layout": [
     {
       "name": "hero",
@@ -16,7 +20,7 @@
           "gradientMaskImage": "linear-gradient(black 75%, transparent)"
         },
         "layout": "centered",
-        "preTitle": "SCORM 1.2 and 2004. Alpha.",
+        "preTitle": "SCORM 1.2 and 2004",
         "title": "Deliver SCORM packages *inside your courses*",
         "description": "Add a package from your authoring tool as a lesson. Learners launch it, leave and come back where they stopped, and it counts toward finishing the course.",
         "buttonCaption": "Start free trial",
@@ -83,16 +87,16 @@
       "settings": {
         "cssId": "requirements",
         "title": "What your package needs",
-        "body": "- A SCORM 1.2 or SCORM 2004 package in ZIP format\n- Under 300 MB\n- An `imsmanifest.xml` file at the top level of the ZIP, with an entry point (a launch file) listed in it\n\nIf a package is rejected, CourseLit tells you why, for example that the manifest or the launch file is missing.\n\nA learner cannot mark a SCORM lesson complete until the package has reported progress, such as a completed status or a recorded interaction.\n\n[Certificates](/docs/products/certificates)",
+        "body": "- A SCORM 1.2 or SCORM 2004 package in ZIP format\n- Under 300 MB\n- One activity that reports to SCORM, which is how most authoring tools export a course. Packages with only files and no tracking aren't supported\n- An `imsmanifest.xml` file at the top level of the ZIP, with an entry point (a launch file) listed in it\n\nIf a package is rejected, CourseLit tells you why, for example that the manifest or the launch file is missing.\n\nA learner cannot mark a SCORM lesson complete until the package reports that they completed or passed it. Turn on completion reporting when you export.\n\n[Certificates](/docs/products/certificates)",
         "alignment": "right"
       }
     },
     {
       "name": "content",
       "settings": {
-        "cssId": "alpha",
-        "title": "Honest about Alpha",
-        "body": "The SCORM lesson type is marked **Alpha** in the lesson editor. Before you sell a SCORM course, invite yourself with a second email address and work through the lesson as a learner.\n\nOn the cloud, SCORM is part of the **Business** plan. Self-hosted CourseLit includes it with every other feature.\n\n[See pricing](/pricing)"
+        "cssId": "before-you-sell",
+        "title": "Check it *before you sell*",
+        "body": "Every authoring tool exports a little differently. Invite yourself with a second email address and work through the lesson as a learner.\n\n- **Packages with several activities:** only the first one opens. Export them as one activity, or upload each as its own lesson.\n- **Scores:** the package keeps its own score. CourseLit shows whether the lesson is complete, not the score.\n- **Completion:** learners mark the lesson complete themselves once the package reports that they completed or passed it. A failed test doesn't count. Some packages report completion as soon as they open, so leave early once and check that **Mark complete** is refused.\n\nOn the cloud, SCORM is part of the **Business** plan. Self-hosted CourseLit includes it with every other feature.\n\n[See pricing](/pricing)"
       }
     },
     {
@@ -107,15 +111,15 @@
           },
           {
             "question": "Do SCORM lessons count toward certificates?",
-            "answer": "Yes. A course issues its certificate when the learner has completed every live lesson, and a SCORM lesson counts once the package has reported progress."
+            "answer": "Yes. A course issues its certificate when the learner has completed every live lesson. Learners can mark a SCORM lesson complete once the package reports that they completed or passed it."
           },
           {
             "question": "Which plan includes SCORM?",
             "answer": "Business on the cloud. Self-hosted CourseLit includes it with every other feature."
           },
           {
-            "question": "Is SCORM ready for production?",
-            "answer": "The lesson type is marked Alpha. Test your package as a learner before you sell the course."
+            "question": "Will my package work?",
+            "answer": "Packages with one activity should, and that's how most authoring tools export. If yours has several activities, only the first one opens. Test it as a learner before you sell the course."
           }
         ]
       }

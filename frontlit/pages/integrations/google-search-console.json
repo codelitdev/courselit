@@ -1,0 +1,125 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Google Search Console for your online school",
+  "description": "Verify your CourseLit school in Google Search Console with a DNS record, submit the sitemap that's made for you, and see what people search to find you.",
+  "socialImage": {
+    "url": "../../assets/social/integrations/google-search-console.png",
+    "alt": "CourseLit: CourseLit and Google Search Console"
+  },
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "normal",
+        "alignment": "right",
+        "mediaRadius": 6,
+        "media": {
+          "url": "../../assets/integrations/google-search-console.webp",
+          "alt": "CourseLit connected to Google Search Console"
+        },
+        "preTitle": "Integration",
+        "title": "CourseLit and *Google Search Console*",
+        "titleLevel": "h1",
+        "description": "See the searches that bring people to your courses, and tell Google about your pages.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See the steps",
+        "secondaryButtonAction": "#steps"
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "cssId": "steps",
+        "layout": "numbered",
+        "title": "Set it up",
+        "description": "",
+        "items": [
+          {
+            "title": "Connect your own domain",
+            "description": "In CourseLit, open Website, then Settings, then Domain, and follow the steps. Skip this if it's done."
+          },
+          {
+            "title": "Verify the domain",
+            "description": "In Search Console, add a Domain property. Copy the TXT record it shows into your domain's DNS settings, then click Verify."
+          },
+          {
+            "title": "Submit your sitemap",
+            "description": "Open Sitemaps and enter your school's address followed by /sitemap.xml."
+          }
+        ]
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "details",
+        "verticalPadding": "py-8",
+        "contentType": "script",
+        "content": "<div class=\"cl-int\">\n<style>\n.cl-int{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.09);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:46rem;margin:0 auto;line-height:1.5}\n:host(.dark) .cl-int,.dark .cl-int{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.12)}\n.cl-int *{box-sizing:border-box}\n.cl-int .cl-card{border:1px solid var(--cl-border);border-radius:18px;background:var(--cl-card);overflow:hidden}\n.cl-int dl{margin:0}\n.cl-int .cl-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 20px;padding:14px 22px;border-bottom:1px solid var(--cl-border)}\n.cl-int .cl-row:last-child{border-bottom:0}\n.cl-int dt{color:var(--cl-muted-fg)}\n.cl-int dd{margin:0;font-weight:500;overflow-wrap:anywhere}\n.cl-int .cl-dlg{padding:22px}\n.cl-int .cl-dlg p{margin:0}\n.cl-int .cl-h{font-weight:600;font-size:1.1rem;margin-bottom:16px!important}\n.cl-int .cl-l{font-weight:600;font-size:.9rem;margin:16px 0 6px!important}\n.cl-int .cl-in{border:1px solid var(--cl-border);border-radius:12px;padding:10px 14px}\n.cl-int pre{margin:0;border:1px solid var(--cl-border);border-radius:12px;padding:12px 14px;font-family:\"fl-spline-sans-mono\",\"Spline Sans Mono\",ui-monospace,monospace;font-size:.8rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--cl-muted-fg)}\n.cl-int .cl-opts{display:flex;flex-wrap:wrap;gap:8px}\n.cl-int .cl-opt{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--cl-border);border-radius:12px;padding:8px 14px;color:var(--cl-muted-fg)}\n.cl-int .cl-opt i{width:14px;height:14px;border-radius:50%;border:1.5px solid currentColor}\n.cl-int .cl-on{border-color:var(--cl-accent);background:var(--cl-tint);color:var(--cl-fg);font-weight:600}\n.cl-int .cl-on i{border:4px solid var(--cl-accent)}\n.cl-int .cl-scroll{overflow-x:auto}\n.cl-int table{width:100%;border-collapse:collapse;font-size:.95rem}\n.cl-int th,.cl-int td{padding:12px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--cl-border)}\n.cl-int thead th{font-weight:600;background:var(--cl-muted)}\n.cl-int tbody th{font-weight:500}\n.cl-int tbody tr:last-child>*{border-bottom:0}\n.cl-int code{font-family:\"fl-spline-sans-mono\",\"Spline Sans Mono\",ui-monospace,monospace;font-size:.9em}\n.cl-int .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem}\n@media(max-width:560px){.cl-int .cl-row{grid-template-columns:1fr}}\n</style>\n<dl class=\"cl-card\">\n<div class=\"cl-row\"><dt>How it connects</dt><dd>A DNS record on your own domain</dd></div>\n<div class=\"cl-row\"><dt>Plan</dt><dd>Every plan, and self-hosted</dd></div>\n<div class=\"cl-row\"><dt>Your sitemap</dt><dd>Made for you at /sitemap.xml</dd></div>\n<div class=\"cl-row\"><dt>Cookie consent</dt><dd>Not needed, nothing is added to your pages</dd></div>\n</dl>\n</div>"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Why a DNS record and not the HTML tag\n\nSearch Console also offers an HTML tag. Google looks for it in the page's source, and CourseLit adds snippets in the visitor's browser after the page loads, so Google may not find it there. The DNS record doesn't depend on your pages at all, and it covers every address on your domain.\n\nYou need your own domain for this. On a `courselit.app` address you can't add DNS records.\n\n## What's in your sitemap\n\nCourseLit keeps `/sitemap.xml` up to date with your homepage, pages, blog posts, and the sales pages of published courses, downloads and communities. Drafts, unlisted products and lessons aren't in it.\n\nIf Search Console says the sitemap is empty, check that **Hide from search engines** is off under **Website**, **Settings**, **Search engines**.\n\n## What to look at after two weeks\n\nOpen **Performance** and sort by impressions. Searches where you're shown often and clicked rarely are the easiest wins: rewrite that page's title and description in its [SEO settings](/docs/website/search-engines). Then look for questions people ask that you haven't answered, and write a [blog post](/website-builder) for each."
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "layout": "list",
+        "maxWidth": "max-w-3xl",
+        "title": "Google Search Console questions",
+        "items": [
+          {
+            "question": "How long until my courses show up on Google?",
+            "answer": "Anything from a few days to several weeks. A sitemap helps Google find pages, but it doesn't guarantee that they're listed."
+          },
+          {
+            "question": "Does CourseLit add structured data?",
+            "answer": "Yes. Course sales pages are described as courses, downloads as products and blog posts as articles, in the format search engines read."
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Read more\n\n- [Search engines and AI crawlers](/docs/website/search-engines)\n- [Verify your site](https://support.google.com/webmasters/answer/9008080)\n\n## Related integrations\n\n- [Google Analytics](/integrations/google-analytics)\n- [Plausible](/integrations/plausible)\n- [Google Ads](/integrations/google-ads)\n- [All integrations](/integrations)"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "Set up your school first",
+        "description": "Add a course, connect your tools and see how it feels for 14 days.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See pricing",
+        "secondaryButtonAction": "/pricing"
+      }
+    }
+  ]
+}

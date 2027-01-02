@@ -1,0 +1,135 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Google Analytics for your CourseLit school",
+  "description": "Add Google Analytics 4 to your course website with one snippet. See which pages and campaigns bring learners, count Stripe sales and ask for cookie consent.",
+  "socialImage": {
+    "url": "../../assets/social/integrations/google-analytics.png",
+    "alt": "CourseLit: CourseLit and Google Analytics"
+  },
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "normal",
+        "alignment": "right",
+        "mediaRadius": 6,
+        "media": {
+          "url": "../../assets/integrations/google-analytics.webp",
+          "alt": "CourseLit connected to Google Analytics"
+        },
+        "preTitle": "Integration",
+        "title": "CourseLit and *Google Analytics*",
+        "titleLevel": "h1",
+        "description": "Find out which posts, ads and searches bring people to your courses, and which ones lead to a sale.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See the steps",
+        "secondaryButtonAction": "#steps"
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "cssId": "steps",
+        "layout": "numbered",
+        "title": "Set it up",
+        "description": "",
+        "items": [
+          {
+            "title": "Copy your Google tag",
+            "description": "In Google Analytics, open Admin, then Data streams, and pick your web stream. Click View tag instructions, then Install manually."
+          },
+          {
+            "title": "Add it to CourseLit",
+            "description": "Open Website, then Settings, then Code Injection, and click Add snippet. Name it Google Analytics, paste the tag, and choose Head and Analytics."
+          },
+          {
+            "title": "Check the Realtime report",
+            "description": "Open your site, accept analytics cookies in the banner, and look for your visit under Realtime."
+          }
+        ]
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "settings",
+        "verticalPadding": "py-8",
+        "contentType": "script",
+        "content": "<div class=\"cl-int\">\n<style>\n.cl-int{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.09);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:46rem;margin:0 auto;line-height:1.5}\n:host(.dark) .cl-int,.dark .cl-int{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.12)}\n.cl-int *{box-sizing:border-box}\n.cl-int .cl-card{border:1px solid var(--cl-border);border-radius:18px;background:var(--cl-card);overflow:hidden}\n.cl-int dl{margin:0}\n.cl-int .cl-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 20px;padding:14px 22px;border-bottom:1px solid var(--cl-border)}\n.cl-int .cl-row:last-child{border-bottom:0}\n.cl-int dt{color:var(--cl-muted-fg)}\n.cl-int dd{margin:0;font-weight:500;overflow-wrap:anywhere}\n.cl-int .cl-dlg{padding:22px}\n.cl-int .cl-dlg p{margin:0}\n.cl-int .cl-h{font-weight:600;font-size:1.1rem;margin-bottom:16px!important}\n.cl-int .cl-l{font-weight:600;font-size:.9rem;margin:16px 0 6px!important}\n.cl-int .cl-in{border:1px solid var(--cl-border);border-radius:12px;padding:10px 14px}\n.cl-int pre{margin:0;border:1px solid var(--cl-border);border-radius:12px;padding:12px 14px;font-family:\"fl-spline-sans-mono\",\"Spline Sans Mono\",ui-monospace,monospace;font-size:.8rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--cl-muted-fg)}\n.cl-int .cl-opts{display:flex;flex-wrap:wrap;gap:8px}\n.cl-int .cl-opt{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--cl-border);border-radius:12px;padding:8px 14px;color:var(--cl-muted-fg)}\n.cl-int .cl-opt i{width:14px;height:14px;border-radius:50%;border:1.5px solid currentColor}\n.cl-int .cl-on{border-color:var(--cl-accent);background:var(--cl-tint);color:var(--cl-fg);font-weight:600}\n.cl-int .cl-on i{border:4px solid var(--cl-accent)}\n.cl-int .cl-scroll{overflow-x:auto}\n.cl-int table{width:100%;border-collapse:collapse;font-size:.95rem}\n.cl-int th,.cl-int td{padding:12px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--cl-border)}\n.cl-int thead th{font-weight:600;background:var(--cl-muted)}\n.cl-int tbody th{font-weight:500}\n.cl-int tbody tr:last-child>*{border-bottom:0}\n.cl-int code{font-family:\"fl-spline-sans-mono\",\"Spline Sans Mono\",ui-monospace,monospace;font-size:.9em}\n.cl-int .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem}\n@media(max-width:560px){.cl-int .cl-row{grid-template-columns:1fr}}\n</style>\n<div class=\"cl-card cl-dlg\" role=\"img\" aria-label=\"The Add snippet dialog with the name Google Analytics, location Head and cookie category Analytics\">\n<p class=\"cl-h\">Add snippet</p>\n<p class=\"cl-l\">Name</p>\n<div class=\"cl-in\">Google Analytics</div>\n<p class=\"cl-l\">Code</p>\n<pre>&lt;script async src=\"https://www.googletagmanager\n  .com/gtag/js?id=G-XXXXXXXXXX\"&gt;&lt;/script&gt;\n…</pre>\n<p class=\"cl-l\">Location</p>\n<div class=\"cl-opts\"><span class=\"cl-opt cl-on\"><i></i>Head</span><span class=\"cl-opt\"><i></i>Body</span></div>\n<p class=\"cl-l\">Cookie category</p>\n<div class=\"cl-opts\"><span class=\"cl-opt\"><i></i>Necessary</span><span class=\"cl-opt\"><i></i>Preferences</span><span class=\"cl-opt cl-on\"><i></i>Analytics</span><span class=\"cl-opt\"><i></i>Marketing</span></div>\n</div>\n<p class=\"cl-note\">What to choose in CourseLit. Code snippets are part of Pro, Business and self-hosted CourseLit. During a free trial, they run only for you as the school's owner.</p>\n</div>"
+      }
+    },
+    {
+      "name": "code-snippet",
+      "settings": {
+        "cssId": "code",
+        "verticalPadding": "py-8",
+        "code": "<script async src=\"https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX\"></script>\n<script>\n  window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n  gtag('js', new Date());\n  gtag('config', 'G-XXXXXXXXXX');\n\n  // Count a sale when Stripe sends the buyer back to your site\n  var q = new URLSearchParams(location.search);\n  if (q.get('payment') === 'submitted') {\n    gtag('event', 'purchase', { transaction_id: q.get('session') });\n  }\n</script>",
+        "showPrompt": false,
+        "caption": "The Google tag with sales tracking added. Replace both G-XXXXXXXXXX with your Measurement ID."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## What you'll see\n\nThe tag runs on your whole site: pages, blog posts, sales pages, checkout and lessons. Google Analytics counts a view when someone moves between pages, as long as **Enhanced measurement** is on for your stream. It's on by default.\n\nThat answers questions CourseLit's own reports don't, such as which search or newsletter brought a visitor. For lesson progress, completions and revenue, use the reports in your dashboard.\n\n## Count sales\n\nWhen someone pays through Stripe, they return to your site at an address that contains `payment=submitted`. The code above spots it and sends a `purchase` event, with the checkout ID so a page refresh isn't counted twice.\n\nKnow its limits before you compare numbers:\n\n- It counts sales. It doesn't know the amount, so Google Analytics won't show revenue.\n- A free trial started through Stripe counts too.\n- Razorpay payments open on top of your page, so the address doesn't change and nothing is sent.\n- Visitors who decline analytics cookies aren't counted.\n\n## Consent is handled for you\n\nChoose **Analytics** as the cookie category and the tag waits until a visitor agrees. Your site also sends Google's Consent Mode signals, so Google knows what each visitor accepted. You can read how this works in the [cookie banner docs](/docs/website/cookie-consent)."
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "layout": "list",
+        "maxWidth": "max-w-3xl",
+        "title": "Google Analytics questions",
+        "items": [
+          {
+            "question": "Do I need a cookie banner for Google Analytics?",
+            "answer": "In the EU and the UK, usually yes. CourseLit shows one as soon as you add a snippet that needs consent, and keeps a log of each choice."
+          },
+          {
+            "question": "Why can't I see my own visits?",
+            "answer": "Check that you accepted analytics cookies, and that no ad blocker is on. During a free trial the tag runs only for you as the school's owner, while you're signed in."
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Read more\n\n- [Add code to every page](/docs/website/code-injection)\n- [Cookie consent banner](/docs/website/cookie-consent)\n- [Set up the Google tag](https://support.google.com/analytics/answer/9304153)\n- [Enhanced measurement](https://support.google.com/analytics/answer/9216061)\n- [Purchases and transaction IDs](https://support.google.com/analytics/answer/12313109)\n\n## Related integrations\n\n- [Google Tag Manager](/integrations/google-tag-manager)\n- [Google Search Console](/integrations/google-search-console)\n- [Plausible](/integrations/plausible)\n- [All integrations](/integrations)"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "Set up your school first",
+        "description": "Add a course, connect your tools and see how it feels for 14 days.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See pricing",
+        "secondaryButtonAction": "/pricing"
+      }
+    }
+  ]
+}

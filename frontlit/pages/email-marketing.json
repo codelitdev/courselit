@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Email marketing for course creators and coaches",
   "description": "Send broadcasts and automated sequences to the learners and subscribers in your school. Tag, segment and write emails in a visual editor, all built in.",
+  "socialImage": {
+    "url": "../assets/social/email-marketing.png",
+    "alt": "CourseLit: Email your audience without another tool"
+  },
   "layout": [
     {
       "name": "hero",
@@ -46,7 +50,7 @@
         "items": [
           {
             "title": "Contacts",
-            "description": "Learners, customers and newsletter signups are added on their own. See who is subscribed, a learner or newsletter only.",
+            "description": "Learners, customers and newsletter signups are added on their own. Bring your existing list with a CSV file.",
             "icon": "Contact"
           },
           {
@@ -106,6 +110,11 @@
             "icon": "UserCheck"
           },
           {
+            "title": "Double opt-in",
+            "description": "Ask newsletter signups to confirm by email first. It's off until you switch it on.",
+            "icon": "MailCheck"
+          },
+          {
             "title": "Unsubscribe link and address",
             "description": "Every marketing email carries a managed footer with your postal address and an unsubscribe link.",
             "icon": "MailX"
@@ -137,8 +146,8 @@
             "answer": "Pro includes 25,000 marketing emails a month and Business includes 100,000. When you self-host, you bring your own email service."
           },
           {
-            "question": "Can I add contacts by hand?",
-            "answer": "Contacts are created when someone registers, gets access to a product or signs up through a newsletter form. You can't add one by hand from the Contacts screen."
+            "question": "Can I bring my existing list?",
+            "answer": "Yes. Import a CSV file from your current email tool, with names, tags and whether each person is subscribed. Columns we don't recognise become custom fields."
           },
           {
             "question": "Can I see how a broadcast performed?",

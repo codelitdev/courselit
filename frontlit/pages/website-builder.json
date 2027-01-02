@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Build a website and blog for your online school",
   "description": "Edit pages with a block-based visual editor, write a blog, set your theme and logo, and use your own domain. Your school's website is built in.",
+  "socialImage": {
+    "url": "../assets/social/website-builder.png",
+    "alt": "CourseLit: A website for your school, built right in"
+  },
   "layout": [
     {
       "name": "hero",
@@ -66,13 +70,28 @@
           },
           {
             "title": "Custom domain",
-            "description": "Serve your site from an address such as learn.example.com. Your default address keeps working.",
+            "description": "Serve your site from an address such as learn.example.com. Your default address then redirects to it, unless you switch that off.",
             "icon": "Globe"
           },
           {
-            "title": "Code injection",
-            "description": "Paste analytics, tracking pixels or chat widgets into the head or body of every page.",
+            "title": "Code snippets",
+            "description": "Add analytics, tracking pixels or chat widgets to every page, each as its own named snippet.",
             "icon": "Code"
+          },
+          {
+            "title": "Cookie banner",
+            "description": "When you add tracking code, visitors are asked first. CourseLit holds the code back until they agree and keeps a log.",
+            "icon": "Cookie"
+          },
+          {
+            "title": "Six languages",
+            "description": "Show your site, checkout and learner emails in English, Spanish, French, German, Italian or Brazilian Portuguese.",
+            "icon": "Languages"
+          },
+          {
+            "title": "Installable app",
+            "description": "Learners can add your school to their phone or computer like an app, with your name, logo and push notifications.",
+            "icon": "Smartphone"
           }
         ]
       }
@@ -143,7 +162,11 @@
           },
           {
             "question": "Can I add my analytics script?",
-            "answer": "Yes. Code injection lets you paste HTML, JavaScript or CSS into the head or body of every page. Only add code from providers you trust."
+            "answer": "Yes. Add it as a code snippet and choose its cookie category. It runs on every page once the visitor agrees. See the [integrations](/integrations) for step-by-step guides. Only add code from providers you trust."
+          },
+          {
+            "question": "Can one school use two languages?",
+            "answer": "No. You choose one language for the whole school. The pages, courses and posts you write stay in the language you write them in."
           }
         ]
       }

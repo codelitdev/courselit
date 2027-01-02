@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Sell digital downloads and lead magnets online",
   "description": "Sell ebooks, templates and presets from your own website, or give a download away for an email address and grow your mailing list. Paid to your account.",
+  "socialImage": {
+    "url": "../assets/social/digital-downloads.png",
+    "alt": "CourseLit: Sell files, or give one away to grow your list"
+  },
   "layout": [
     {
       "name": "hero",
@@ -134,7 +138,7 @@
           },
           {
             "question": "How big can a download be?",
-            "answer": "The ZIP a learner receives can hold up to 300 MB of files in total. Files uploaded to your media library can be up to 1 GB each."
+            "answer": "The ZIP a learner receives can hold up to 300 MB of files in total, so keep the product's files under that."
           },
           {
             "question": "Do I need payments set up first?",

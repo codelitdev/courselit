@@ -1,0 +1,134 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "CourseLit vs LearnDash: plugin or platform?",
+  "description": "LearnDash adds courses to a WordPress site you run, from $350 a year. CourseLit is a complete platform at $290 a year. Compare upkeep, costs and features.",
+  "socialImage": {
+    "url": "../../assets/social/compare/learndash.png",
+    "alt": "CourseLit: CourseLit vs LearnDash"
+  },
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(198,91,76,.38) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(235,131,115,.35) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 100%, 100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "centered",
+        "preTitle": "Comparison",
+        "title": "CourseLit vs *LearnDash*",
+        "titleLevel": "h1",
+        "description": "LearnDash turns a WordPress site into a school. CourseLit is a school from the start, with no plugins to keep in step.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See the table",
+        "secondaryButtonAction": "#compare",
+        "smallPrint": "We make CourseLit, so we've linked our sources. Checked 2 January 2027."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## The short answer\n\nPick **CourseLit** if you're starting fresh or are tired of updates. Website, checkout, community and email come together, and our cloud looks after the servers. Pro is $290 a year with hosting included. LearnDash is $350 a year for one site, and you add hosting.\n\nPick **LearnDash** if you already have a WordPress site you like and someone who looks after it. You keep your theme, your plugins and your content, and add courses to them."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-0",
+        "maxWidth": "max-w-5xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## CourseLit and LearnDash side by side"
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "compare",
+        "verticalPadding": "py-6",
+        "contentType": "script",
+        "content": "<div class=\"cl-cmp\">\n<style>\n.cl-cmp{--cl-fg:var(--foreground,#261d16);--cl-muted-fg:var(--muted-foreground,#5c544b);--cl-card:var(--card,#fefdfb);--cl-border:var(--border,#e2ddd5);--cl-muted:var(--muted,#eeebe5);--cl-accent:#b54c3d;--cl-tint:rgba(198,91,76,.07);color:var(--cl-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;max-width:61rem;margin:0 auto}\n:host(.dark) .cl-cmp,.dark .cl-cmp{--cl-accent:#eb8373;--cl-tint:rgba(235,131,115,.09)}\n.cl-cmp *{box-sizing:border-box}\n.cl-cmp .cl-scroll{overflow-x:auto;border:1px solid var(--cl-border);border-radius:16px;background:var(--cl-card)}\n.cl-cmp table{width:100%;min-width:560px;border-collapse:collapse;font-size:.95rem;line-height:1.45}\n.cl-cmp caption{text-align:left;padding:14px 16px;font-weight:600;border-bottom:1px solid var(--cl-border)}\n.cl-cmp th,.cl-cmp td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--cl-border);vertical-align:top}\n.cl-cmp thead th{font-weight:600}\n.cl-cmp tbody th{font-weight:400}\n.cl-cmp .cl-us{background:var(--cl-tint)}\n.cl-cmp .cl-group th{background:var(--cl-muted);font-size:.8rem;color:var(--cl-muted-fg);font-weight:600;padding:8px 16px}\n.cl-cmp tr:last-child th,.cl-cmp tr:last-child td{border-bottom:0}\n.cl-cmp .cl-yes{color:var(--cl-accent);font-weight:600}\n.cl-cmp a{color:var(--cl-accent)}\n@media(max-width:640px){\n.cl-cmp .cl-stack,.cl-cmp .cl-fit{min-width:0}\n.cl-cmp .cl-fit{font-size:.85rem}\n.cl-cmp .cl-fit th,.cl-cmp .cl-fit td{padding:10px 8px}\n.cl-cmp .cl-stack,.cl-cmp .cl-stack thead,.cl-cmp .cl-stack tbody{display:block}\n.cl-cmp .cl-stack tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack tr:last-child{border-bottom:0}\n.cl-cmp .cl-stack thead tr{border-bottom:1px solid var(--cl-border)}\n.cl-cmp .cl-stack th,.cl-cmp .cl-stack td{border-bottom:0;width:auto!important}\n.cl-cmp .cl-stack tbody th{grid-column:1/-1;font-weight:600}\n.cl-cmp .cl-stack tbody tr:not(.cl-group) th{padding-bottom:4px}\n.cl-cmp .cl-stack thead th:first-child{display:none}\n}\n.cl-cmp .cl-note{margin:12px 4px 0;color:var(--cl-muted-fg);font-size:.875rem;line-height:1.5}\n</style>\n<div class=\"cl-scroll\" role=\"region\" aria-label=\"CourseLit and LearnDash compared\" tabindex=\"0\">\n<table class=\"cl-stack\" role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"width:26%\">Compare</th><th role=\"columnheader\" scope=\"col\" class=\"cl-us\" style=\"width:37%\">CourseLit</th><th role=\"columnheader\" scope=\"col\">LearnDash</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Price</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Yearly price</th><td role=\"cell\" class=\"cl-us\">$290 on Pro</td><td role=\"cell\">$350 for one site, in a bundle with other plugins</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Hosting</th><td role=\"cell\" class=\"cl-us\">Included</td><td role=\"cell\">Separate. A hosted option is also sold</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Try it</th><td role=\"cell\" class=\"cl-us\">14 days, card needed</td><td role=\"cell\">48-hour demo</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Platform fee on sales</th><td role=\"cell\" class=\"cl-us\">None</td><td role=\"cell\">None listed for the plugin</td></tr>\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Looking after it</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Updates</th><td role=\"cell\" class=\"cl-us\">Done for you in the cloud</td><td role=\"cell\">You update WordPress, the theme and each plugin</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">After you stop paying</th><td role=\"cell\" class=\"cl-us\">Your cloud school closes. You can still self-host for free</td><td role=\"cell\">No updates or support</td></tr>\n<tr role=\"row\" class=\"cl-group\"><th role=\"rowheader\" colspan=\"3\" scope=\"colgroup\">Features</th></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Website</th><td role=\"cell\" class=\"cl-us\">Built-in page builder and blog</td><td role=\"cell\">WordPress, with any theme or builder</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Payments</th><td role=\"cell\" class=\"cl-us\">Stripe or Razorpay</td><td role=\"cell\">Stripe, PayPal and Razorpay, or a shop plugin</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Quizzes</th><td role=\"cell\" class=\"cl-us\">Multiple choice with one or several answers</td><td role=\"cell\">8 question types</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Certificates</th><td role=\"cell\" class=\"cl-us\"><span class=\"cl-yes\">✓ Yes</span></td><td role=\"cell\"><span class=\"cl-yes\">✓ Yes</span></td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Email marketing</th><td role=\"cell\" class=\"cl-us\">25,000 a month on Pro, 100,000 on Business</td><td role=\"cell\">Through another plugin or service</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Community</th><td role=\"cell\" class=\"cl-us\"><span class=\"cl-yes\">✓ Yes</span></td><td role=\"cell\">Through another plugin</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">SCORM</th><td role=\"cell\" class=\"cl-us\">Business and self-hosted</td><td role=\"cell\">Through a paid third-party add-on</td></tr>\n<tr role=\"row\"><th role=\"rowheader\" scope=\"row\">Extending it</th><td role=\"cell\" class=\"cl-us\">API and MCP server, open code</td><td role=\"cell\">Thousands of WordPress plugins</td></tr>\n</tbody>\n</table>\n</div>\n<p class=\"cl-note\">LearnDash's details come from the public pages listed below, checked on 2 January 2027.</p>\n</div>"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Where the difference comes from\n\n### Add up the whole stack\n\nLearnDash's price covers the course plugin, in a bundle with The Events Calendar, Give and Kadence. A working school usually also needs WordPress hosting, a way to send email reliably, backups and often a community plugin. Some of these are free, and none of them look after themselves.\n\nWith CourseLit, those parts are in [one plan](/pricing). You give up choice: you get our page builder and our community, not the pick of a whole marketplace.\n\n### Who fixes it on a Sunday\n\nOn WordPress, an update to one plugin can break another. If you have a developer, or enjoy this work, it's manageable, and the flexibility is worth it. If you'd rather write lessons, a hosted platform takes that job away.\n\n### Owning your school\n\nMany people choose WordPress so that no company can take their site away. That's a fair reason, and CourseLit shares it. The code is [open source](/open-source), and you can run the same platform on your own server for free. There isn't a one-click move from our cloud to your server yet, so you'd use the API to bring your content across."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## When LearnDash is the better choice\n\n- Your WordPress site already ranks, sells and looks the way you want.\n- You need a particular plugin, such as a booking system or a complex membership setup.\n- You want essay, sorting or fill-in-the-blank questions. CourseLit quizzes are multiple choice.\n- You sell group seats to organisations."
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "layout": "list",
+        "maxWidth": "max-w-3xl",
+        "title": "CourseLit and LearnDash: common questions",
+        "items": [
+          {
+            "question": "Is CourseLit a WordPress plugin?",
+            "answer": "No. It's a separate platform with its own website builder. You can keep a WordPress site on your main domain and run your school on a subdomain."
+          },
+          {
+            "question": "How much does LearnDash cost?",
+            "answer": "Its site listed $350 a year for one site on 2 January 2027, and $599 a year for 10. That doesn't include web hosting."
+          },
+          {
+            "question": "Which is easier to maintain?",
+            "answer": "CourseLit's cloud, because we run it. Self-hosted CourseLit and WordPress both need someone to look after the server."
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Sources\n\nPrices and features change. Last checked on 2 January 2027. If something is out of date, [tell us](/help) and we'll fix it.\n\n- [LearnDash](https://www.liquidweb.com/software/learndash/)\n- [LearnDash licence](https://docs.nexcess.com/software/learndash/license/)\n- [LearnDash and SCORM](https://docs.nexcess.com/software/learndash/scorm-xapi/)\n- [LearnDash and Razorpay](https://docs.nexcess.com/software/learndash/razorpay-integration/)\n- [CourseLit pricing](/pricing)\n\n## Keep comparing\n\n- [CourseLit vs Moodle](/compare/moodle)\n- [CourseLit vs LearnHouse](/compare/learnhouse)\n- [CourseLit vs Teachable](/compare/teachable)\n- [All comparisons](/compare)"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "See it with your own course",
+        "description": "Set up your school, add a lesson and look around for 14 days.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See pricing",
+        "secondaryButtonAction": "/pricing"
+      }
+    }
+  ]
+}

@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "CourseLit blog",
   "description": "News, guides and stories about teaching and selling online with CourseLit.",
+  "socialImage": {
+    "url": "../assets/social/blog.png",
+    "alt": "CourseLit: Notes on teaching and selling online"
+  },
   "layout": [
     {
       "name": "hero",

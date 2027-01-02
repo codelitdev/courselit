@@ -2,6 +2,10 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "CourseLit REST API and MCP server for developers",
   "description": "Build on your school with the REST API, or connect Claude, ChatGPT or Cursor over MCP. Same operations, same credentials, same permission checks.",
+  "socialImage": {
+    "url": "../assets/social/developers.png",
+    "alt": "CourseLit: Build on your school with code or an AI assistant"
+  },
   "layout": [
     {
       "name": "hero",

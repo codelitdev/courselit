@@ -187,6 +187,8 @@ bun run format      # Biome format (bun run format:check in CI)
 
 The docs live in [`frontlit/docs`](frontlit/docs) as Markdown and are published at [courselit.app/docs](https://courselit.app/docs). The running API also serves its OpenAPI reference. Docs for v0.x are under [`frontlit/docs/legacy`](frontlit/docs/legacy).
 
+The website's pages are in [`frontlit/pages`](frontlit/pages). The comparison and integration pages there are generated, so change them in [`scripts/website`](scripts/website) instead; its README explains how.
+
 ## Contributing
 
 Contributions are welcome, including from first-time contributors. For anything larger than a small fix, please open an issue first so we can agree on the approach.

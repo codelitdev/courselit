@@ -1,0 +1,402 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Integrations for your online school",
+  "description": "Connect your CourseLit school to Google Analytics, Meta Pixel, Stripe, Zoom, Okta, Claude and more. Each guide shows the setup steps and the limits.",
+  "socialImage": {
+    "url": "../assets/social/integrations.png",
+    "alt": "CourseLit: Works with the tools you use"
+  },
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(198,91,76,.38) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(235,131,115,.35) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 100%, 100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "centered",
+        "preTitle": "Integrations",
+        "title": "Works with *the tools you use*",
+        "titleLevel": "h1",
+        "description": "Analytics, ads, chat, payments, live classes and sign-in. Each guide has the steps, the settings to choose and what to watch out for.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "Add your own code",
+        "secondaryButtonAction": "#any-tool"
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "analytics",
+        "verticalPadding": "py-10",
+        "title": "Analytics and search",
+        "description": "See where visitors come from and what they do on your site.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Google Analytics",
+            "description": "See where visitors come from and which pages lead to a sale.",
+            "media": {
+              "url": "../assets/integrations/google-analytics-card.webp",
+              "alt": "Google Analytics logo"
+            },
+            "buttonCaption": "Set up Google Analytics",
+            "buttonAction": "/integrations/google-analytics"
+          },
+          {
+            "title": "Google Tag Manager",
+            "description": "Manage all your tags in one place, after a single install.",
+            "media": {
+              "url": "../assets/integrations/google-tag-manager-card.webp",
+              "alt": "Google Tag Manager logo"
+            },
+            "buttonCaption": "Set up Google Tag Manager",
+            "buttonAction": "/integrations/google-tag-manager"
+          },
+          {
+            "title": "Plausible",
+            "description": "Simple, privacy-friendly traffic numbers from a small script.",
+            "media": {
+              "url": "../assets/integrations/plausible-card.webp",
+              "alt": "Plausible logo"
+            },
+            "buttonCaption": "Set up Plausible",
+            "buttonAction": "/integrations/plausible"
+          },
+          {
+            "title": "Matomo",
+            "description": "Full analytics, with the data on a server you choose.",
+            "media": {
+              "url": "../assets/integrations/matomo-card.webp",
+              "alt": "Matomo logo"
+            },
+            "buttonCaption": "Set up Matomo",
+            "buttonAction": "/integrations/matomo"
+          },
+          {
+            "title": "PostHog",
+            "description": "Build funnels and replay sessions to see where buyers stop.",
+            "media": {
+              "url": "../assets/integrations/posthog-card.webp",
+              "alt": "PostHog logo"
+            },
+            "buttonCaption": "Set up PostHog",
+            "buttonAction": "/integrations/posthog"
+          },
+          {
+            "title": "Microsoft Clarity",
+            "description": "Heatmaps and recordings that show how people use your pages.",
+            "media": {
+              "url": "../assets/integrations/microsoft-clarity-card.webp",
+              "alt": "Microsoft Clarity logo"
+            },
+            "buttonCaption": "Set up Microsoft Clarity",
+            "buttonAction": "/integrations/microsoft-clarity"
+          },
+          {
+            "title": "Google Search Console",
+            "description": "See which searches find you, and submit your sitemap.",
+            "media": {
+              "url": "../assets/integrations/google-search-console-card.webp",
+              "alt": "Google Search Console logo"
+            },
+            "buttonCaption": "Set up Google Search Console",
+            "buttonAction": "/integrations/google-search-console"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "ads",
+        "verticalPadding": "py-10",
+        "title": "Advertising",
+        "description": "Find out which ads sell your courses.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Meta Pixel",
+            "description": "Measure Facebook and Instagram ads, and reach past visitors.",
+            "media": {
+              "url": "../assets/integrations/meta-pixel-card.webp",
+              "alt": "Meta Pixel logo"
+            },
+            "buttonCaption": "Set up Meta Pixel",
+            "buttonAction": "/integrations/meta-pixel"
+          },
+          {
+            "title": "Google Ads",
+            "description": "Track which keywords and ads lead to a course sale.",
+            "media": {
+              "url": "../assets/integrations/google-ads-card.webp",
+              "alt": "Google Ads logo"
+            },
+            "buttonCaption": "Set up Google Ads",
+            "buttonAction": "/integrations/google-ads"
+          },
+          {
+            "title": "LinkedIn Insight Tag",
+            "description": "Measure LinkedIn campaigns for professional courses.",
+            "media": {
+              "url": "../assets/integrations/linkedin-insight-tag-card.webp",
+              "alt": "LinkedIn Insight Tag logo"
+            },
+            "buttonCaption": "Set up LinkedIn Insight Tag",
+            "buttonAction": "/integrations/linkedin-insight-tag"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "chat",
+        "verticalPadding": "py-10",
+        "title": "Chat and CRM",
+        "description": "Talk to visitors, and keep your sales team in the loop.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 3,
+        "items": [
+          {
+            "title": "HubSpot",
+            "description": "Bring site visits and live chat into your CRM.",
+            "media": {
+              "url": "../assets/integrations/hubspot-card.webp",
+              "alt": "HubSpot logo"
+            },
+            "buttonCaption": "Set up HubSpot",
+            "buttonAction": "/integrations/hubspot"
+          },
+          {
+            "title": "Intercom",
+            "description": "Answer questions from visitors while they're on your site.",
+            "media": {
+              "url": "../assets/integrations/intercom-card.webp",
+              "alt": "Intercom logo"
+            },
+            "buttonCaption": "Set up Intercom",
+            "buttonAction": "/integrations/intercom"
+          },
+          {
+            "title": "tawk.to",
+            "description": "Put a live chat bubble on every page of your site.",
+            "media": {
+              "url": "../assets/integrations/tawk-to-card.webp",
+              "alt": "tawk.to logo"
+            },
+            "buttonCaption": "Set up tawk.to",
+            "buttonAction": "/integrations/tawk-to"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "payments",
+        "verticalPadding": "py-10",
+        "title": "Payments",
+        "description": "Get paid in your own account. We take no cut.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 2,
+        "maxWidth": "max-w-4xl",
+        "items": [
+          {
+            "title": "Stripe",
+            "description": "Take payments in your own Stripe account, with no fee from us.",
+            "media": {
+              "url": "../assets/integrations/stripe-card.webp",
+              "alt": "Stripe logo"
+            },
+            "buttonCaption": "Set up Stripe",
+            "buttonAction": "/integrations/stripe"
+          },
+          {
+            "title": "Razorpay",
+            "description": "Charge in rupees through your own Razorpay account.",
+            "media": {
+              "url": "../assets/integrations/razorpay-card.webp",
+              "alt": "Razorpay logo"
+            },
+            "buttonCaption": "Set up Razorpay",
+            "buttonAction": "/integrations/razorpay"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "teach",
+        "verticalPadding": "py-10",
+        "title": "Teaching",
+        "description": "Bring live classes and videos into your lessons.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 2,
+        "maxWidth": "max-w-4xl",
+        "items": [
+          {
+            "title": "Zoom",
+            "description": "Put live classes in lessons and events. Meet and Teams work too.",
+            "media": {
+              "url": "../assets/integrations/zoom-card.webp",
+              "alt": "Zoom logo"
+            },
+            "buttonCaption": "Set up Zoom",
+            "buttonAction": "/integrations/zoom"
+          },
+          {
+            "title": "YouTube and Vimeo",
+            "description": "Paste a link to use your videos in lessons and on pages.",
+            "media": {
+              "url": "../assets/integrations/youtube-card.webp",
+              "alt": "YouTube and Vimeo logo"
+            },
+            "buttonCaption": "Set up YouTube and Vimeo",
+            "buttonAction": "/integrations/youtube"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "signin",
+        "verticalPadding": "py-10",
+        "title": "Sign-in",
+        "description": "Let learners in with an account they already have.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Google sign-in",
+            "description": "Let learners sign in with their Google account.",
+            "media": {
+              "url": "../assets/integrations/google-sign-in-card.webp",
+              "alt": "Google sign-in logo"
+            },
+            "buttonCaption": "Set up Google sign-in",
+            "buttonAction": "/integrations/google-sign-in"
+          },
+          {
+            "title": "Okta",
+            "description": "SAML single sign-on with Okta for staff and clients.",
+            "media": {
+              "url": "../assets/integrations/okta-card.webp",
+              "alt": "Okta logo"
+            },
+            "buttonCaption": "Set up Okta",
+            "buttonAction": "/integrations/okta"
+          },
+          {
+            "title": "Microsoft Entra ID",
+            "description": "SAML sign-on with Microsoft work accounts, formerly Azure AD.",
+            "media": {
+              "url": "../assets/integrations/microsoft-entra-id-card.webp",
+              "alt": "Microsoft Entra ID logo"
+            },
+            "buttonCaption": "Set up Microsoft Entra ID",
+            "buttonAction": "/integrations/microsoft-entra-id"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "ai",
+        "verticalPadding": "py-10",
+        "title": "AI assistants",
+        "description": "Have an assistant do the setup, with your permission.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 2,
+        "maxWidth": "max-w-4xl",
+        "items": [
+          {
+            "title": "Claude",
+            "description": "Ask Claude to draft courses, lessons and pages in your school.",
+            "media": {
+              "url": "../assets/integrations/claude-card.webp",
+              "alt": "Claude logo"
+            },
+            "buttonCaption": "Set up Claude",
+            "buttonAction": "/integrations/claude"
+          },
+          {
+            "title": "ChatGPT",
+            "description": "Plan launches and draft pages and emails from ChatGPT.",
+            "media": {
+              "url": "../assets/integrations/chatgpt-card.webp",
+              "alt": "ChatGPT logo"
+            },
+            "buttonCaption": "Set up ChatGPT",
+            "buttonAction": "/integrations/chatgpt"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "animation": {
+          "effect": "none"
+        },
+        "text": "## Any other tool that gives you a script\n\nIf a service tells you to paste some code into your website, you can use it with CourseLit. Open **Website**, **Settings**, **Code Injection** and click **Add snippet**. You can add up to 30, and each one runs on every page of your site. That covers most analytics tools, ad pixels, heatmaps and chat widgets, such as Hotjar, Crisp, Fathom and the TikTok Pixel.\n\nFor each snippet, you choose whether it goes in the head or the body, and which cookie category it belongs to. CourseLit then shows visitors a cookie banner, holds the code back until they agree, and keeps a log of their choices.\n\n[Read how code snippets work](/docs/website/code-injection)\n\n## Forms and widgets inside a lesson\n\nTo show something in one place, such as a booking form or an interactive exercise, use an **Embed** block in the lesson or on a page. Paste the tool's embed code and it appears right there.\n\n## Connect your own systems\n\nCourseLit has a [REST API](/developers) on every plan. Use it to enrol people from your own app, or to copy progress into a report.\n\nThere's no Zapier app yet, and CourseLit doesn't send webhooks. To react to a sale or a completed lesson, your code checks the API on a schedule.",
+        "cssId": "any-tool"
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "layout": "list",
+        "maxWidth": "max-w-3xl",
+        "title": "Questions about integrations",
+        "items": [
+          {
+            "question": "Which plan do I need?",
+            "answer": "Code snippets, payments, Google sign-in, live sessions and AI assistants are part of Pro and Business. SAML single sign-on, with Okta or Microsoft Entra ID, needs Business. Self-hosted CourseLit includes all of them."
+          },
+          {
+            "question": "Can I test a snippet during the free trial?",
+            "answer": "Yes. During the trial your snippets run only for you, as the school's owner, while you're signed in. They go live for everyone with a paid plan."
+          },
+          {
+            "question": "Will snippets slow down my site?",
+            "answer": "CourseLit adds them after the page has loaded, so they don't hold up your content. Every script still has a cost, so remove the ones you no longer use."
+          }
+        ]
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "Bring your tools with you",
+        "description": "Start a 14-day trial, add a course and connect what you need.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See all features",
+        "secondaryButtonAction": "/features"
+      }
+    }
+  ]
+}

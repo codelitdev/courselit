@@ -1,0 +1,216 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "AI course builder for Claude and ChatGPT",
+  "description": "Use the AI assistant you already have to build your online course. It drafts lessons, prices and sales pages in CourseLit, and you approve each one.",
+  "socialImage": {
+    "url": "../assets/social/ai-course-builder.png",
+    "alt": "CourseLit: Tell your AI assistant what you teach. It builds the course."
+  },
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-20",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(198,91,76,.38) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(38,29,22,.075) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(207,123,38,.10), transparent 70%)",
+          "backgroundImageDark": "linear-gradient(90deg, transparent 0 calc(max(12px, 7% - 60px) - 1px), rgba(235,131,115,.35) calc(max(12px, 7% - 60px) - 1px) calc(max(12px, 7% - 60px) + 1px), transparent calc(max(12px, 7% - 60px) + 1px)), repeating-linear-gradient(180deg, transparent 0 35px, rgba(235,231,226,.06) 35px 36px), radial-gradient(60% 70% at 85% 0%, rgba(230,160,92,.08), transparent 70%)",
+          "gradientBackgroundSize": "100% 100%, 100% 36px, 100% 100%",
+          "gradientBackgroundRepeat": "repeat",
+          "gradientMaskImage": "linear-gradient(black 75%, transparent)"
+        },
+        "layout": "centered",
+        "preTitle": "Build with AI",
+        "title": "Tell your AI assistant what you teach. *It builds the course.*",
+        "titleLevel": "h1",
+        "description": "CourseLit works with Claude, ChatGPT and other assistants you already use. Answer a few questions, and review the draft in your school.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "See how it works",
+        "secondaryButtonAction": "#steps",
+        "smallPrint": "On every plan. You bring your own AI assistant."
+      }
+    },
+    {
+      "name": "code-snippet",
+      "settings": {
+        "cssId": "prompt",
+        "verticalPadding": "py-8",
+        "code": "Set up my first offer in CourseLit.\nFollow https://courselit.app/docs/setup.md",
+        "showPrompt": false,
+        "caption": "Paste this into your assistant to start. It asks you a few questions, and waits for your OK before it builds or publishes anything."
+      }
+    },
+    {
+      "name": "embed",
+      "settings": {
+        "cssId": "example",
+        "verticalPadding": "py-16",
+        "contentType": "script",
+        "content": "<div class=\"cai-wrap\" id=\"cai-demo\">\n<style>.cai-wrap{--cai-fg:var(--foreground,#261d16);--cai-muted:var(--muted-foreground,#5c544b);--cai-card:var(--card,#fefdfb);--cai-border:var(--border,#e2ddd5);--cai-soft:var(--muted,#eeebe5);--cai-paper:#fbf6ee;--cai-rule:rgba(38,29,22,.08);--cai-margin:rgba(198,91,76,.45);--cai-accent:#b54c3d;--cai-accent-fg:#fdfcf8;--cai-tint:rgba(198,91,76,.10);--cai-ok:#2d8949;--cai-shadow:0 1px 2px rgba(38,29,22,.05),0 18px 40px -22px rgba(38,29,22,.35);--cai-serif:\"fl-alegreya\",\"Alegreya\",Georgia,serif;--cai-mono:\"fl-spline-sans-mono\",\"Spline Sans Mono\",ui-monospace,monospace;color:var(--cai-fg);font:inherit;font-family:\"fl-hanken-grotesk\",\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;container-type:inline-size}\n:host(.dark) .cai-wrap,.dark .cai-wrap{--cai-paper:#241d17;--cai-rule:rgba(235,231,226,.07);--cai-margin:rgba(235,131,115,.45);--cai-accent:#eb8373;--cai-accent-fg:#250e0b;--cai-tint:rgba(235,131,115,.14);--cai-ok:#5fb37a;--cai-shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -22px rgba(0,0,0,.7)}\n.cai-wrap *,.cai-wrap *::before,.cai-wrap *::after{box-sizing:border-box}\n.cai-wrap .cai-card{background:var(--cai-card);border:1px solid var(--cai-border);border-radius:18px;box-shadow:var(--cai-shadow)}\n.cai-wrap .cai-eyebrow{margin:0 0 10px;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--cai-accent);font-weight:600}\n.cai-wrap .cai-h2{margin:0 0 12px;font-family:var(--cai-serif);font-weight:700;font-size:clamp(1.9rem,4.2cqw,2.9rem);line-height:1.08;letter-spacing:-.01em}\n.cai-wrap .cai-lead{margin:0;color:var(--cai-muted);font-size:1.05rem;line-height:1.6}\n.cai-wrap .cai-chip{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:600;border-radius:999px;padding:4px 10px;background:var(--cai-tint);color:var(--cai-accent);white-space:nowrap}\n.cai-wrap .cai-chip.cai-ok{background:color-mix(in srgb,var(--cai-ok) 13%,transparent);color:var(--cai-ok)}\n.cai-wrap .cai-chip.cai-plain{background:var(--cai-soft);color:var(--cai-muted)}\n.cai-wrap .cai-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:10px 16px;font:inherit;font-size:.88rem;font-weight:600;background:var(--cai-accent);color:var(--cai-accent-fg);text-decoration:none;cursor:pointer}\n.cai-wrap .cai-btn.cai-ghost{background:var(--cai-soft);color:var(--cai-fg)}\n.cai-wrap a:focus-visible,.cai-wrap button:focus-visible,.cai-wrap input:focus-visible{outline:2px solid var(--cai-accent);outline-offset:2px}\n.cai-wrap svg.cai-i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}\n.cai-wrap .cai-cap{margin:14px 0 0;text-align:center;color:var(--cai-muted);font-size:.75rem}\n\n.cai-wrap{max-width:1040px;margin:0 auto}\n.cai-wrap .cai-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:44px;align-items:center}\n.cai-wrap .cai-ask{display:flex;gap:10px;align-items:flex-start;background:var(--cai-card);border:1px solid var(--cai-border);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:.9rem;line-height:1.5;margin:18px 0 10px;box-shadow:var(--cai-shadow)}\n.cai-wrap .cai-ask b{display:block;font-size:.72rem;color:var(--cai-muted);font-weight:600;margin-bottom:2px}\n.cai-wrap .cai-av{width:28px;height:28px;border-radius:50%;background:var(--cai-tint);color:var(--cai-accent);display:grid;place-items:center;font-size:.72rem;font-weight:700;flex:none}\n.cai-wrap .cai-works{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:16px 0 20px;font-size:.8rem;color:var(--cai-muted)}\n.cai-wrap .cai-links{display:flex;flex-wrap:wrap;gap:16px;align-items:center}\n.cai-wrap .cai-more{color:var(--cai-fg);font-weight:600;font-size:.9rem;text-decoration:underline;text-underline-offset:4px}\n.cai-wrap .cai-page{position:relative;padding:26px 26px 22px 54px;background:var(--cai-paper);background-image:repeating-linear-gradient(180deg,transparent 0 33px,var(--cai-rule) 33px 34px);transform:rotate(.6deg)}\n.cai-wrap .cai-page::before{content:\"\";position:absolute;top:0;bottom:0;left:38px;border-left:1.5px solid var(--cai-margin)}\n.cai-wrap .cai-page h3{margin:0 0 4px;font-family:var(--cai-serif);font-size:1.5rem}\n.cai-wrap .cai-sub{margin:0 0 14px;font-size:.8rem;color:var(--cai-muted)}\n.cai-wrap .cai-wk{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:baseline;padding:7px 0;font-family:var(--cai-serif);font-size:1.05rem}\n.cai-wrap .cai-wk span:first-child{color:var(--cai-accent);font-weight:700}\n.cai-wrap .cai-wk em{font-family:inherit;font-style:normal;font-size:.75rem;color:var(--cai-muted);font-family:var(--cai-mono)}\n.cai-wrap .cai-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}\n.cai-wrap .cai-tool{font-family:var(--cai-mono);font-size:.7rem;color:var(--cai-muted);border:1px dashed var(--cai-border);border-radius:8px;padding:3px 8px;background:var(--cai-card)}\n.cai-wrap .cai-stamp{position:absolute;right:18px;top:18px;transform:rotate(-8deg);border:2px solid var(--cai-accent);color:var(--cai-accent);border-radius:8px;padding:4px 10px;font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;opacity:.85}\n@container (max-width:780px){.cai-wrap .cai-grid{grid-template-columns:1fr;gap:26px}.cai-wrap .cai-page{transform:none;padding-left:46px}.cai-wrap .cai-page::before{left:32px}}\n\n.cai-wrap .cai-chat{display:grid;gap:14px;margin:0;padding:0;list-style:none}\n.cai-wrap .cai-msg{display:grid;gap:5px;max-width:92%;font-size:.95rem;line-height:1.55}\n.cai-wrap .cai-msg b{font-size:.75rem;font-weight:600;color:var(--cai-muted)}\n.cai-wrap .cai-msg p{margin:0;padding:12px 15px;border:1px solid var(--cai-border);border-radius:4px 16px 16px 16px;background:var(--cai-card)}\n.cai-wrap .cai-me{justify-self:end;text-align:right}\n.cai-wrap .cai-me p{text-align:left;background:var(--cai-tint);border-color:transparent;border-radius:16px 4px 16px 16px}\n.cai-wrap .cai-les{margin:0 0 4px;padding:0 0 0 2px;list-style:none;font-size:.85rem;color:var(--cai-muted);line-height:34px}\n.cai-wrap .cai-page h3{padding-right:84px}\n</style>\n<div class=\"cai-grid\">\n <ol class=\"cai-chat\" aria-label=\"Example conversation\">\n  <li class=\"cai-msg cai-me\"><b>You</b><p>I teach watercolour to beginners. I have notes for four weekends and some videos on YouTube.</p></li>\n  <li class=\"cai-msg\"><b>Your assistant</b><p>I suggest a four-week course called Watercolour basics, with ten short lessons. The first one is free, and the full course is $49. Shall I build it?</p></li>\n  <li class=\"cai-msg cai-me\"><b>You</b><p>Yes. Add a quiz in the last week.</p></li>\n  <li class=\"cai-msg\"><b>Your assistant</b><p>Done. It’s saved as a draft in your school. Have a look, and tell me what to change before we publish.</p></li>\n </ol>\n <div class=\"cai-card cai-page\"><span class=\"cai-stamp\">Draft</span>\n  <h3>Watercolour basics</h3><p class=\"cai-sub\">$49, one payment · first lesson free</p>\n  <div class=\"cai-wk\"><span>Week 1</span><span>Materials and first washes</span><em>3 lessons</em></div><div class=\"cai-wk\"><span>Week 2</span><span>Mixing colour with confidence</span><em>3 lessons</em></div><div class=\"cai-wk\"><span>Week 3</span><span>Layering and glazing</span><em>2 lessons</em></div><div class=\"cai-wk\"><span>Week 4</span><span>Your first landscape</span><em>2 lessons, 1 quiz</em></div>\n </div>\n</div>\n<p class=\"cai-cap\">Illustration with a sample conversation.</p>\n</div>\n"
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "cssId": "steps",
+        "layout": "numbered",
+        "title": "From an idea to a draft in one conversation",
+        "description": "",
+        "items": [
+          {
+            "title": "Connect your assistant",
+            "description": "Add your CourseLit address to Claude, ChatGPT or another app, then sign in. You do this once.",
+            "icon": "Plug"
+          },
+          {
+            "title": "Talk it through",
+            "description": "It asks who you help, what you already have and what you want to charge, then shows you a plan.",
+            "icon": "MessagesSquare"
+          },
+          {
+            "title": "Review and publish",
+            "description": "It builds the plan as a draft in your school. Change what you like, then go live.",
+            "icon": "Rocket"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "ask",
+        "title": "What you can *ask for*",
+        "description": "Your assistant works on your real school, so it can use the course names, prices and pages you already have.",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "items": [
+          {
+            "title": "A whole course",
+            "description": "“Turn these notes into a four-week course. Give each lesson a short introduction and a quiz.”",
+            "icon": "GraduationCap"
+          },
+          {
+            "title": "A sales page",
+            "description": "“Rewrite the sales page for people who have never painted before. Keep it under 300 words.”",
+            "icon": "LayoutTemplate"
+          },
+          {
+            "title": "Launch emails",
+            "description": "“Draft three emails for my launch next week, and don’t send anything yet.”",
+            "icon": "Mail"
+          },
+          {
+            "title": "Prices and discounts",
+            "description": "“Add a plan with three monthly payments, and a 20% discount code for this weekend.”",
+            "icon": "CreditCard"
+          },
+          {
+            "title": "Community activities",
+            "description": "“Plan a seven-day sketching challenge for my community.”",
+            "icon": "Users"
+          },
+          {
+            "title": "Answers about your school",
+            "description": "“Who bought the course this month, and who hasn’t started it yet?”",
+            "icon": "ChartColumn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "content",
+      "settings": {
+        "title": "You have the *final say*",
+        "body": "Courses and downloads your assistant creates start as drafts, so learners don’t see them until you publish.\n\n- Deleting things, emailing your contacts and publishing website pages need an explicit confirmation.\n- Publishing a course or download doesn’t, so tell your assistant to wait for your go-ahead. The line at the top of this page already does.\n- Your assistant can do only what you can do. A teammate who works on lessons can connect with their own account and limited permissions.\n- You can disconnect it at any time in your settings. What it made stays in your school.\n\n[How permissions work](/docs/settings/ai-assistants)"
+      }
+    },
+    {
+      "name": "content",
+      "settings": {
+        "title": "What it *can’t do*",
+        "body": "**It can’t upload files.** Add your own videos and PDFs to your media library, or give it YouTube and Vimeo links.\n\n**It can’t connect your payments.** You link your Stripe or Razorpay account yourself in the dashboard, and you never share payment keys in a chat.\n\n**It doesn’t know your subject the way you do.** Treat what it writes as a first draft. Add your stories and examples, and check the facts before anyone pays for them.",
+        "alignment": "right"
+      }
+    },
+    {
+      "name": "grid",
+      "settings": {
+        "cssId": "assistants",
+        "title": "Use the assistant you already have",
+        "description": "",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Claude",
+            "description": "Add CourseLit as a custom connector. It works on any Claude plan.",
+            "icon": "Sparkles",
+            "buttonCaption": "Connect Claude",
+            "buttonAction": "/integrations/claude"
+          },
+          {
+            "title": "ChatGPT",
+            "description": "Add CourseLit as a custom app, if your account or workspace allows them.",
+            "icon": "MessageSquare",
+            "buttonCaption": "Connect ChatGPT",
+            "buttonAction": "/integrations/chatgpt"
+          },
+          {
+            "title": "Cursor and others",
+            "description": "Any app that supports remote MCP servers can connect with the same address.",
+            "icon": "Plug",
+            "buttonCaption": "See the steps",
+            "buttonAction": "/docs/settings/ai-assistants"
+          }
+        ]
+      }
+    },
+    {
+      "name": "faq",
+      "settings": {
+        "cssId": "faq",
+        "title": "Questions about building with AI",
+        "items": [
+          {
+            "question": "Does CourseLit have its own AI writer?",
+            "answer": "No. CourseLit connects to an assistant you already use, such as Claude or ChatGPT. The assistant does the writing, and CourseLit gives it the tools to build in your school."
+          },
+          {
+            "question": "What does it cost?",
+            "answer": "CourseLit doesn’t charge extra, and the connection is part of every plan, including self-hosted. Your assistant’s own plan and limits still apply."
+          },
+          {
+            "question": "Do I need to know how to code?",
+            "answer": "No. You copy an address from your CourseLit settings, paste it into your assistant and sign in. After that, you ask for things in plain language."
+          },
+          {
+            "question": "Can it see my learners’ details?",
+            "answer": "If your account can see contacts, your assistant can look them up too. Connect with an account that has only the permissions you need."
+          },
+          {
+            "question": "Can it work on a course I already have?",
+            "answer": "Yes. Ask it to read the course first, then tell it what to change. Ask to see each change before it’s made, especially on a course that’s already live."
+          },
+          {
+            "question": "I have more than one school. Which one does it use?",
+            "answer": "It works on the school that’s selected in your CourseLit dashboard. Switch schools there first, and ask your assistant to confirm the name before it starts."
+          }
+        ]
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "boxed",
+        "title": "Build your first draft today",
+        "description": "Start a free trial, connect your assistant and see what it comes up with.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://dash.courselit.app",
+        "secondaryButtonCaption": "Read the setup guide",
+        "secondaryButtonAction": "/docs/setup"
+      }
+    }
+  ]
+}
