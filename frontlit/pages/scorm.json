@@ -87,7 +87,7 @@
       "settings": {
         "cssId": "requirements",
         "title": "What your package needs",
-        "body": "- A SCORM 1.2 or SCORM 2004 package in ZIP format\n- Under 300 MB\n- One activity, which is how most authoring tools export a course\n- An `imsmanifest.xml` file at the top level of the ZIP, with an entry point (a launch file) listed in it\n\nIf a package is rejected, CourseLit tells you why, for example that the manifest or the launch file is missing.\n\nA learner cannot mark a SCORM lesson complete until the package reports that they completed or passed it. Turn on completion reporting when you export.\n\n[Certificates](/docs/products/certificates)",
+        "body": "- A SCORM 1.2 or SCORM 2004 package in ZIP format\n- Under 300 MB\n- One activity that reports to SCORM, which is how most authoring tools export a course. Packages with only files and no tracking aren't supported\n- An `imsmanifest.xml` file at the top level of the ZIP, with an entry point (a launch file) listed in it\n\nIf a package is rejected, CourseLit tells you why, for example that the manifest or the launch file is missing.\n\nA learner cannot mark a SCORM lesson complete until the package reports that they completed or passed it. Turn on completion reporting when you export.\n\n[Certificates](/docs/products/certificates)",
         "alignment": "right"
       }
     },
@@ -96,7 +96,7 @@
       "settings": {
         "cssId": "before-you-sell",
         "title": "Check it *before you sell*",
-        "body": "Every authoring tool exports a little differently. Invite yourself with a second email address and work through the lesson as a learner.\n\n- **Packages with several activities:** only the first one opens. Export them as one activity, or upload each as its own lesson.\n- **Scores:** the package keeps its own score. CourseLit shows whether the lesson is complete, not the score.\n- **Completion:** learners mark the lesson complete themselves once the package reports that they completed or passed it. A failed test doesn't count.\n\nOn the cloud, SCORM is part of the **Business** plan. Self-hosted CourseLit includes it with every other feature.\n\n[See pricing](/pricing)"
+        "body": "Every authoring tool exports a little differently. Invite yourself with a second email address and work through the lesson as a learner.\n\n- **Packages with several activities:** only the first one opens. Export them as one activity, or upload each as its own lesson.\n- **Scores:** the package keeps its own score. CourseLit shows whether the lesson is complete, not the score.\n- **Completion:** learners mark the lesson complete themselves once the package reports that they completed or passed it. A failed test doesn't count. Some packages report completion as soon as they open, so leave early once and check that **Mark complete** is refused.\n\nOn the cloud, SCORM is part of the **Business** plan. Self-hosted CourseLit includes it with every other feature.\n\n[See pricing](/pricing)"
       }
     },
     {
